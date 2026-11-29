@@ -12,6 +12,7 @@ import EditProfileModal from '../components/EditProfileModal';
 import { collection, query, where, onSnapshot, orderBy } from 'firebase/firestore';
 import { toast } from 'sonner';
 import { getPendingRequest, finalizePendingRequest as syncPendingRequestService } from '../lib/pendingRequestService';
+import { cancelRequest } from '../lib/serviceRequests';
 
 const QUICK_SERVICES = [
   { id: 'electrical', label: 'Electrical', icon: Zap },
@@ -248,24 +249,19 @@ export default function Dashboard({ user }: DashboardProps) {
       setManagedRequest(null);
       if (activeJob?.id === taskId) setActiveJob(null);
 
-      const res = await fetch(`/api/cancel-service-request`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ taskId, clientId: user.uid })
-      });
-      
-      if (res.ok) {
-        console.log(`[Dashboard] ✅ Cancellation API success for TaskID: ${taskId}`);
-        toast.success("Request cancelled and removed");
-      } else {
-        const data = await res.json().catch(() => ({}));
-        console.error(`[Dashboard] ❌ Cancellation API failed for TaskID: ${taskId}:`, data);
-        toast.error(data.error || "Failed to cancel request");
-        // Re-show if failed (though realistically if it's already deleted in local state, it'll come back on next snapshot if it still exists in DB)
-      }
+      // Same Firestore cancel as My tasks. The rules allow it before work starts
+      // (pending, accepted or assigned); this used to call the old server, which the site can't reach.
+      await cancelRequest(taskId);
+      toast.success("Request cancelled");
     } catch (err) {
-      console.error("[Dashboard] ❌ Cancel error caught:", err);
-      toast.error("An error occurred");
+      console.error("[Dashboard] ❌ Cancel failed:", err);
+      // Show the task again; the live listener refreshes it from Firestore.
+      setOptimisticHiddenIds(prev => {
+        const next = new Set(prev);
+        next.delete(taskId);
+        return next;
+      });
+      toast.error("This request can't be cancelled now. Work may already have started.");
     }
   };
 

@@ -18,7 +18,6 @@ const ProviderDashboard = lazy(() => import('./pages/ProviderDashboard'));
 const ProviderServices = lazy(() => import('./pages/ProviderServices'));
 const ProviderMyServices = lazy(() => import('./pages/ProviderMyServices'));
 const AuthPage = lazy(() => import('./pages/AuthPage'));
-const ChatPage = lazy(() => import('./pages/ChatPage'));
 const PremiumPage = lazy(() => import('./pages/PremiumPage'));
 const BlogPage = lazy(() => import('./pages/BlogPage'));
 const ClientTasks = lazy(() => import('./pages/ClientTasks'));
@@ -150,10 +149,8 @@ export default function App() {
               {/* task-molly premium: the concierge placard (opened from the pen icon) */}
               <Route path="/premium" element={<PremiumPage />} />
               <Route path="/providers" element={<Navigate to="/premium" replace />} />
-              <Route 
-                path="/chat/:jobId" 
-                element={user ? <ChatPage user={user} /> : <Navigate to="/auth" />} 
-              />
+              {/* The old Socket.IO chat page is gone; task chat lives on each task (src/lib/taskChat.ts). */}
+              <Route path="/chat/:jobId" element={<Navigate to="/dashboard" replace />} />
               <Route 
                 path="/blog" 
                 element={<BlogPage />} 
