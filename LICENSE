@@ -1,0 +1,24 @@
+Copyright (c) 2026 TaskMolly Kenya Limited (in formation). All rights reserved.
+
+PROPRIETARY AND CONFIDENTIAL
+
+This repository, including its source code, object code, designs, database
+rules, documentation and other materials (the "Software"), is the property of
+TaskMolly Kenya Limited. Until the company is incorporated and the founders'
+deed of assignment of intellectual property is signed, the rights in the
+Software are held by its founders for the company.
+
+No licence is granted to anyone to use, copy, modify, merge, publish,
+distribute, sublicense or sell the Software, in whole or in part, without the
+prior written permission of TaskMolly Kenya Limited. Access to this repository
+does not grant any such permission.
+
+Anyone given access to the Software must keep it confidential and use it only
+for work they have been engaged to do for TaskMolly Kenya Limited.
+
+The Software uses third-party open-source packages, listed in package.json.
+Each of those packages remains under its own licence, and nothing in this
+notice changes those licences.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED.
