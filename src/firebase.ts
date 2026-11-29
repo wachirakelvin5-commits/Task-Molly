@@ -3,8 +3,11 @@ import { connectAuthEmulator, getAuth } from 'firebase/auth';
 import { connectFirestoreEmulator, getFirestore } from 'firebase/firestore';
 import { getMessaging } from 'firebase/messaging';
 import firebaseConfig from '../firebase-applet-config.json';
+import { startAppCheck } from './lib/appCheck';
 
 export const app = initializeApp(firebaseConfig);
+// Start App Check before any Firestore or sign-in request, so every request carries a pass.
+export const appCheck = startAppCheck(app);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
 export const messaging = getMessaging(app);
