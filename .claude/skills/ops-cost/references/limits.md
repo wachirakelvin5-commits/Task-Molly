@@ -53,3 +53,17 @@ Source: cloud.google.com/run/pricing
 | Cloudflare Web Analytics | Free, no visit limit published. History kept about 6 months; large traffic may be sampled (check developers.cloudflare.com/web-analytics) | Older history drops off; no bill |
 | Sentry (Developer plan) | Check sentry.io → Usage stats for the current quota | Extra events are dropped (no bill unless pay-as-you-go is turned on) |
 | Gemini API (Free tier) | Rate limits per minute/day; no bill | Requests rejected |
+| reCAPTCHA (bot check behind Firebase App Check), project `task-molly` | **10,000 checks / month** without billing (Essentials tier). Limit is per organisation, across all sites. | Checks fail until next month. Once App Check is enforced, visitors can't write to Firestore either. With billing on: US$8 / month flat for 10,001–100,000, then US$0.001 per check (≈ KES 1,200 / month with 16% VAT at the US$8 step). |
+
+### reCAPTCHA and App Check (checked 2026-11-29)
+
+- One check is used each time a browser gets a new App Check pass. Set the App Check
+  **token time to live to 1 day**, so each visitor costs about one check a day; 10,000 a month
+  then covers roughly 330 visitors a day.
+- Watch usage in Google Cloud console → Security → reCAPTCHA (project `task-molly`). Over
+  ~7,000 in a month (70%): plan for billing, or lengthen the token time to live.
+- Turning on billing for reCAPTCHA means a billing account on `task-molly` (Firebase Blaze).
+
+Sources: Google Cloud console, reCAPTCHA Enterprise API pricing (viewed 2026-11-29);
+https://docs.cloud.google.com/recaptcha/docs/billing-information;
+https://docs.cloud.google.com/recaptcha/docs/compare-tiers

@@ -32,6 +32,24 @@
       ]
     },
     {
+      "id": "recaptcha-app-check",
+      "name": "reCAPTCHA + Firebase App Check (project task-molly) - 10,000 checks/month free",
+      "costs": "free up to 10,000 checks/month; then needs billing (US$8/month up to 100,000)",
+      "packages": [
+        "firebase/app-check"
+      ],
+      "hosts": [
+        "recaptchaenterprise.googleapis.com",
+        "www.recaptcha.net",
+        "firebaseappcheck.googleapis.com"
+      ],
+      "env": [
+        "VITE_RECAPTCHA_SITE_KEY",
+        "VITE_APPCHECK_DEBUG_TOKEN"
+      ],
+      "outsideRepo": true
+    },
+    {
       "id": "cloud-run",
       "name": "Cloud Run service task-molly running server.ts (project gen-lang-client-0157826223, europe-west3)",
       "costs": "paid, free tier",
