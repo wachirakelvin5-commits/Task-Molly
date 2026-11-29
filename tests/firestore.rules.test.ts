@@ -780,3 +780,93 @@ describe('old jobs collection (not used by the app)', () => {
     await assertFails(getDoc(doc(db(), 'jobs/job1')));
   });
 });
+
+describe('tailoring & alterations', () => {
+  const TAILOR = { serviceType: 'Tailoring & Alterations', serviceCategory: 'Tailoring & Alterations', description: '2 trousers - shorten by 3 cm' };
+  const NEW_REQ = 'serviceRequests/tailor1';
+
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'users/tina'), { uid: 'tina', email: 't@x.com', role: 'tasker', services: ['Tailoring & Alterations'] });
+    });
+  });
+
+  const acceptAs = (uid: string, extra: Record<string, any> = {}) =>
+    updateDoc(doc(db(uid), REQ), stamp({
+      status: 'accepted', providerId: uid, providerName: uid, acceptedAt: serverTimestamp(),
+      clientPrice: 1500, providerPrice: deleteField(), ...extra,
+    }));
+
+  test('a tailoring request must say how the garments travel; other services must not', async () => {
+    await assertSucceeds(setDoc(doc(db('alice'), NEW_REQ), newRequest('alice', { ...TAILOR, handover: 'drop_off' })));
+    await assertFails(setDoc(doc(db('alice'), 'serviceRequests/tailor2'), newRequest('alice', TAILOR)));
+    await assertFails(setDoc(doc(db('alice'), 'serviceRequests/tailor3'), newRequest('alice', { ...TAILOR, handover: 'by_drone' })));
+    await assertFails(setDoc(doc(db('alice'), 'serviceRequests/plumb1'), newRequest('alice', { handover: 'drop_off' })));
+  });
+
+  test('the client cannot set later-stage fields when posting', async () => {
+    await assertFails(setDoc(doc(db('alice'), NEW_REQ), newRequest('alice', { ...TAILOR, handover: 'collect', readyBy: '2026-12-05' })));
+    await assertFails(setDoc(doc(db('alice'), NEW_REQ), newRequest('alice', { ...TAILOR, handover: 'collect', fittingAt: '2026-12-03T10:00' })));
+    await assertFails(setDoc(doc(db('alice'), NEW_REQ), newRequest('alice', { ...TAILOR, handover: 'collect', handoverConfirmedAt: serverTimestamp() })));
+  });
+
+  test('a tailor accepts with a ready-by date; without one, or with a bad one, it is refused', async () => {
+    await seed({ ...TAILOR, handover: 'drop_off' });
+    await assertFails(acceptAs('tina'));
+    await assertFails(acceptAs('tina', { readyBy: 'next week' }));
+    await assertSucceeds(acceptAs('tina', { readyBy: '2026-12-05' }));
+  });
+
+  test('only tailors see and take tailoring requests; other services take no ready-by date', async () => {
+    await seed({ ...TAILOR, handover: 'drop_off' });
+    await assertFails(acceptAs('bob', { readyBy: '2026-12-05' })); // plumber
+    await seed({});
+    await assertFails(acceptAs('bob', { readyBy: '2026-12-05' }));
+    await assertSucceeds(acceptAs('bob'));
+  });
+
+  test('withdrawing or being turned down clears the ready-by date', async () => {
+    await seed({ ...TAILOR, handover: 'drop_off', status: 'accepted', providerId: 'tina', providerName: 'Tina', clientPrice: 1500, readyBy: '2026-12-05', acceptedAt: Timestamp.now() });
+    const reopen = (uid: string, extra: Record<string, any>) => updateDoc(doc(db(uid), REQ), stamp({
+      status: 'pending', providerId: deleteField(), providerName: deleteField(), acceptedAt: deleteField(),
+      clientPrice: deleteField(), providerPrice: deleteField(), ...extra,
+    }));
+    await assertFails(reopen('tina', {}));
+    await assertSucceeds(reopen('tina', { readyBy: deleteField() }));
+    await seed({ ...TAILOR, handover: 'drop_off', status: 'accepted', providerId: 'tina', providerName: 'Tina', clientPrice: 1500, readyBy: '2026-12-05', acceptedAt: Timestamp.now() });
+    await assertSucceeds(reopen('alice', { readyBy: deleteField(), rejectedProviderIds: arrayUnion('tina') }));
+  });
+
+  test('while working, the tailor can book or move a fitting; nobody else can', async () => {
+    await seed({ ...TAILOR, handover: 'collect', status: 'in-progress', providerId: 'tina', providerName: 'Tina', readyBy: '2026-12-05' });
+    await assertSucceeds(updateDoc(doc(db('tina'), REQ), stamp({ fittingAt: '2026-12-03T14:30' })));
+    await assertSucceeds(updateDoc(doc(db('tina'), REQ), stamp({ fittingAt: '2026-12-04T09:00' })));
+    await assertFails(updateDoc(doc(db('tina'), REQ), stamp({ fittingAt: 'tomorrow' })));
+    await assertFails(updateDoc(doc(db('tina'), REQ), stamp({ fittingAt: '2026-12-04T09:00', readyBy: '2026-12-20' })));
+    await assertFails(updateDoc(doc(db('alice'), REQ), stamp({ fittingAt: '2026-12-04T09:00' })));
+    await assertFails(updateDoc(doc(db('dave'), REQ), stamp({ fittingAt: '2026-12-04T09:00' })));
+  });
+
+  test('the client confirms handing the garments over, once', async () => {
+    await seed({ ...TAILOR, handover: 'drop_off', status: 'in-progress', providerId: 'tina', providerName: 'Tina', readyBy: '2026-12-05' });
+    await assertFails(updateDoc(doc(db('tina'), REQ), stamp({ handoverConfirmedAt: serverTimestamp() })));
+    await assertSucceeds(updateDoc(doc(db('alice'), REQ), stamp({ handoverConfirmedAt: serverTimestamp() })));
+    await assertFails(updateDoc(doc(db('alice'), REQ), stamp({ handoverConfirmedAt: serverTimestamp() })));
+  });
+
+  test('fittings and handover confirmations are for tailoring only, and only while in progress', async () => {
+    await seed({ status: 'in-progress', providerId: 'bob', providerName: 'Bob' });
+    await assertFails(updateDoc(doc(db('bob'), REQ), stamp({ fittingAt: '2026-12-03T14:30' })));
+    await assertFails(updateDoc(doc(db('alice'), REQ), stamp({ handoverConfirmedAt: serverTimestamp() })));
+    await seed({ ...TAILOR, handover: 'drop_off', status: 'assigned', providerId: 'tina', providerName: 'Tina', readyBy: '2026-12-05' });
+    await assertFails(updateDoc(doc(db('tina'), REQ), stamp({ fittingAt: '2026-12-03T14:30' })));
+    await assertFails(updateDoc(doc(db('alice'), REQ), stamp({ handoverConfirmedAt: serverTimestamp() })));
+  });
+
+  test('the rest of the flow is unchanged: received, ready, signed off', async () => {
+    await seed({ ...TAILOR, handover: 'drop_off', status: 'assigned', providerId: 'tina', providerName: 'Tina', readyBy: '2026-12-05' });
+    await assertSucceeds(updateDoc(doc(db('tina'), REQ), stamp({ status: 'in-progress', startedAt: serverTimestamp() })));
+    await assertSucceeds(updateDoc(doc(db('tina'), REQ), stamp({ status: 'awaiting-confirmation', providerCompletedAt: serverTimestamp() })));
+    await assertSucceeds(updateDoc(doc(db('alice'), REQ), stamp({ status: 'completed', completedAt: serverTimestamp() })));
+  });
+});

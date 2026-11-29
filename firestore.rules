@@ -115,8 +115,19 @@ service cloud.firestore {
     // ===============================================================
     match /serviceRequests/{requestId} {
       function categories() {
-        return ['Cleaning & Domestic', 'Plumbing & Water', 'Electrical & Solar', 'Repairs & Fundi', 'Outdoor & Relocation'];
+        return ['Cleaning & Domestic', 'Plumbing & Water', 'Electrical & Solar', 'Repairs & Fundi', 'Outdoor & Relocation',
+                'Tailoring & Alterations'];
       }
+
+      // ---- Tailoring & Alterations (src/lib/tailoring.ts) ----
+      // Garments change hands, so these requests also carry: how they travel (handover, set by the
+      // client), the date they'll be ready (readyBy, set by the tailor when accepting), an optional
+      // fitting time (fittingAt, set by the tailor while working) and the client's confirmation that
+      // they handed the garments over (handoverConfirmedAt).
+      function isTailoringRequest(data) { return data.get('serviceCategory', '') == 'Tailoring & Alterations'; }
+      function isHandover(value) { return value in ['drop_off', 'collect', 'home_visit']; }
+      function isDate(value) { return value is string && value.matches('^20[0-9]{2}-[01][0-9]-[0-3][0-9]$'); }
+      function isDateTime(value) { return value is string && value.matches('^20[0-9]{2}-[01][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]$'); }
 
       function callerProfile() {
         return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
@@ -135,7 +146,10 @@ service cloud.firestore {
                (!('clientPrice' in data) || data.clientPrice is number) &&
                (!('providerPrice' in data) || data.providerPrice is number) &&
                (!('description' in data) || (data.description is string && data.description.size() <= 2000)) &&
-               (!('syncId' in data) || (data.syncId == null || (data.syncId is string && data.syncId.size() <= 128)));
+               (!('syncId' in data) || (data.syncId == null || (data.syncId is string && data.syncId.size() <= 128))) &&
+               (!('handover' in data) || isHandover(data.handover)) &&
+               (!('readyBy' in data) || isDate(data.readyBy)) &&
+               (!('fittingAt' in data) || isDateTime(data.fittingAt));
       }
 
       function changed() { return incoming().diff(existing()).affectedKeys(); }
@@ -172,8 +186,8 @@ service cloud.firestore {
             changed().hasOnly(['status', 'confirmedAt', 'updatedAt']) && stampedNow('confirmedAt')) ||
           // Reject the pro who accepted: reopen and never offer it to them again
           (fromTo('accepted', 'pending') &&
-            changed().hasOnly(['status', 'providerId', 'providerName', 'acceptedAt', 'clientPrice', 'providerPrice', 'rejectedProviderIds', 'updatedAt']) &&
-            !('providerId' in incoming()) && dropsPriceIfChanged() &&
+            changed().hasOnly(['status', 'providerId', 'providerName', 'acceptedAt', 'clientPrice', 'providerPrice', 'readyBy', 'rejectedProviderIds', 'updatedAt']) &&
+            !('providerId' in incoming()) && dropsPriceIfChanged() && !('readyBy' in incoming()) &&
             incoming().rejectedProviderIds.hasAll(previouslyRejected) &&
             incoming().rejectedProviderIds.size() == previouslyRejected.size() + 1 &&
             existing().providerId in incoming().rejectedProviderIds) ||
@@ -182,7 +196,11 @@ service cloud.firestore {
             changed().hasOnly(['status', 'completedAt', 'updatedAt']) && stampedNow('completedAt')) ||
           // Flag a problem with work marked complete (a complaint is filed separately)
           (fromTo('awaiting-confirmation', 'awaiting-confirmation') &&
-            changed().hasOnly(['issueReportedAt', 'updatedAt']) && stampedNow('issueReportedAt'))
+            changed().hasOnly(['issueReportedAt', 'updatedAt']) && stampedNow('issueReportedAt')) ||
+          // Tailoring: confirm the garments were handed to the tailor, once, after they're received
+          (fromTo('in-progress', 'in-progress') && isTailoringRequest(existing()) &&
+            !('handoverConfirmedAt' in existing()) &&
+            changed().hasOnly(['handoverConfirmedAt', 'updatedAt']) && stampedNow('handoverConfirmedAt'))
         );
       }
 
@@ -195,19 +213,24 @@ service cloud.firestore {
             existing().get('serviceCategory', '') in callerProfile().get('services', []) &&
             incoming().providerId == request.auth.uid &&
             incoming().providerName is string && incoming().providerName.size() <= 100 &&
-            changed().hasOnly(['status', 'providerId', 'providerName', 'acceptedAt', 'clientPrice', 'providerPrice', 'updatedAt']) &&
+            changed().hasOnly(['status', 'providerId', 'providerName', 'acceptedAt', 'clientPrice', 'providerPrice', 'readyBy', 'updatedAt']) &&
             isValidQuote(incoming()) && !('providerPrice' in incoming()) &&
+            // Tailoring needs the date the garments will be ready; other services don't take one.
+            (isTailoringRequest(existing()) ? isDate(incoming().get('readyBy', '')) : !('readyBy' in incoming())) &&
             stampedNow('acceptedAt')) ||
           // Withdraw before the client confirms
           (fromTo('accepted', 'pending') && isAssignedProvider() &&
-            changed().hasOnly(['status', 'providerId', 'providerName', 'acceptedAt', 'clientPrice', 'providerPrice', 'updatedAt']) &&
-            !('providerId' in incoming()) && dropsPriceIfChanged()) ||
+            changed().hasOnly(['status', 'providerId', 'providerName', 'acceptedAt', 'clientPrice', 'providerPrice', 'readyBy', 'updatedAt']) &&
+            !('providerId' in incoming()) && dropsPriceIfChanged() && !('readyBy' in incoming())) ||
           // Start the job
           (fromTo('assigned', 'in-progress') && isAssignedProvider() &&
             changed().hasOnly(['status', 'startedAt', 'updatedAt']) && stampedNow('startedAt')) ||
           // Mark the work done; the client then signs off
           (fromTo('in-progress', 'awaiting-confirmation') && isAssignedProvider() &&
-            changed().hasOnly(['status', 'providerCompletedAt', 'updatedAt']) && stampedNow('providerCompletedAt'));
+            changed().hasOnly(['status', 'providerCompletedAt', 'updatedAt']) && stampedNow('providerCompletedAt')) ||
+          // Tailoring: book or move a fitting while the work is in progress
+          (fromTo('in-progress', 'in-progress') && isAssignedProvider() && isTailoringRequest(existing()) &&
+            changed().hasOnly(['fittingAt', 'updatedAt']) && isDateTime(incoming().fittingAt));
       }
 
       allow create: if isSignedIn() &&
@@ -216,6 +239,9 @@ service cloud.firestore {
         isValidRequest(incoming()) &&
         incoming().get('serviceCategory', '') in categories() &&
         !('providerId' in incoming()) &&
+        // Tailoring requests say how the garments travel; others don't. Later-stage fields can't be set yet.
+        (isTailoringRequest(incoming()) == ('handover' in incoming())) &&
+        !incoming().keys().hasAny(['readyBy', 'fittingAt', 'handoverConfirmedAt']) &&
         stampedNow('createdAt') && stampedNow('postedAt') && stampedNow('updatedAt');
 
       // Providers may browse pending requests; everything else is limited to the two parties.

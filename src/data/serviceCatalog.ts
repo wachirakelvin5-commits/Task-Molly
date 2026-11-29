@@ -34,13 +34,14 @@ import {
   GasIcon,
   InternetIcon,
   MakeupIcon,
+  TailoringIcon,
 } from '../components/ServiceIcons';
 import type { ServiceCategory } from '../lib/requestModel';
 
 export interface ServiceItem {
   id: string;
   name: string;
-  category: 'cleaning' | 'care' | 'repairs' | 'outdoor' | 'general';
+  category: 'cleaning' | 'care' | 'repairs' | 'outdoor' | 'tailoring' | 'general';
   IconComponent: React.ComponentType<{ className?: string; size?: number }>;
   /** What the first (description) box on the request form says. Default: "Task description". */
   descriptionPrompt?: string;
@@ -81,6 +82,7 @@ export const REQUEST_SERVICES: ServiceItem[] = [
   { id: 'gas', name: 'Gas', category: 'repairs', IconComponent: GasIcon },
   { id: 'internet_installation', name: 'Internet Installation', category: 'general', IconComponent: InternetIcon },
   { id: 'makeup_professional', name: 'Make-up Professional', category: 'care', IconComponent: MakeupIcon },
+  { id: 'tailoring_alterations', name: 'Tailoring & Alterations', category: 'tailoring', IconComponent: TailoringIcon, descriptionPrompt: 'List each garment and what needs doing (e.g. 2 trousers – shorten by 3 cm)', notepad: true },
   { id: 'other', name: 'Other', category: 'general', IconComponent: OtherServiceIcon },
 ];
 
@@ -136,6 +138,7 @@ const GROUP_CATEGORY: Record<ServiceItem['category'], ServiceCategory | undefine
   care: 'Cleaning & Domestic',
   repairs: 'Repairs & Fundi',
   outdoor: 'Outdoor & Relocation',
+  tailoring: 'Tailoring & Alterations',
   general: undefined,
 };
 

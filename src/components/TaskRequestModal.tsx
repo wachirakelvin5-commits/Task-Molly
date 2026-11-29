@@ -4,6 +4,8 @@ import { X, ArrowLeft, Search, Send, ArrowRight } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { auth } from '../firebase';
 import { TIME_SLOTS, buildRequestPayload, localIsoDate, submitServiceRequest } from '../lib/requestForm';
+import HandoverPicker from './HandoverPicker';
+import type { Handover } from '../lib/tailoring';
 import { toast } from 'sonner';
 import { savePendingRequest } from '../lib/pendingRequestService';
 import { REQUEST_SERVICES, ServiceItem, findService } from '../data/serviceCatalog';
@@ -52,6 +54,8 @@ export default function TaskRequestModal({ onClose, initialService, initialDescr
   // Scheduling (ASAP removed, schedule date kept)
   const [scheduledDate, setScheduledDate] = useState(() => localIsoDate());
   const [scheduledTimeSlot, setScheduledTimeSlot] = useState<string>(TIME_SLOTS[0]);
+  // Tailoring only: how the garments get to and from the tailor.
+  const [handover, setHandover] = useState<Handover>('drop_off');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Autofill client info if logged in
@@ -120,6 +124,7 @@ export default function TaskRequestModal({ onClose, initialService, initialDescr
       description: taskDescription,
       scheduledDate,
       scheduledTimeSlot,
+      handover,
     });
 
     try {
@@ -330,6 +335,10 @@ export default function TaskRequestModal({ onClose, initialService, initialDescr
                       backgroundPosition: '0 7px',
                     } : undefined}
                   />
+
+                  {selectedService?.category === 'tailoring' && (
+                    <HandoverPicker value={handover} onChange={setHandover} />
+                  )}
 
                   {/* 2. Name */}
                   <input

@@ -13,6 +13,8 @@ import {
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { auth } from '../firebase';
 import { TIME_SLOTS, buildRequestPayload, localIsoDate, submitServiceRequest } from '../lib/requestForm';
+import HandoverPicker from '../components/HandoverPicker';
+import type { Handover } from '../lib/tailoring';
 import { toast } from 'sonner';
 import { savePendingRequest } from '../lib/pendingRequestService';
 import { ALL_SERVICES_CATALOG, REQUEST_SERVICES, ServiceItem } from '../data/serviceCatalog';
@@ -59,6 +61,8 @@ export default function RequestServicePage({ initialServiceId, isModal = false, 
   // Schedule Date (ASAP removed, schedule date kept)
   const [scheduledDate, setScheduledDate] = useState(() => localIsoDate());
   const [scheduledTimeSlot, setScheduledTimeSlot] = useState<string>(TIME_SLOTS[0]);
+  // Tailoring only: how the garments get to and from the tailor.
+  const [handover, setHandover] = useState<Handover>('drop_off');
 
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -144,6 +148,7 @@ export default function RequestServicePage({ initialServiceId, isModal = false, 
       description: taskDescription,
       scheduledDate,
       scheduledTimeSlot,
+      handover,
     });
 
     try {
@@ -435,10 +440,14 @@ export default function RequestServicePage({ initialServiceId, isModal = false, 
                     required
                     value={taskDescription}
                     onChange={(e) => setTaskDescription(e.target.value)}
-                    placeholder="Provide details about what you need done, any specific requirements, number of rooms, materials, or special requests..."
+                    placeholder={selectedService?.descriptionPrompt || "Provide details about what you need done, any specific requirements, number of rooms, materials, or special requests..."}
                     className="w-full p-3 bg-primary-bg/40 border border-warm-gray rounded-2xl text-xs sm:text-sm text-rich-black placeholder:text-rich-black/40 focus:outline-none focus:border-accent-gold transition-all resize-y leading-relaxed font-normal"
                   />
                 </div>
+
+                {selectedService?.category === 'tailoring' && (
+                  <HandoverPicker value={handover} onChange={setHandover} />
+                )}
 
                 {/* 5. SCHEDULE DATE & TIME (ASAP removed, schedule date kept) */}
                 <div className="space-y-2.5">

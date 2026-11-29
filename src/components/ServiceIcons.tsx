@@ -523,3 +523,22 @@ export function MakeupIcon({ className = '', size = 56 }: IconProps) {
     </svg>
   );
 }
+
+// Tailoring & Alterations (scissors over a tape measure)
+export function TailoringIcon({ className = '', size = 56 }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg" className={className}>
+      {/* Tape measure strip */}
+      <path d="M10 58C22 50 40 66 70 54" stroke="#18181B" strokeWidth="9" strokeLinecap="round" />
+      <path d="M10 58C22 50 40 66 70 54" stroke="#FDE68A" strokeWidth="5" strokeLinecap="round" />
+      <path d="M22 54V58M32 56V60M42 58V62M52 58V62M62 56V60" stroke="#18181B" strokeWidth="1.6" strokeLinecap="round" />
+      {/* Scissor blades */}
+      <path d="M30 40L58 14" stroke="#18181B" strokeWidth="2.6" strokeLinecap="round" />
+      <path d="M30 22L58 44" stroke="#18181B" strokeWidth="2.6" strokeLinecap="round" />
+      {/* Handles */}
+      <circle cx="24" cy="44" r="7" fill="#F59E0B" stroke="#18181B" strokeWidth="2.4" />
+      <circle cx="24" cy="18" r="7" fill="#F59E0B" stroke="#18181B" strokeWidth="2.4" />
+      <circle cx="44" cy="31" r="2" fill="#18181B" />
+    </svg>
+  );
+}

@@ -1,9 +1,10 @@
 import { ReactNode, useState } from 'react';
-import { Briefcase, Clock, Droplet, Hammer, MapPin, MessageSquare, Sparkles, Truck, Zap } from 'lucide-react';
+import { Briefcase, Clock, Droplet, Hammer, MapPin, MessageSquare, Scissors, Shirt, Sparkles, Truck, Zap } from 'lucide-react';
 import { auth } from '../firebase';
 import { RequestStatus, STATUS_LABELS, getServiceCategory, providerTakeHome, quotedPrice, toDate } from '../lib/serviceRequests';
 import { chatRole } from '../lib/taskChat';
 import { taskRef } from '../lib/taskRef';
+import { isTailoring, tailoringSummary } from '../lib/tailoring';
 import { TaskChatModal } from './TaskChat';
 
 const CATEGORY_ICONS: Record<string, typeof Briefcase> = {
@@ -12,6 +13,7 @@ const CATEGORY_ICONS: Record<string, typeof Briefcase> = {
   'Electrical & Solar': Zap,
   'Repairs & Fundi': Hammer,
   'Outdoor & Relocation': Truck,
+  'Tailoring & Alterations': Scissors,
 };
 
 const STATUS_STYLES: Record<RequestStatus, string> = {
@@ -33,6 +35,8 @@ interface RequestCardProps {
   /** One-line explanation of where the request stands and what happens next. */
   note?: ReactNode;
   children?: ReactNode;
+  /** Listed so cards can be rendered in lists (the project has no React type package). */
+  key?: string;
 }
 
 export default function RequestCard({ request, priceField, badge, note, children }: RequestCardProps) {
@@ -53,6 +57,7 @@ export default function RequestCard({ request, priceField, badge, note, children
         ? `${priceField === 'providerPrice' ? 'Client budget' : 'Your budget'} ${kes(budget)}`
         : 'No budget given';
   const ref = taskRef(request);
+  const tailoring = isTailoring(request) ? tailoringSummary(request) : [];
 
   // Chat between the client and the provider, once a provider has taken the task.
   const user = auth.currentUser;
@@ -100,6 +105,16 @@ export default function RequestCard({ request, priceField, badge, note, children
         <div className={quoted !== null ? 'font-black text-rich-black' : 'font-semibold text-rich-black/70'}>{priceText}</div>
         <div className="text-right text-rich-black/40">{posted ? `Posted ${posted.toLocaleDateString()}` : 'Posting…'}</div>
       </div>
+
+      {tailoring.length > 0 && (
+        <div className="flex flex-wrap gap-1.5" data-testid="tailoring-details">
+          {tailoring.map((line) => (
+            <span key={line} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-accent-gold/10 border border-accent-gold/25 text-[10px] font-bold text-rich-black/80">
+              <Shirt size={11} className="text-accent-gold" /> {line}
+            </span>
+          ))}
+        </div>
+      )}
 
       {note && (
         <div className="text-xs text-rich-black/80 bg-primary-bg/70 border border-warm-gray/60 rounded-2xl px-3 py-2.5 leading-relaxed">

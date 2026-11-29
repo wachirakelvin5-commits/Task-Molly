@@ -13,6 +13,7 @@ import {
   PROVIDER_FEE_RATE,
   ServiceCategory,
   acceptRequest,
+  bookFitting,
   isRequestExpired,
   isValidQuote,
   providerTakeHome,
@@ -23,6 +24,8 @@ import {
   toDate,
   withdrawAcceptance,
 } from '../lib/serviceRequests';
+import { localIsoDate } from '../lib/requestForm';
+import { HANDOVER_LABELS, formatFitting, isHandover, isTailoring, isValidFittingAt, isValidReadyBy } from '../lib/tailoring';
 
 const ACTIVE_STATUSES = ['accepted', 'assigned', 'in-progress', 'awaiting-confirmation'];
 const HISTORY_STATUSES = ['completed', 'cancelled'];
@@ -179,6 +182,17 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
           </RequestCard>
         );
       case 'assigned':
+        if (isTailoring(job)) {
+          const how = isHandover(job.handover) ? HANDOVER_LABELS[job.handover] : 'Handover not set';
+          return (
+            <RequestCard key={job.id} request={job} priceField="providerPrice"
+              note={<><b>{client}</b> confirmed you. {how}.{contact ? <> Contact: {contact}.</> : null} Tap Garments received once you have them; the client then confirms the handover.</>}>
+              <CardButton variant="primary" disabled={busy} onClick={() => runAction(job.id, () => startJob(job.id), 'Garments received – the client will confirm the handover')}>
+                Garments received
+              </CardButton>
+            </RequestCard>
+          );
+        }
         return (
           <RequestCard key={job.id} request={job} priceField="providerPrice"
             note={<><b>{client}</b> confirmed you for this job.{contact ? <> Contact: {contact}.</> : null} Tap Start when you begin.</>}>
@@ -188,6 +202,25 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
           </RequestCard>
         );
       case 'in-progress':
+        if (isTailoring(job)) {
+          return (
+            <RequestCard key={job.id} request={job} priceField="providerPrice"
+              note={<>
+                Working on <b>{client}</b>'s garments.{contact ? <> Contact: {contact}.</> : null}{' '}
+                {job.handoverConfirmedAt ? 'The client confirmed handing them over.' : 'Waiting for the client to confirm they handed them over.'}{' '}
+                Book a fitting if you need one, and tap Garments ready when they're done.
+              </>}>
+              <FittingBooker
+                current={typeof job.fittingAt === 'string' ? job.fittingAt : undefined}
+                busy={busy}
+                onBook={(when) => runAction(job.id, () => bookFitting(job.id, when), `Fitting booked for ${formatFitting(when)}`)}
+              />
+              <CardButton variant="primary" disabled={busy} onClick={() => runAction(job.id, () => markJobComplete(job.id), 'Marked as ready – waiting for the client to sign off')}>
+                Garments ready
+              </CardButton>
+            </RequestCard>
+          );
+        }
         return (
           <RequestCard key={job.id} request={job} priceField="providerPrice"
             note={<>In progress for <b>{client}</b>.{contact ? <> Contact: {contact}.</> : null} Mark it done when finished – the client then signs off.</>}>
@@ -286,8 +319,9 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
                         note={<>Posted by <b>{task.clientName || 'a client'}</b>. Set your price and accept; the client then confirms you before the job is yours.</>}>
                         <QuoteAndAccept
                           defaultPrice={Number(task.budget) > 0 ? Math.round(Number(task.budget)) : undefined}
+                          needsReadyBy={isTailoring(task)}
                           busy={busyId === task.id}
-                          onAccept={(price) => runAction(task.id, () => acceptRequest(task.id, { uid: user.uid, displayName: user.displayName }, price), 'Accepted – waiting for the client to confirm you', 'active')}
+                          onAccept={(price, readyBy) => runAction(task.id, () => acceptRequest(task.id, { uid: user.uid, displayName: user.displayName }, price, readyBy), 'Accepted – waiting for the client to confirm you', 'active')}
                           onSkip={() => hideRequest(task.id)}
                         />
                       </RequestCard>
@@ -353,15 +387,20 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
 }
 
 /** Price box and Accept button on an open request: the provider sets their own price for the job. */
-function QuoteAndAccept({ defaultPrice, busy, onAccept, onSkip }: {
+function QuoteAndAccept({ defaultPrice, needsReadyBy, busy, onAccept, onSkip }: {
   defaultPrice?: number;
+  /** Tailoring: the tailor also says when the garments will be ready. */
+  needsReadyBy?: boolean;
   busy: boolean;
-  onAccept: (price: number) => void;
+  onAccept: (price: number, readyBy?: string) => void;
   onSkip: () => void;
 }) {
   const [value, setValue] = useState(defaultPrice ? String(defaultPrice) : '');
+  const [readyBy, setReadyBy] = useState('');
   const price = Number(value);
-  const valid = isValidQuote(price);
+  const today = localIsoDate();
+  const readyByOk = !needsReadyBy || isValidReadyBy(readyBy, today);
+  const valid = isValidQuote(price) && readyByOk;
   const feePercent = Math.round(PROVIDER_FEE_RATE * 100);
 
   return (
@@ -380,17 +419,57 @@ function QuoteAndAccept({ defaultPrice, busy, onAccept, onSkip }: {
           className="w-full px-3 py-2 rounded-xl border border-warm-gray focus:border-accent-gold outline-none text-sm font-bold text-rich-black bg-white"
         />
       </label>
+      {needsReadyBy && (
+        <label className="flex flex-col gap-1 text-[11px] font-semibold text-rich-black/70">
+          Garments ready by
+          <input
+            type="date"
+            min={today}
+            value={readyBy}
+            onChange={(e) => setReadyBy(e.target.value)}
+            className="w-full px-3 py-2 rounded-xl border border-warm-gray focus:border-accent-gold outline-none text-sm font-bold text-rich-black bg-white"
+          />
+        </label>
+      )}
       <p className="text-[11px] text-rich-black/60">
-        {valid
+        {isValidQuote(price) && !readyByOk
+          ? 'Choose the date the garments will be ready.'
+          : valid
           ? <>You keep <b>KES {takeHomeFor(price).toLocaleString()}</b> after Task Molly's {feePercent}% platform fee (plus VAT on the fee).</>
           : 'Enter a price in whole shillings.'}
       </p>
       <div className="flex flex-wrap gap-2">
-        <CardButton variant="primary" disabled={busy || !valid} onClick={() => onAccept(price)}>
+        <CardButton variant="primary" disabled={busy || !valid} onClick={() => onAccept(price, needsReadyBy ? readyBy : undefined)}>
           {valid ? `Accept at KES ${price.toLocaleString()}` : 'Accept'}
         </CardButton>
         <CardButton disabled={busy} onClick={onSkip}>Not for me</CardButton>
       </div>
+    </div>
+  );
+}
+
+/** Tailoring: book or move a fitting (date and time) while the garments are being worked on. */
+function FittingBooker({ current, busy, onBook }: {
+  current?: string;
+  busy: boolean;
+  onBook: (when: string) => void;
+}) {
+  const [when, setWhen] = useState(current || '');
+  const valid = isValidFittingAt(when) && when !== current;
+  return (
+    <div className="w-full flex flex-col gap-1.5">
+      <label className="flex flex-col gap-1 text-[11px] font-semibold text-rich-black/70">
+        {current ? `Fitting: ${formatFitting(current)}. Move it?` : 'Need a fitting? Choose a date and time'}
+        <input
+          type="datetime-local"
+          value={when}
+          onChange={(e) => setWhen(e.target.value)}
+          className="w-full px-3 py-2 rounded-xl border border-warm-gray focus:border-accent-gold outline-none text-sm font-bold text-rich-black bg-white"
+        />
+      </label>
+      <CardButton disabled={busy || !valid} onClick={() => onBook(when)}>
+        {current ? 'Move fitting' : 'Book fitting'}
+      </CardButton>
     </div>
   );
 }

@@ -15,6 +15,7 @@ import {
   REQUEST_EXPIRY_MS,
   cancelRequest,
   confirmCompletion,
+  confirmHandover,
   confirmProvider,
   isRequestExpired,
   rejectProvider,
@@ -22,6 +23,7 @@ import {
   reportIssue,
   toDate,
 } from '../lib/serviceRequests';
+import { HANDOVER_LABELS, formatDay, isHandover, isTailoring } from '../lib/tailoring';
 
 type TaskTab = 'new' | 'ongoing' | 'history';
 
@@ -197,7 +199,7 @@ export default function ClientTasks({ user }: ClientTasksProps) {
       case 'accepted':
         return (
           <RequestCard key={request.id} request={request} priceField="clientPrice"
-            note={<><b>{pro}</b> offered to do this job{request.clientPrice ? <> for <b>KES {Number(request.clientPrice).toLocaleString()}</b></> : null}, paid to them directly. Task Molly's service charge is billed after the job. Confirm them to get started, or choose another pro.</>}>
+            note={<><b>{pro}</b> offered to do this job{request.clientPrice ? <> for <b>KES {Number(request.clientPrice).toLocaleString()}</b></> : null}{isTailoring(request) && request.readyBy ? <>, with your garments ready by <b>{formatDay(request.readyBy)}</b></> : null}, paid to them directly. Task Molly's service charge is billed after the job. Confirm them to get started, or choose another pro.</>}>
             <CardButton variant="primary" disabled={busy} onClick={() => runAction(request.id, () => confirmProvider(request.id), `${pro} confirmed – moved to Ongoing`)}>
               Confirm {pro}
             </CardButton>
@@ -209,11 +211,27 @@ export default function ClientTasks({ user }: ClientTasksProps) {
       case 'assigned':
         return (
           <RequestCard key={request.id} request={request} priceField="clientPrice"
-            note={<><b>{pro}</b> is confirmed for this job and will mark it started when they begin.</>}>
+            note={isTailoring(request)
+              ? <><b>{pro}</b> is confirmed. {isHandover(request.handover) ? HANDOVER_LABELS[request.handover] : 'Arrange the handover'} at the date and time on this request. They'll mark the garments received when they have them.</>
+              : <><b>{pro}</b> is confirmed for this job and will mark it started when they begin.</>}>
             <CardButton variant="danger" disabled={busy} onClick={() => handleCancel(request)}>Cancel job</CardButton>
           </RequestCard>
         );
       case 'in-progress':
+        if (isTailoring(request)) {
+          return (
+            <RequestCard key={request.id} request={request} priceField="clientPrice"
+              note={request.handoverConfirmedAt
+                ? <><b>{pro}</b> has your garments and is working on them. Any fitting appears above. You'll be asked to sign off once they're ready.</>
+                : <><b>{pro}</b> says they've received your garments. Please confirm you handed them over, so there's a record of who has them.</>}>
+              {!request.handoverConfirmedAt && (
+                <CardButton variant="primary" disabled={busy} onClick={() => runAction(request.id, () => confirmHandover(request.id), 'Thanks – handover confirmed')}>
+                  I handed them over
+                </CardButton>
+              )}
+            </RequestCard>
+          );
+        }
         return (
           <RequestCard key={request.id} request={request} priceField="clientPrice"
             note={<><b>{pro}</b> is working on this. You'll be asked to sign off once they mark it done.</>} />
@@ -223,9 +241,11 @@ export default function ClientTasks({ user }: ClientTasksProps) {
           <RequestCard key={request.id} request={request} priceField="clientPrice"
             note={request.issueReportedAt
               ? <>You reported an issue and our team will follow up. Sign off once it's resolved.</>
-              : <><b>{pro}</b> marked this job as done. Please confirm the work is complete, or report an issue.</>}>
+              : isTailoring(request)
+                ? <><b>{pro}</b> says your garments are ready. Sign off once you have them back and you're happy with the work, or report an issue.</>
+                : <><b>{pro}</b> marked this job as done. Please confirm the work is complete, or report an issue.</>}>
             <CardButton variant="primary" disabled={busy} onClick={() => runAction(request.id, () => confirmCompletion(request.id), 'Job signed off – thank you!')}>
-              Confirm completion
+              {isTailoring(request) ? "I have them back – sign off" : 'Confirm completion'}
             </CardButton>
             {!request.issueReportedAt && (
               <CardButton variant="danger" disabled={busy} onClick={() => setComplaintJob(request)}>Report issue</CardButton>
