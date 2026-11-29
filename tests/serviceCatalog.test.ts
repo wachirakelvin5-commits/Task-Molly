@@ -45,7 +45,7 @@ test('the Request tab lists services in the owner\'s order, with Other last', ()
     'indoor_cleaning', 'cook_meal', 'plumbing_repairs', 'electrical_solar', 'fundi_handyman', 'carpenter',
     'appliance_repair', 'tv_mounting', 'movers_relocation', 'pest_control', 'gardening_landscaping',
     'security_cctv', 'house_painting', 'airbnb_cleaning', 'dog_walking', 'elder_care', 'moms_helper',
-    'driver', 'gas', 'internet_installation', 'makeup_professional', 'other',
+    'driver', 'gas', 'internet_installation', 'makeup_professional', 'tailoring_alterations', 'other',
   ]);
   assert.equal(PROVIDER_LIST_SERVICES.length, REQUEST_SERVICES.length - 1);
   assert.ok(!PROVIDER_LIST_SERVICES.some((s) => s.id === 'other'));

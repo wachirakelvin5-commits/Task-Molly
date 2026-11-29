@@ -3,6 +3,7 @@ import { getCatalogServiceCategory, ServiceItem } from '../data/serviceCatalog';
 import type { LocationSelection } from '../components/LocationAutocomplete';
 import { savePendingRequest } from './pendingRequestService';
 import { createServiceRequest } from './serviceRequests';
+import { TAILORING_CATEGORY, type Handover } from './tailoring';
 
 /** What the request page and request popup collect. */
 export interface RequestFormInput {
@@ -15,6 +16,8 @@ export interface RequestFormInput {
   description: string;
   scheduledDate: string; // YYYY-MM-DD
   scheduledTimeSlot: string;
+  /** Tailoring only: how the garments get to and from the tailor. */
+  handover?: Handover;
 }
 
 /** Arrival windows offered on the request forms. The first one is the default. */
@@ -45,12 +48,13 @@ export function buildRequestPayload(input: RequestFormInput) {
   const serviceName = isOther && input.customTitle.trim() ? input.customTitle.trim() : input.service.name;
   const address = input.location.fullAddress || input.location.specificAddress;
   const unit = input.unitOrApartment.trim();
+  const serviceCategory = isOther ? undefined : getCatalogServiceCategory(input.service);
 
   return {
     title: serviceName,
     serviceType: serviceName,
     serviceId: input.service.id,
-    serviceCategory: isOther ? undefined : getCatalogServiceCategory(input.service),
+    serviceCategory,
     description: input.description.trim(),
     clientName: input.clientName.trim(),
     clientPhone: input.clientPhone.trim(),
@@ -64,6 +68,8 @@ export function buildRequestPayload(input: RequestFormInput) {
     scheduledTime: `${formatScheduledDate(input.scheduledDate)} • ${input.scheduledTimeSlot}`,
     date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
     paymentStatus: 'pending',
+    // The rules require a handover choice on tailoring requests, and refuse it on others.
+    ...(serviceCategory === TAILORING_CATEGORY ? { handover: input.handover ?? 'drop_off' } : {}),
   };
 }
 

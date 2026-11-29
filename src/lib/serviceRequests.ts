@@ -9,6 +9,7 @@ import {
 } from 'firebase/firestore';
 import { db } from '../firebase';
 import { SERVICE_CATEGORIES, getServiceCategory, isValidQuote } from './requestModel';
+import { TAILORING_CATEGORY, isHandover, isValidFittingAt } from './tailoring';
 
 export * from './requestModel';
 
@@ -40,18 +41,27 @@ export async function createServiceRequest(clientId: string, request: NewService
   // Drop undefined values (Firestore rejects them) and fields the rules reserve for later stages.
   const extras = Object.fromEntries(
     Object.entries(rest).filter(([key, value]) =>
-      value !== undefined && !['status', 'providerId', 'providerName', 'clientId', 'id'].includes(key)
+      value !== undefined && !['status', 'providerId', 'providerName', 'clientId', 'id', 'readyBy', 'fittingAt', 'handoverConfirmedAt'].includes(key)
     )
   );
+
+  // Forms that know the category (e.g. the service catalogue) pass it; otherwise derive it from the name.
+  const serviceCategory = (SERVICE_CATEGORIES as readonly string[]).includes(request.serviceCategory)
+    ? request.serviceCategory
+    : getServiceCategory(request.serviceType);
+  // Tailoring requests must say how the garments travel (the rules check); others must not.
+  // A typed "Other" task can land in tailoring without one, so default to drop-off.
+  if (serviceCategory === TAILORING_CATEGORY) {
+    if (!isHandover(extras.handover)) extras.handover = 'drop_off';
+  } else {
+    delete extras.handover;
+  }
 
   const ref = await addDoc(collection(db, 'serviceRequests'), {
     ...extras,
     clientId,
     serviceType: request.serviceType.slice(0, 100),
-    // Forms that know the category (e.g. the service catalogue) pass it; otherwise derive it from the name.
-    serviceCategory: (SERVICE_CATEGORIES as readonly string[]).includes(request.serviceCategory)
-      ? request.serviceCategory
-      : getServiceCategory(request.serviceType),
+    serviceCategory,
     description: (description || '').slice(0, 2000),
     location: (location || 'Nairobi').slice(0, 200),
     // The client's budget is a guide only: the provider who accepts sets the price.
@@ -70,8 +80,16 @@ function update(requestId: string, fields: Record<string, any>) {
 
 // ---- Provider actions ----
 
-/** The provider takes an open request at their own price (whole shillings); the client then confirms them. */
-export function acceptRequest(requestId: string, provider: { uid: string; displayName?: string }, priceKes: number) {
+/**
+ * The provider takes an open request at their own price (whole shillings); the client then confirms them.
+ * Tailoring requests also need the date the garments will be ready (YYYY-MM-DD).
+ */
+export function acceptRequest(
+  requestId: string,
+  provider: { uid: string; displayName?: string },
+  priceKes: number,
+  readyBy?: string
+) {
   if (!isValidQuote(priceKes)) return Promise.reject(new Error('Enter a price in whole shillings'));
   return update(requestId, {
     status: 'accepted',
@@ -81,6 +99,7 @@ export function acceptRequest(requestId: string, provider: { uid: string; displa
     clientPrice: priceKes,
     // The provider's take-home is worked out from the price (see providerTakeHome).
     providerPrice: deleteField(),
+    ...(readyBy ? { readyBy } : {}),
   });
 }
 
@@ -92,6 +111,7 @@ export function withdrawAcceptance(requestId: string) {
     acceptedAt: deleteField(),
     clientPrice: deleteField(),
     providerPrice: deleteField(),
+    readyBy: deleteField(),
   });
 }
 
@@ -101,6 +121,12 @@ export function startJob(requestId: string) {
 
 export function markJobComplete(requestId: string) {
   return update(requestId, { status: 'awaiting-confirmation', providerCompletedAt: serverTimestamp() });
+}
+
+/** Tailoring: the tailor books (or moves) a fitting while the work is in progress. `fittingAt` is YYYY-MM-DDTHH:MM. */
+export function bookFitting(requestId: string, fittingAt: string) {
+  if (!isValidFittingAt(fittingAt)) return Promise.reject(new Error('Choose a date and time for the fitting'));
+  return update(requestId, { fittingAt });
 }
 
 // ---- Client actions ----
@@ -117,8 +143,14 @@ export function rejectProvider(requestId: string, providerId: string) {
     acceptedAt: deleteField(),
     clientPrice: deleteField(),
     providerPrice: deleteField(),
+    readyBy: deleteField(),
     rejectedProviderIds: arrayUnion(providerId),
   });
+}
+
+/** Tailoring: the client confirms they handed the garments to the tailor (once, after the tailor receives them). */
+export function confirmHandover(requestId: string) {
+  return update(requestId, { handoverConfirmedAt: serverTimestamp() });
 }
 
 export function confirmCompletion(requestId: string) {

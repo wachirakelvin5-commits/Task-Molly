@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { db, handleFirestoreError, OperationType } from '../firebase';
+import { HANDOVER_LABELS, formatDay, formatFitting, isHandover, isTailoring } from '../lib/tailoring';
 import { FEE_TARGET_SHARE, STAGE_LABELS, formatDateTime, formatKES, getStage, normalizeRequest } from '../lib/adminMetrics';
 import { toDate } from '../lib/requestModel';
 import { ChatThread } from './TaskChat';
@@ -194,6 +195,14 @@ export default function AdminTaskDetails({ requestId, onClose }: { requestId: st
                 <Row label="Unit / apartment" value={data.unitOrApartment} />
                 <Row label="Area" value={data.neighborhood} />
                 <Row label="Scheduled" value={data.scheduledTime || data.urgency || 'As soon as possible'} />
+                {isTailoring(data) && (
+                  <>
+                    <Row label="Garment handover" value={isHandover(data.handover) ? HANDOVER_LABELS[data.handover] : 'Not set'} />
+                    <Row label="Ready by" value={typeof data.readyBy === 'string' ? formatDay(data.readyBy) : null} />
+                    <Row label="Fitting" value={typeof data.fittingAt === 'string' ? formatFitting(data.fittingAt) : null} />
+                    <Row label="Client confirmed handover" value={data.handoverConfirmedAt ? when(toDate(data.handoverConfirmedAt)) : 'Not yet'} />
+                  </>
+                )}
               </Section>
 
               <Section icon={Wallet} title="Money">

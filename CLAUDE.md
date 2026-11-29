@@ -39,8 +39,8 @@ To keep the two from overwriting each other:
 - `npm run build` and `npm run build:admin`
 - `node .claude/skills/ops-cost/scripts/scan-connections.mjs --ci` after adding a package, env var
   or outside service. Use the `ops-cost` skill before adding anything that could cost money.
-- `npm run lint` currently reports 18 type errors already on `main` (mostly `key` props in
-  `src/pages/ProviderServices.tsx`). Don't add new ones.
+- `npm run lint` currently reports 3 type errors already on `main` (in `src/pages/AuthPage.tsx`
+  and `src/pages/BlogPage.tsx`). Don't add new ones.
 
 ## Notes
 

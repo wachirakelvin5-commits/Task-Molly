@@ -30,6 +30,7 @@ export const SERVICE_CATEGORIES = [
   'Electrical & Solar',
   'Repairs & Fundi',
   'Outdoor & Relocation',
+  'Tailoring & Alterations',
 ] as const;
 
 export type ServiceCategory = typeof SERVICE_CATEGORIES[number];
@@ -58,6 +59,7 @@ const EXACT_CATEGORY: Record<string, ServiceCategory> = {
 
 // Checked in order; the first match wins.
 const CATEGORY_KEYWORDS: [RegExp, ServiceCategory][] = [
+  [/tailor|alteration|seamstress|\bhem(s|ming)?\b|\bsew|stitch|\bzips?\b|\bzipper/, 'Tailoring & Alterations'],
   [/appliance|fridge|washing machine|cooker|oven|gas tech|tv mount|wall bracket/, 'Repairs & Fundi'],
   [/internet|cable|wifi|dstv/, 'Outdoor & Relocation'],
   [/electr|solar|inverter|breaker|wiring|socket|cctv|security/, 'Electrical & Solar'],
