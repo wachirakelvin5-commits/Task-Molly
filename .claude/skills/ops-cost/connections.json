@@ -177,6 +177,12 @@
       "name": "Domain task-molly.com (GoDaddy, ~US$23/yr standard renewal)",
       "costs": "yearly renewal",
       "outsideRepo": true
+    },
+    {
+      "id": "claude",
+      "name": "Claude subscription (claude.ai) - renews monthly on the 7th",
+      "costs": "paid subscription; plan and price TBD",
+      "outsideRepo": true
     }
   ],
   "reviewed": {
