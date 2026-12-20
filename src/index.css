@@ -1,6 +1,12 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap');
 @import "tailwindcss";
 
+/* For pages that fit the screen without scrolling (the provider Home). The plain classes suit most
+   phones; these adjust for the height that is really there. */
+@custom-variant phone-tall (@media (max-width: 767px) and (min-height: 830px));
+@custom-variant phone-short (@media (max-width: 767px) and (max-height: 619px));
+@custom-variant laptop-short (@media (min-width: 1024px) and (max-height: 759px));
+
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
   --color-primary-bg: #faf9f7;
