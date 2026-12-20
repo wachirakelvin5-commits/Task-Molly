@@ -1,17 +1,19 @@
-import { ReactNode, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { collection, getDocs, limit, orderBy, query } from 'firebase/firestore';
 import { ChevronRight, ClipboardList, LogOut, MessageSquare, Search, User } from 'lucide-react';
 import { db } from '../firebase';
-import { ActionBadge, useClientContext } from '../components/ClientLayout';
+import AccountCard from '../components/AccountCard';
+import { CountBadge } from '../components/AppFrame';
+import { useClientContext } from '../components/ClientLayout';
 import EditProfileModal from '../components/EditProfileModal';
 import HeroVideo from '../components/HeroVideo';
-import InfoModal, { INFO_PAGES, InfoPage } from '../components/InfoModal';
+import { InfoFooter } from '../components/InfoLinks';
 import TaskRequestModal from '../components/TaskRequestModal';
 import { firstName, homeTasks, needsClientAction, tabForRequest } from '../lib/clientTasks';
 import { countOf } from '../lib/randomPosts';
 import { STATUS_LABELS, RequestStatus, isRequestExpired, quotedPrice } from '../lib/serviceRequests';
-import { signOutClient } from '../lib/signOutClient';
+import { signOutUser } from '../lib/signOutUser';
 
 /** One plain line on where a task stands. */
 function taskLine(request: any): string {
@@ -28,13 +30,11 @@ function taskLine(request: any): string {
 }
 
 const CARD = 'bg-white border border-warm-gray rounded-2xl';
-const ICON_BOX = 'w-10 h-10 rounded-xl border border-warm-gray bg-primary-bg flex items-center justify-center shrink-0';
 
 export default function ClientHome() {
   const { user, requests, loading, actionCount } = useClientContext();
   const [requestOpen, setRequestOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
-  const [infoPage, setInfoPage] = useState<InfoPage | null>(null);
   const [latestPost, setLatestPost] = useState<{ content: string; comments: number } | null>(null);
 
   // One read of the newest forum post. Home works without it, so a failure only hides the card.
@@ -125,46 +125,16 @@ export default function ClientHome() {
           icon={<ClipboardList size={20} />}
           title="Tasks & Requests"
           text={actionCount === 0 ? 'See where your jobs stand' : `${actionCount} ${actionCount === 1 ? 'needs' : 'need'} your action`}
-          badge={<ActionBadge count={actionCount} />}
+          badge={<CountBadge count={actionCount} label="need your action" />}
           to="/tasks"
         />
         <AccountCard icon={<MessageSquare size={20} />} title="Open Forum" text="Ask and share tips" to="/forum" />
-        <AccountCard icon={<LogOut size={20} />} title="Log out" text="See you soon" onClick={signOutClient} danger />
+        <AccountCard icon={<LogOut size={20} />} title="Log out" text="See you soon" onClick={signOutUser} danger />
       </div>
-      <footer className="hidden md:flex justify-center gap-8 py-4 border-t border-warm-gray text-sm text-rich-black/65">
-        {INFO_PAGES.map((page) => (
-          <button key={page} onClick={() => setInfoPage(page)} className="hover:text-rich-black hover:underline underline-offset-4 cursor-pointer">{page}</button>
-        ))}
-      </footer>
+      <InfoFooter />
 
       {requestOpen && <TaskRequestModal onClose={() => setRequestOpen(false)} />}
       <EditProfileModal isOpen={editOpen} onClose={() => setEditOpen(false)} user={user} />
-      {infoPage && <InfoModal page={infoPage} onClose={() => setInfoPage(null)} />}
     </div>
   );
-}
-
-function AccountCard({ icon, title, text, badge, to, onClick, danger = false }: {
-  icon: ReactNode;
-  title: string;
-  text: string;
-  badge?: ReactNode;
-  to?: string;
-  onClick?: () => void;
-  danger?: boolean;
-}) {
-  const className = `${CARD} p-5 lg:p-6 text-left flex flex-col w-full transition-all cursor-pointer hover:shadow-lg ${danger ? 'hover:border-red-300' : 'hover:border-accent-gold'}`;
-  const content = (
-    <>
-      <span className="flex items-center justify-between mb-4">
-        <span className={`${ICON_BOX} ${danger ? 'text-red-700 border-red-200' : 'text-[#7d6744]'}`}>{icon}</span>
-        {badge}
-      </span>
-      <span className={`block text-lg font-medium tracking-tight ${danger ? 'text-red-700' : ''}`}>{title}</span>
-      <span className="block text-sm text-rich-black/65">{text}</span>
-    </>
-  );
-  return to
-    ? <Link to={to} className={className}>{content}</Link>
-    : <button onClick={onClick} className={className}>{content}</button>;
 }
