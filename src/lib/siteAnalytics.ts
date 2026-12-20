@@ -45,6 +45,8 @@ const PAGE_LABELS: Record<string, string> = {
   '/auth': 'Sign in / sign up',
   '/dashboard': 'Client dashboard',
   '/tasks': 'My tasks (client)',
+  '/forum': 'Open Forum (client)',
+  '/profile': 'Profile (client)',
   '/provider-dashboard': 'Provider dashboard',
   '/provider-services': 'Provider jobs',
   '/provider-my-services': 'My services & verification',

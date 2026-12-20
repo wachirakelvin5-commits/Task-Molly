@@ -13,7 +13,9 @@ import { UserProfile } from './types';
 
 // Pages
 import LandingPage from './pages/LandingPage';
-const Dashboard = lazy(() => import('./pages/Dashboard'));
+const ClientHome = lazy(() => import('./pages/ClientHome'));
+const ClientForum = lazy(() => import('./pages/ClientForum'));
+const ClientProfile = lazy(() => import('./pages/ClientProfile'));
 const ProviderDashboard = lazy(() => import('./pages/ProviderDashboard'));
 const ProviderServices = lazy(() => import('./pages/ProviderServices'));
 const ProviderMyServices = lazy(() => import('./pages/ProviderMyServices'));
@@ -25,15 +27,20 @@ const RequestServicePage = lazy(() => import('./pages/RequestServicePage'));
 
 // Components
 import Navbar from './components/Navbar';
+import ClientLayout from './components/ClientLayout';
 import { InstallPrompt } from './components/InstallPrompt';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'sonner';
 import { useNotifications } from './hooks/useNotifications';
 
+/** Everyone signed in who isn't a provider uses the client pages. */
+const isClient = (user: UserProfile | null) => !!user && user.role !== 'tasker';
+
 function NavbarWrapper({ user, hideNavbar }: { user: UserProfile | null; hideNavbar: boolean }) {
   const location = useLocation();
-  // The header only remains on the first landing page
-  if (location.pathname !== '/' || hideNavbar) {
+  // The header only remains on the first landing page. Signed-in clients get their own home
+  // there instead, with its own header (ClientLayout).
+  if (location.pathname !== '/' || hideNavbar || isClient(user)) {
     return null;
   }
   return <Navbar user={user} />;
@@ -116,19 +123,27 @@ export default function App() {
             </div>
           }>
             <Routes>
-              <Route path="/" element={<LandingPage setHideNavbar={setHideNavbar} />} />
+              {/* Signed-in clients have one home: "/" with their tasks, forum and profile around it. */}
+              {user && (
+                <Route element={<ClientLayout user={user} />}>
+                  {isClient(user) && <Route path="/" element={<ClientHome />} />}
+                  {isClient(user) && <Route path="/forum" element={<ClientForum />} />}
+                  {isClient(user) && <Route path="/profile" element={<ClientProfile />} />}
+                  <Route path="/tasks" element={<ClientTasks />} />
+                </Route>
+              )}
+              {!isClient(user) && <Route path="/" element={<LandingPage setHideNavbar={setHideNavbar} />} />}
+              {!user && <Route path="/tasks" element={<Navigate to="/auth" />} />}
+              {!user && <Route path="/profile" element={<Navigate to="/auth" />} />}
               <Route path="/request" element={<RequestServicePage />} />
               <Route 
                 path="/auth" 
-                element={user ? <Navigate to={user.role === 'tasker' ? '/provider-dashboard' : '/dashboard'} /> : <AuthPage />} 
+                element={user ? <Navigate to={user.role === 'tasker' ? '/provider-dashboard' : '/'} /> : <AuthPage />} 
               />
+              {/* The old separate dashboard page. Sign-in and saved links still come here. */}
               <Route 
                 path="/dashboard" 
-                element={user ? <Dashboard user={user} /> : <Navigate to="/auth" />} 
-              />
-              <Route 
-                path="/tasks" 
-                element={user ? <ClientTasks user={user} /> : <Navigate to="/auth" />} 
+                element={<Navigate to={!user ? '/auth' : user.role === 'tasker' ? '/provider-dashboard' : '/'} replace />} 
               />
               <Route 
                 path="/provider-dashboard" 
