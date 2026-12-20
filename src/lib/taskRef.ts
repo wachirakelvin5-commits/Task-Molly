@@ -7,12 +7,12 @@
  */
 
 // Main roads named after other towns but inside Nairobi ("Mombasa Road" is in Nairobi).
-const NAIROBI_ROADS = ['mombasa road', 'mombasa rd', 'thika road', 'thika rd', 'thika superhighway', 'ngong road', 'ngong rd',
+export const NAIROBI_ROADS = ['mombasa road', 'mombasa rd', 'thika road', 'thika rd', 'thika superhighway', 'ngong road', 'ngong rd',
   'kiambu road', 'kiambu rd', 'limuru road', 'limuru rd', 'langata road', 'magadi road'];
 
 // Area codes, checked in this order against the location text. Nairobi estates come first
 // because most locations are typed as an estate name without "Nairobi".
-const AREAS: [code: string, names: string[]][] = [
+export const AREAS: [code: string, names: string[]][] = [
   ['MSA', ['mombasa', 'nyali', 'bamburi', 'likoni', 'shanzu', 'mtwapa', 'diani']],
   ['KSM', ['kisumu']],
   ['NKR', ['nakuru']],

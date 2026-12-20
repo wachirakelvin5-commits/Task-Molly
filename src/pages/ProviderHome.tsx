@@ -12,6 +12,7 @@ import OnlineSwitch from '../components/OnlineSwitch';
 import { useProviderContext } from '../components/ProviderLayout';
 import { TaskChatModal } from '../components/TaskChat';
 import { scenesForServices } from '../data/servicePhotos';
+import { useRequestContact } from '../hooks/useRequestContact';
 import { useActiveServices } from '../hooks/useActiveServices';
 import { firstName } from '../lib/clientTasks';
 import { categoryForService } from '../lib/verificationService';
@@ -133,6 +134,7 @@ function NextJob({ today }: { today: string }) {
   const { user, loading, activeJobs, busyId, runAction } = useProviderContext();
   const [chatOpen, setChatOpen] = useState(false);
   const job = nextJob(activeJobs);
+  const contact = useRequestContact(job);
 
   if (!job) {
     return (
@@ -159,7 +161,7 @@ function NextJob({ today }: { today: string }) {
         <span className="block font-medium truncate group-hover:underline underline-offset-4">{job.serviceType || 'Service request'}</span>
         <span className="block text-[13px] phone-tall:text-sm md:text-sm text-rich-black/65 truncate">
           {jobWhen(job, today)}
-          <TwoLines>{job.location || 'Nairobi'}</TwoLines>
+          <TwoLines>{contact?.address || job.location || 'Nairobi'}</TwoLines>
         </span>
       </Link>
       <p className="mt-1 phone-tall:mt-3 md:mt-3 laptop-short:mt-1.5 text-sm text-rich-black/70 truncate">

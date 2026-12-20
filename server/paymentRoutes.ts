@@ -87,7 +87,9 @@ export function registerPaymentRoutes(app: Express, db: Firestore, auth: Auth) {
         }
         const amount = toAmount(task.clientPrice ?? task.budget);
         if (!amount) throw new HttpError(409, 'This task has no price');
-        const phone = normalizePhone(req.body?.phone ?? task.clientPhone);
+        // The number given on the request is in its private record (older requests still have it on the task).
+        const contact = req.body?.phone ? undefined : (await tx.get(requestRef.collection('private').doc('contact'))).data();
+        const phone = normalizePhone(req.body?.phone ?? contact?.clientPhone ?? task.clientPhone);
         if (!phone) throw new HttpError(400, 'Enter an M-Pesa number like 0712 345 678');
         const fee = collectionFee(amount);
 
