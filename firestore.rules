@@ -239,6 +239,9 @@ service cloud.firestore {
         isValidRequest(incoming()) &&
         incoming().get('serviceCategory', '') in categories() &&
         !('providerId' in incoming()) &&
+        // Every provider can read a pending request, so how to reach the client and their exact
+        // address go in the private record below, never here.
+        !incoming().keys().hasAny(['clientPhone', 'clientEmail', 'address', 'specificAddress', 'unitOrApartment']) &&
         // Tailoring requests say how the garments travel; others don't. Later-stage fields can't be set yet.
         (isTailoringRequest(incoming()) == ('handover' in incoming())) &&
         !incoming().keys().hasAny(['readyBy', 'fittingAt', 'handoverConfirmedAt']) &&
@@ -257,6 +260,36 @@ service cloud.firestore {
 
       allow delete: if isAdmin() ||
         (isSignedIn() && existing().clientId == request.auth.uid && existing().status in ['pending', 'cancelled']);
+
+      // The client's phone number and exact address (src/lib/requestContact.ts), one record per
+      // request, saved together with it. Only the client, the admins and the provider the client
+      // confirmed can read it, and that provider only until the job is signed off.
+      match /private/{recordId} {
+        function task() {
+          return get(/databases/$(database)/documents/serviceRequests/$(requestId)).data;
+        }
+        // The request as it will be once this save finishes: they are created in one batch.
+        function savedTask() {
+          return getAfter(/databases/$(database)/documents/serviceRequests/$(requestId)).data;
+        }
+        function isConfirmedProvider() {
+          return task().get('providerId', '') == request.auth.uid &&
+            task().status in ['assigned', 'in-progress', 'awaiting-confirmation'];
+        }
+        function isValidContact(d) {
+          return d.keys().hasOnly(['clientPhone', 'address']) &&
+            d.get('clientPhone', '') is string && d.get('clientPhone', '').size() <= 40 &&
+            d.get('address', '') is string && d.get('address', '').size() <= 300;
+        }
+
+        allow get: if isAdmin() ||
+          (isSignedIn() && recordId == 'contact' && (task().clientId == request.auth.uid || isConfirmedProvider()));
+        allow list: if false;
+        allow create: if recordId == 'contact' && isValidContact(request.resource.data) &&
+          (isAdmin() || (isSignedIn() && savedTask().clientId == request.auth.uid && savedTask().status == 'pending'));
+        allow update: if recordId == 'contact' && isValidContact(request.resource.data) && isAdmin();
+        allow delete: if isAdmin();
+      }
 
       // Chat between the client and the provider of this task (src/lib/taskChat.ts).
       // Both of them and the admins can read; the two of them can write while the task is active.

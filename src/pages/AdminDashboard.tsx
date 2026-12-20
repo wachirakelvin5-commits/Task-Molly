@@ -36,6 +36,8 @@ import { collection, deleteField, doc, onSnapshot, query, serverTimestamp, updat
 import { toast } from 'sonner';
 import * as XLSX from 'xlsx';
 import { db, handleFirestoreError, OperationType } from '../firebase';
+import MoveContactsNotice from '../components/MoveContactsNotice';
+import { exposesContact } from '../lib/requestContact';
 import {
   ACTIVE_STAGES,
   AdminRequest,
@@ -197,6 +199,8 @@ const kesTick = (v: number) => (v >= 1000 ? `${Math.round(v / 1000)}k` : String(
 
 export default function AdminDashboard() {
   const [requests, setRequests] = useState<AdminRequest[]>([]);
+  // Requests from before contact details had their own private record.
+  const [exposed, setExposed] = useState<{ id: string; data: Record<string, any> }[]>([]);
   const [complaints, setComplaints] = useState<Complaint[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -220,6 +224,7 @@ export default function AdminDashboard() {
       collection(db, 'serviceRequests'),
       (snap) => {
         setRequests(snap.docs.map((d) => normalizeRequest(d.id, d.data())));
+        setExposed(snap.docs.map((d) => ({ id: d.id, data: d.data() })).filter((d) => exposesContact(d.data)));
         setLoading(false);
         setLoadError(null);
       },
@@ -439,6 +444,8 @@ export default function AdminDashboard() {
             </button>
           </div>
         </div>
+
+        {!loading && !loadError && <MoveContactsNotice requests={exposed} />}
 
         {/* Today at a glance: always visible, whichever tab is open */}
         {!loading && !loadError && (

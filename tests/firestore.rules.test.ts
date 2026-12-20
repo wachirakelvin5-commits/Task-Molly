@@ -30,6 +30,7 @@ import {
 } from 'firebase/firestore';
 import { buildRandomComment, buildRandomPost, generateRandomId } from '../src/lib/randomPosts';
 import { buildConciergeRequest } from '../src/lib/conciergeRequest';
+import { CONTACT_FIELDS, splitContact } from '../src/lib/requestContact';
 
 let env: RulesTestEnvironment;
 const REQ = 'serviceRequests/req1';
@@ -129,6 +130,95 @@ describe('creating requests', () => {
       status: 'pending', createdAt: serverTimestamp(), postedAt: serverTimestamp(), updatedAt: serverTimestamp() };
     await assertSucceeds(setDoc(doc(db('alice'), REQ), concierge));
     await assertFails(setDoc(doc(db(), 'serviceRequests/req2'), concierge));
+  });
+});
+
+describe("the client's phone number and exact address", () => {
+  const CONTACT = `${REQ}/private/contact`;
+  const CONTACT_DATA = { clientPhone: '0712 345 678', address: 'Apt 4B, Argwings Kodhek Rd, Kilimani, Nairobi' };
+  const admin = () => env.authenticatedContext('adm', { email: 'taskmolly254@gmail.com', email_verified: true }).firestore();
+  const seedContact = (fields: Record<string, any>) => seed(fields).then(() =>
+    env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), CONTACT), CONTACT_DATA)));
+  /** Posts a request the way createServiceRequest does: both records in one batch. */
+  const post = (uid: string, request = newRequest(), contact: Record<string, any> = CONTACT_DATA) => {
+    const fs = db(uid); // One connection: a batch can't mix them.
+    const batch = writeBatch(fs);
+    batch.set(doc(fs, REQ), request);
+    batch.set(doc(fs, CONTACT), contact);
+    return batch.commit();
+  };
+
+  test('the client saves them with the request, in what the app really builds', async () => {
+    const { contact, publicFields } = splitContact(newRequest('alice', {
+      clientPhone: '0712 345 678', location: 'Apt 4B, Kilimani, Nairobi', neighborhood: 'Kilimani', specificAddress: 'Kilimani', unitOrApartment: 'Apt 4B',
+    }));
+    await assertSucceeds(post('alice', publicFields as any, contact!));
+  });
+
+  test('a new request cannot carry them where every provider can read', async () => {
+    for (const field of CONTACT_FIELDS) {
+      await assertFails(setDoc(doc(db('alice'), REQ), newRequest('alice', { [field]: 'x' })));
+    }
+  });
+
+  test('providers cannot read them while the request is open, or after only offering to do it', async () => {
+    await seedContact({});
+    await assertSucceeds(getDoc(doc(db('bob'), REQ)));
+    await assertFails(getDoc(doc(db('bob'), CONTACT)));
+    await seedContact({ status: 'accepted', providerId: 'bob', providerName: 'bob' });
+    await assertFails(getDoc(doc(db('bob'), CONTACT)));
+  });
+
+  test('the provider the client confirmed can, until the job is signed off; other providers never', async () => {
+    for (const status of ['assigned', 'in-progress', 'awaiting-confirmation']) {
+      await seedContact({ status, providerId: 'bob', providerName: 'bob' });
+      await assertSucceeds(getDoc(doc(db('bob'), CONTACT)));
+      await assertFails(getDoc(doc(db('dave'), CONTACT)));
+    }
+    for (const status of ['completed', 'cancelled']) {
+      await seedContact({ status, providerId: 'bob', providerName: 'bob' });
+      await assertFails(getDoc(doc(db('bob'), CONTACT)));
+    }
+  });
+
+  test('a provider the client turned down cannot', async () => {
+    await seedContact({ status: 'pending', rejectedProviderIds: ['bob'] });
+    await assertFails(getDoc(doc(db('bob'), CONTACT)));
+  });
+
+  test('the client and admins can always read them; other people and signed-out visitors cannot', async () => {
+    await seedContact({});
+    await assertSucceeds(getDoc(doc(db('alice'), CONTACT)));
+    await assertSucceeds(getDoc(doc(admin(), CONTACT)));
+    await assertFails(getDoc(doc(db('eve'), CONTACT)));
+    await assertFails(getDoc(doc(db(), CONTACT)));
+  });
+
+  test('nobody can list them', async () => {
+    await seedContact({});
+    await assertFails(getDocs(collection(db('bob'), `${REQ}/private`)));
+    await assertFails(getDocs(collection(db('alice'), `${REQ}/private`)));
+  });
+
+  test('only the client can add them, in the exact shape, and only admins can change them', async () => {
+    await seed({});
+    await assertFails(setDoc(doc(db('bob'), CONTACT), CONTACT_DATA));
+    await assertFails(setDoc(doc(db('eve'), CONTACT), CONTACT_DATA));
+    await assertFails(setDoc(doc(db('alice'), CONTACT), { ...CONTACT_DATA, note: 'x' }));
+    await assertFails(setDoc(doc(db('alice'), CONTACT), { address: 'x'.repeat(301) }));
+    await assertFails(setDoc(doc(db('alice'), `${REQ}/private/other`), CONTACT_DATA));
+    await assertSucceeds(setDoc(doc(db('alice'), CONTACT), CONTACT_DATA));
+    await assertFails(updateDoc(doc(db('alice'), CONTACT), { address: 'y' }));
+    await assertFails(deleteDoc(doc(db('alice'), CONTACT)));
+  });
+
+  test('an admin can move them off an older request in one batch', async () => {
+    await seed({ clientPhone: '0712 345 678', specificAddress: 'Kilimani', unitOrApartment: 'Apt 4B' });
+    const fs = admin();
+    const batch = writeBatch(fs);
+    batch.set(doc(fs, CONTACT), CONTACT_DATA);
+    batch.update(doc(fs, REQ), { clientPhone: deleteField(), specificAddress: deleteField(), unitOrApartment: deleteField(), location: 'Kilimani, Nairobi' });
+    await assertSucceeds(batch.commit());
   });
 });
 

@@ -5,6 +5,7 @@ import { RequestStatus, STATUS_LABELS, getServiceCategory, providerTakeHome, quo
 import { chatRole } from '../lib/taskChat';
 import { taskRef } from '../lib/taskRef';
 import { isTailoring, tailoringSummary } from '../lib/tailoring';
+import { useRequestContact } from '../hooks/useRequestContact';
 import { TaskChatModal } from './TaskChat';
 
 const CATEGORY_ICONS: Record<string, typeof Briefcase> = {
@@ -63,6 +64,8 @@ export default function RequestCard({ request, priceField, badge, note, children
   const user = auth.currentUser;
   const role = chatRole(request, user?.uid);
   const [chatOpen, setChatOpen] = useState(false);
+  // The client and their confirmed provider see the full address; everyone else just the area.
+  const contact = useRequestContact(request);
   const myName =
     (role === 'client' ? request.clientName : request.providerName) || user?.displayName || (role === 'client' ? 'Client' : 'Provider');
   const otherName = role === 'client' ? request.providerName || 'Your provider' : request.clientName || 'Your client';
@@ -96,7 +99,7 @@ export default function RequestCard({ request, priceField, badge, note, children
       <div className="grid grid-cols-2 gap-2 text-[11px] text-rich-black/60">
         <div className="flex items-center gap-1.5 min-w-0">
           <MapPin size={12} className="text-accent-gold shrink-0" />
-          <span className="truncate">{request.location || 'Nairobi'}</span>
+          <span className="truncate">{contact?.address || request.location || 'Nairobi'}</span>
         </div>
         <div className="flex items-center gap-1.5 min-w-0">
           <Clock size={12} className="text-accent-gold shrink-0" />

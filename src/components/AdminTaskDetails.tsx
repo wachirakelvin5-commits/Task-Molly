@@ -15,6 +15,7 @@ import {
 import { db, handleFirestoreError, OperationType } from '../firebase';
 import { HANDOVER_LABELS, formatDay, formatFitting, isHandover, isTailoring } from '../lib/tailoring';
 import { FEE_TARGET_SHARE, STAGE_LABELS, formatDateTime, formatKES, getStage, normalizeRequest } from '../lib/adminMetrics';
+import { CONTACT_PATH, RequestContact, splitContact } from '../lib/requestContact';
 import { toDate } from '../lib/requestModel';
 import { ChatThread } from './TaskChat';
 
@@ -74,6 +75,7 @@ function PersonCard({ role, name, uid, profile }: { role: string; name?: string;
 /** Side panel with everything about one task, opened from the live requests table. */
 export default function AdminTaskDetails({ requestId, onClose }: { requestId: string; onClose: () => void }) {
   const [data, setData] = useState<Record<string, any> | null>(null);
+  const [contact, setContact] = useState<RequestContact | null>(null);
   const [missing, setMissing] = useState(false);
   const [client, setClient] = useState<Person | null>(null);
   const [provider, setProvider] = useState<Person | null>(null);
@@ -91,6 +93,16 @@ export default function AdminTaskDetails({ requestId, onClose }: { requestId: st
         else setMissing(true);
       },
       (err) => handleFirestoreError(err, OperationType.GET, `serviceRequests/${requestId}`),
+    );
+  }, [requestId]);
+
+  // The client's phone number and exact address, kept apart from the task (requestContact.ts).
+  useEffect(() => {
+    setContact(null);
+    return onSnapshot(
+      doc(db, 'serviceRequests', requestId, ...CONTACT_PATH),
+      (snap) => setContact(snap.exists() ? (snap.data() as RequestContact) : null),
+      (err) => handleFirestoreError(err, OperationType.GET, `serviceRequests/${requestId}/private/contact`),
     );
   }, [requestId]);
 
@@ -141,6 +153,8 @@ export default function AdminTaskDetails({ requestId, onClose }: { requestId: st
 
   const r = data ? normalizeRequest(requestId, data) : null;
   const stage = r ? getStage(r, now) : null;
+  // Older tasks still carry the details themselves until an admin makes them private.
+  const reach = contact || (data ? splitContact(data).contact : null);
   const when = (d: Date | null) => (d ? formatDateTime(d) : null);
   const rejected: string[] = Array.isArray(data?.rejectedProviderIds) ? data!.rejectedProviderIds : [];
 
@@ -182,7 +196,7 @@ export default function AdminTaskDetails({ requestId, onClose }: { requestId: st
                   <PersonCard role="Client" name={data.clientName} uid={r.clientId} profile={client} />
                   <PersonCard role="Provider" name={data.providerName} uid={r.providerId} profile={provider} />
                 </div>
-                {data.clientPhone && <Row label="Phone given on the request" value={<a className="hover:underline" href={`tel:${data.clientPhone}`}>{data.clientPhone}</a>} />}
+                {reach?.clientPhone && <Row label="Phone given on the request" value={<a className="hover:underline" href={`tel:${reach.clientPhone}`}>{reach.clientPhone}</a>} />}
                 {rejected.length > 0 && <Row label="Pros the client turned down" value={rejected.length} />}
               </Section>
 
@@ -191,9 +205,8 @@ export default function AdminTaskDetails({ requestId, onClose }: { requestId: st
               </Section>
 
               <Section icon={MapPin} title="Where and when">
-                <Row label="Address" value={data.location} />
-                <Row label="Unit / apartment" value={data.unitOrApartment} />
-                <Row label="Area" value={data.neighborhood} />
+                <Row label="Address" value={reach?.address} />
+                <Row label="Area shown to providers" value={data.location} />
                 <Row label="Scheduled" value={data.scheduledTime || data.urgency || 'As soon as possible'} />
                 {isTailoring(data) && (
                   <>

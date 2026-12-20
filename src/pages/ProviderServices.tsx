@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { jsPDF } from 'jspdf';
 import 'jspdf-autotable';
 import BackToHome from '../components/BackToHome';
+import ClientContactLine from '../components/ClientContactLine';
 import NoRequests from '../components/NoRequests';
 import { useProviderContext } from '../components/ProviderLayout';
 import RequestCard, { CardButton } from '../components/RequestCard';
@@ -86,7 +87,7 @@ export default function ProviderServices() {
       </CardButton>
     );
     const client = job.clientName || 'The client';
-    const contact = [job.clientPhone, job.specificAddress].filter(Boolean).join(' • ');
+    const contact = <ClientContactLine request={job} />;
 
     switch (job.status) {
       case 'accepted':
@@ -103,14 +104,14 @@ export default function ProviderServices() {
           const how = isHandover(job.handover) ? HANDOVER_LABELS[job.handover] : 'Handover not set';
           return (
             <RequestCard key={job.id} request={job} priceField="providerPrice"
-              note={<><b>{client}</b> confirmed you. {how}.{contact ? <> Contact: {contact}.</> : null} Tap Garments received once you have them; the client then confirms the handover.</>}>
+              note={<><b>{client}</b> confirmed you. {how}.{contact} Tap Garments received once you have them; the client then confirms the handover.</>}>
               {stepButton}
             </RequestCard>
           );
         }
         return (
           <RequestCard key={job.id} request={job} priceField="providerPrice"
-            note={<><b>{client}</b> confirmed you for this job.{contact ? <> Contact: {contact}.</> : null} Tap Start when you begin.</>}>
+            note={<><b>{client}</b> confirmed you for this job.{contact} Tap Start when you begin.</>}>
             {stepButton}
           </RequestCard>
         );
@@ -119,7 +120,7 @@ export default function ProviderServices() {
           return (
             <RequestCard key={job.id} request={job} priceField="providerPrice"
               note={<>
-                Working on <b>{client}</b>'s garments.{contact ? <> Contact: {contact}.</> : null}{' '}
+                Working on <b>{client}</b>'s garments.{contact}{' '}
                 {job.handoverConfirmedAt ? 'The client confirmed handing them over.' : 'Waiting for the client to confirm they handed them over.'}{' '}
                 Book a fitting if you need one, and tap Garments ready when they're done.
               </>}>
@@ -134,7 +135,7 @@ export default function ProviderServices() {
         }
         return (
           <RequestCard key={job.id} request={job} priceField="providerPrice"
-            note={<>In progress for <b>{client}</b>.{contact ? <> Contact: {contact}.</> : null} Mark it done when finished – the client then signs off.</>}>
+            note={<>In progress for <b>{client}</b>.{contact} Mark it done when finished – the client then signs off.</>}>
             {stepButton}
           </RequestCard>
         );

@@ -1,13 +1,14 @@
 import {
-  addDoc,
   arrayUnion,
   collection,
   deleteField,
   doc,
   serverTimestamp,
   updateDoc,
+  writeBatch,
 } from 'firebase/firestore';
 import { db } from '../firebase';
+import { CONTACT_PATH, splitContact } from './requestContact';
 import { SERVICE_CATEGORIES, getServiceCategory, isValidQuote } from './requestModel';
 import { TAILORING_CATEGORY, isHandover, isValidFittingAt } from './tailoring';
 
@@ -33,9 +34,14 @@ function toNumber(value: any): number {
   return 0;
 }
 
-/** Creates a pending request owned by `clientId`. Returns the new document id. */
+/**
+ * Creates a pending request owned by `clientId`. Returns the new document id.
+ * Every provider can read the request, so the phone number and exact address are saved beside it in
+ * a private record (see requestContact.ts). Both are saved, or neither.
+ */
 export async function createServiceRequest(clientId: string, request: NewServiceRequest): Promise<string> {
-  const { budget, clientPrice, providerPrice, location, description, ...rest } = request;
+  const { contact, publicFields } = splitContact(request);
+  const { budget, clientPrice, providerPrice, location, description, ...rest } = publicFields;
   const budgetNum = toNumber(budget) || toNumber(clientPrice);
 
   // Drop undefined values (Firestore rejects them) and fields the rules reserve for later stages.
@@ -57,7 +63,9 @@ export async function createServiceRequest(clientId: string, request: NewService
     delete extras.handover;
   }
 
-  const ref = await addDoc(collection(db, 'serviceRequests'), {
+  const batch = writeBatch(db);
+  const ref = doc(collection(db, 'serviceRequests'));
+  batch.set(ref, {
     ...extras,
     clientId,
     serviceType: request.serviceType.slice(0, 100),
@@ -71,6 +79,8 @@ export async function createServiceRequest(clientId: string, request: NewService
     postedAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
+  if (contact) batch.set(doc(db, 'serviceRequests', ref.id, ...CONTACT_PATH), contact);
+  await batch.commit();
   return ref.id;
 }
 
