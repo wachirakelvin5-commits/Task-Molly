@@ -1,25 +1,7 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 
-export interface Scene {
-  id: string;
-  url: string;
-  alt: string;
-  /** Where the photo's subject is, in % from its left and top. Set it when cards cover the lower part. */
-  focus?: { x: number; y: number };
-}
-
-/**
- * Places a photo so its subject sits about a fifth of the way down, clear of the cards below.
- * Enlarges it only as much as needed to still reach the bottom, and never by more than 60%.
- */
-function placeSubject({ x, y }: { x: number; y: number }) {
-  const size = Math.min(1.6, Math.max(1.05, 80 / (100 - y)));
-  const top = Math.max(20 - size * y, 100 - 100 * size);
-  return { position: 'absolute' as const, left: 0, top: `${Math.min(0, top)}%`, height: `${size * 100}%`, objectPosition: `${x}% ${y}%` };
-}
-
-const SCENES: Scene[] = [
+const SCENES = [
   {
     id: 'washing-machine',
     url: 'https://images.unsplash.com/photo-1622473590925-e3616c0a41bf?q=80&w=992&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D',
@@ -72,25 +54,22 @@ const SCENES: Scene[] = [
   },
 ];
 
-/** Background photos that fade from one to the next every 5 seconds. A single photo stays still. */
-export default function HeroVideo({ scenes = SCENES }: { scenes?: Scene[] }) {
+export default function HeroVideo() {
   const [currentIndex, setCurrentIndex] = useState(0);
-  const scene = scenes[currentIndex % scenes.length];
 
   useEffect(() => {
-    if (scenes.length < 2) return;
     const timer = setInterval(() => {
-      setCurrentIndex((prev) => (prev + 1) % scenes.length);
+      setCurrentIndex((prev) => (prev + 1) % SCENES.length);
     }, 5000);
 
     return () => clearInterval(timer);
-  }, [scenes.length]);
+  }, []);
 
   return (
     <div className="absolute inset-0 z-0 overflow-hidden bg-warm-gray/10">
       <AnimatePresence>
         <motion.div
-          key={scene.id}
+          key={SCENES[currentIndex].id}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -98,10 +77,9 @@ export default function HeroVideo({ scenes = SCENES }: { scenes?: Scene[] }) {
           className="absolute inset-0"
         >
           <img
-            src={scene.url}
-            alt={scene.alt}
-            className={`w-full object-cover ${scene.focus ? '' : 'h-full scale-105'}`}
-            style={scene.focus && placeSubject(scene.focus)}
+            src={SCENES[currentIndex].url}
+            alt={SCENES[currentIndex].alt}
+            className="w-full h-full object-cover scale-105"
             referrerPolicy="no-referrer"
           />
           {/* Subtle overlay for contrast without heavy shadowing */}

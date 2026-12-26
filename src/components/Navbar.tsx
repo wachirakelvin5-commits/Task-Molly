@@ -1,15 +1,20 @@
 import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
-import { PenLine, ChevronRight } from 'lucide-react';
+import { PenLine, LogIn, LayoutDashboard, ChevronRight } from 'lucide-react';
+import { UserProfile } from '../types';
 
 
 import { useDeviceType } from '../hooks/useDeviceType';
 
-/** The landing page's header, for signed-out visitors. Signed-in pages use AppFrame. */
-export default function Navbar() {
+interface NavbarProps {
+  user: UserProfile | null;
+}
+
+export default function Navbar({ user }: NavbarProps) {
   const { isPhone, isTablet, isLaptop } = useDeviceType();
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const navigate = useNavigate();
 
   useEffect(() => {
     const handleEscape = (e: KeyboardEvent) => {
@@ -22,6 +27,8 @@ export default function Navbar() {
     }
     return () => window.removeEventListener('keydown', handleEscape);
   }, [isDropdownOpen]);
+
+  const dashboardPath = user?.role === 'tasker' ? '/provider-dashboard' : '/dashboard';
 
   return (
     <nav className={`fixed top-0 left-0 right-0 z-50 bg-primary-bg/80 backdrop-blur-md border-b border-warm-gray items-center ${
@@ -73,6 +80,16 @@ export default function Navbar() {
       </div>
 
       <div className="flex justify-end items-center gap-4">
+        {user ? (
+          <Link 
+            to={dashboardPath} 
+            className="flex items-center gap-2 p-2 text-rich-black hover:text-accent-gold transition-colors"
+            title="Dashboard"
+          >
+            <LayoutDashboard size={24} />
+            <span className="hidden md:block text-sm font-medium">Dashboard</span>
+          </Link>
+        ) : (
           <div className="flex flex-col gap-1 items-end">
             <Link 
               to="/auth?role=client" 
@@ -89,6 +106,7 @@ export default function Navbar() {
               Provider
             </Link>
           </div>
+        )}
       </div>
     </nav>
   );
