@@ -1,7 +1,5 @@
-import { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { motion, AnimatePresence } from 'motion/react';
-import { PenLine, LogIn, LayoutDashboard, ChevronRight } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { PenLine, LogIn, LayoutDashboard } from 'lucide-react';
 import { UserProfile } from '../types';
 
 
@@ -13,21 +11,6 @@ interface NavbarProps {
 
 export default function Navbar({ user }: NavbarProps) {
   const { isPhone, isTablet, isLaptop } = useDeviceType();
-  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-  const navigate = useNavigate();
-
-  useEffect(() => {
-    const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setIsDropdownOpen(false);
-      }
-    };
-    if (isDropdownOpen) {
-      window.addEventListener('keydown', handleEscape);
-    }
-    return () => window.removeEventListener('keydown', handleEscape);
-  }, [isDropdownOpen]);
-
   const dashboardPath = user?.role === 'tasker' ? '/provider-dashboard' : '/dashboard';
 
   return (
@@ -35,37 +18,15 @@ export default function Navbar({ user }: NavbarProps) {
       isPhone ? 'flex justify-between px-4 py-3' : 'grid grid-cols-3 px-6 py-4'
     }`}>
       <div className="flex items-center">
-        {/* Hand holding pen icon dropdown */}
-        <div className="relative">
-          <button 
-            onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-            className="flex items-center justify-center p-2 hover:bg-warm-gray/10 rounded-lg transition-colors group text-accent-gold"
-            aria-label="Services Menu"
-          >
-            <PenLine size={28} className="transform rotate-[-15deg]" />
-          </button>
-
-          <AnimatePresence>
-            {isDropdownOpen && (
-              <motion.div
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: 10 }}
-                className="absolute top-full left-0 mt-2 w-60 bg-white border border-warm-gray rounded-2xl shadow-xl overflow-hidden py-2"
-              >
-                {/* Opens the Premium page (same tab) */}
-                <Link
-                  to="/premium"
-                  onClick={() => setIsDropdownOpen(false)}
-                  className="w-full px-5 py-3 text-sm font-semibold text-rich-black hover:bg-warm-gray/10 hover:text-accent-gold transition-colors flex items-center justify-between gap-3 group"
-                >
-                  <span>task-molly premium</span>
-                  <ChevronRight size={14} className="text-accent-gold shrink-0" />
-                </Link>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
+        {/* The pen, then "Premium" in gold script, as one link to the premium page */}
+        <Link
+          to="/premium"
+          className="flex items-end gap-0.5 pl-1 pr-2 py-1 rounded-lg hover:bg-warm-gray/10 transition-colors group text-accent-gold"
+          aria-label="task-molly premium"
+        >
+          <PenLine size={isPhone ? 24 : 28} className="transform rotate-[-15deg] shrink-0 mb-0.5" />
+          <span className={`premium-script ${isPhone ? 'text-[26px]' : 'text-[32px]'} leading-none -ml-0.5 pb-0.5`}>Premium</span>
+        </Link>
       </div>
 
       <div className="flex justify-center">

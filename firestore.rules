@@ -149,7 +149,11 @@ service cloud.firestore {
                (!('syncId' in data) || (data.syncId == null || (data.syncId is string && data.syncId.size() <= 128))) &&
                (!('handover' in data) || isHandover(data.handover)) &&
                (!('readyBy' in data) || isDate(data.readyBy)) &&
-               (!('fittingAt' in data) || isDateTime(data.fittingAt));
+               (!('fittingAt' in data) || isDateTime(data.fittingAt)) &&
+               // Request journey (src/lib/requestJourney.ts): premium plan length and tailored choices.
+               (!('durationMonths' in data) || data.durationMonths in [1, 3, 6, 12]) &&
+               (!('requestKind' in data) || data.requestKind in ['premium']) &&
+               (!('preferences' in data) || (data.preferences is map && data.preferences.size() <= 12));
       }
 
       function changed() { return incoming().diff(existing()).affectedKeys(); }

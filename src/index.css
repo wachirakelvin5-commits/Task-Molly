@@ -113,3 +113,14 @@
   @apply !hidden;
 }
 
+/* "Premium" next to the pen (top left): Great Vibes script in a metallic task-molly gold. */
+.premium-script {
+  font-family: 'Great Vibes', cursive;
+  font-weight: 400;
+  background: linear-gradient(100deg, #8f7a5a 0%, #d9c29a 35%, #b59d7a 55%, #f1dfb8 75%, #9c8461 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  padding-right: 0.15em; /* keep the last flourish inside the gradient */
+}
+

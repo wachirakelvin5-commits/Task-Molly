@@ -10,6 +10,7 @@ import { auth, db } from './firebase';
 import { syncProviderProfile } from './lib/providerProfile';
 import { doc, getDoc, getDocFromServer } from 'firebase/firestore';
 import { UserProfile } from './types';
+import { isInstalledApp, homeRouteFor } from './lib/appMode';
 
 // Pages
 import LandingPage from './pages/LandingPage';
@@ -116,7 +117,14 @@ export default function App() {
             </div>
           }>
             <Routes>
-              <Route path="/" element={<LandingPage setHideNavbar={setHideNavbar} />} />
+              {/* Website: always the first landing page. Installed app: signed-in people go to their dashboard. */}
+              <Route
+                path="/"
+                element={(() => {
+                  const to = homeRouteFor(user, isInstalledApp());
+                  return to ? <Navigate to={to} replace /> : <LandingPage setHideNavbar={setHideNavbar} />;
+                })()}
+              />
               <Route path="/request" element={<RequestServicePage />} />
               <Route 
                 path="/auth" 

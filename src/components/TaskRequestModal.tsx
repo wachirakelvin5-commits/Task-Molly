@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { X, ArrowLeft, Search, Send, ArrowRight } from 'lucide-react';
+import { X, ArrowLeft, Search, Send, ArrowRight, Check, CalendarDays } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { auth } from '../firebase';
 import { TIME_SLOTS, buildRequestPayload, localIsoDate, submitServiceRequest } from '../lib/requestForm';
@@ -10,6 +10,10 @@ import { toast } from 'sonner';
 import { savePendingRequest } from '../lib/pendingRequestService';
 import { REQUEST_SERVICES, ServiceItem, findService } from '../data/serviceCatalog';
 import LocationAutocomplete, { LocationSelection } from './LocationAutocomplete';
+import { journeyFor } from '../data/serviceJourneys';
+import {
+  PREMIUM_MONTHS, PremiumMonths, Preferences, composeDescription, journeyFields, premiumLabel, togglePreference,
+} from '../lib/requestJourney';
 
 // One look for every box on the request form (same height; the description box is taller).
 const BOX = 'w-full px-3.5 py-3 bg-primary-bg/50 border border-warm-gray rounded-xl text-xs sm:text-sm text-rich-black placeholder:text-rich-black/40 focus:outline-none focus:border-accent-gold font-medium';
@@ -17,11 +21,41 @@ const BOX = 'w-full px-3.5 py-3 bg-primary-bg/50 border border-warm-gray rounded
 interface TaskRequestModalProps {
   onClose: () => void;
   initialService?: string;
-  /** Pre-fills the first box (e.g. what was curated on the Premium page). */
+  /** Pre-fills the first box. */
   initialDescription?: string;
+  /** Premium request (a month +): adds the "How long" step. */
+  premium?: boolean;
+  /** 'modal' (default): a pop-up over the page. 'page': fills the page it's on (the Premium page). */
+  layout?: 'modal' | 'page';
 }
 
-export default function TaskRequestModal({ onClose, initialService, initialDescription = '' }: TaskRequestModalProps) {
+// The request journey: choose a service → make it yours (tailored services) →
+// how long (premium only) → your details.
+type Step = 'selection' | 'tailor' | 'duration' | 'client-info';
+const STEP_LABELS: Record<Step, string> = {
+  selection: 'Choose service',
+  tailor: 'Make it yours',
+  duration: 'How long',
+  'client-info': 'Your details',
+};
+
+function stepsFor(serviceId: string | undefined, premium: boolean): Step[] {
+  const steps: Step[] = ['selection'];
+  if (journeyFor(serviceId)) steps.push('tailor');
+  if (premium) steps.push('duration');
+  steps.push('client-info');
+  return steps;
+}
+
+function startLabel(isoDate: string): string {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  const date = new Date(y, (m || 1) - 1, d || 1);
+  return isNaN(date.getTime()) ? isoDate : date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+}
+
+export default function TaskRequestModal({
+  onClose, initialService, initialDescription = '', premium = false, layout = 'modal',
+}: TaskRequestModalProps) {
   const navigate = useNavigate();
 
   // Find initial service if provided
@@ -31,9 +65,12 @@ export default function TaskRequestModal({ onClose, initialService, initialDescr
       || null
     : null;
 
-  // Step state: 'selection' (options grid like image) | 'client-info' (client details form)
-  const [step, setStep] = useState<'selection' | 'client-info'>(initialMatch ? 'client-info' : 'selection');
+  const [step, setStep] = useState<Step>(() => (initialMatch ? stepsFor(initialMatch.id, premium)[1] : 'selection'));
   const [selectedService, setSelectedService] = useState<ServiceItem | null>(initialMatch);
+  // "Make it yours" choices and notes; premium plan length.
+  const [preferences, setPreferences] = useState<Preferences>({});
+  const [tailorNotes, setTailorNotes] = useState('');
+  const [premiumMonths, setPremiumMonths] = useState<PremiumMonths>(3);
   const [customTaskTitle, setCustomTaskTitle] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -69,6 +106,12 @@ export default function TaskRequestModal({ onClose, initialService, initialDescr
 
   const descriptionPrompt = selectedService?.descriptionPrompt || 'Task description';
   const isNotepad = !!selectedService?.notepad;
+  const journey = journeyFor(selectedService?.id);
+  const steps = stepsFor(selectedService?.id, premium);
+  const stepIndex = Math.max(0, steps.indexOf(step));
+  const hasChoices = Object.keys(preferences).length > 0 || tailorNotes.trim().length > 0;
+  const goNext = () => setStep(steps[Math.min(stepIndex + 1, steps.length - 1)]);
+  const goBack = () => setStep(steps[Math.max(stepIndex - 1, 0)]);
 
   const filteredServices = REQUEST_SERVICES.filter(service => {
     if (!searchQuery.trim()) return true;
@@ -76,8 +119,12 @@ export default function TaskRequestModal({ onClose, initialService, initialDescr
   });
 
   const handleSelectService = (service: ServiceItem) => {
+    if (service.id !== selectedService?.id) {
+      setPreferences({});
+      setTailorNotes('');
+    }
     setSelectedService(service);
-    setStep('client-info');
+    setStep(stepsFor(service.id, premium)[1]);
   };
 
   const handleBackToSelection = () => {
@@ -92,7 +139,7 @@ export default function TaskRequestModal({ onClose, initialService, initialDescr
       return;
     }
 
-    if (!taskDescription.trim()) {
+    if (!taskDescription.trim() && !hasChoices) {
       toast.error(isNotepad ? 'Please type your list' : `Please fill in: ${descriptionPrompt}`);
       return;
     }
@@ -114,18 +161,28 @@ export default function TaskRequestModal({ onClose, initialService, initialDescr
 
     setIsSubmitting(true);
 
-    const requestPayload = buildRequestPayload({
-      service: selectedService,
-      customTitle: customTaskTitle,
-      clientName,
-      clientPhone,
-      location: locationData,
-      unitOrApartment,
-      description: taskDescription,
-      scheduledDate,
-      scheduledTimeSlot,
-      handover,
-    });
+    const requestPayload = {
+      ...buildRequestPayload({
+        service: selectedService,
+        customTitle: customTaskTitle,
+        clientName,
+        clientPhone,
+        location: locationData,
+        unitOrApartment,
+        description: composeDescription({
+          serviceId: selectedService.id,
+          description: taskDescription,
+          preferences,
+          notes: tailorNotes,
+          premiumMonths: premium ? premiumMonths : null,
+          startLabel: premium ? startLabel(scheduledDate) : undefined,
+        }),
+        scheduledDate,
+        scheduledTimeSlot,
+        handover,
+      }),
+      ...journeyFields(selectedService.id, preferences, premium ? premiumMonths : null),
+    };
 
     try {
       const outcome = await submitServiceRequest(requestPayload);
@@ -150,37 +207,47 @@ export default function TaskRequestModal({ onClose, initialService, initialDescr
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center p-3 sm:p-5 overflow-hidden">
-      {/* Backdrop */}
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        onClick={onClose}
-        className="fixed inset-0 bg-rich-black/70 backdrop-blur-md"
-      />
+  const isPage = layout === 'page';
 
-      {/* Modal Container */}
+  return (
+    <div className={isPage ? 'w-full flex justify-center' : 'fixed inset-0 z-[70] flex items-center justify-center p-3 sm:p-5 overflow-hidden'}>
+      {/* Backdrop (pop-up only) */}
+      {!isPage && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          onClick={onClose}
+          className="fixed inset-0 bg-rich-black/70 backdrop-blur-md"
+        />
+      )}
+
+      {/* Container */}
       <motion.div
         initial={{ opacity: 0, scale: 0.95, y: 15 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.95, y: 15 }}
         transition={{ type: "spring", duration: 0.35 }}
-        className="relative z-10 bg-primary-bg border border-warm-gray rounded-3xl sm:rounded-[2rem] shadow-2xl max-w-4xl w-full max-h-[92vh] overflow-hidden flex flex-col"
+        className={`relative z-10 bg-primary-bg border border-warm-gray rounded-3xl sm:rounded-[2rem] shadow-2xl max-w-4xl w-full overflow-hidden flex flex-col ${
+          isPage ? 'max-h-full' : 'max-h-[92vh]'
+        }`}
       >
         {/* Top Header Bar */}
         <div className="flex items-center justify-between px-5 py-3.5 bg-white border-b border-warm-gray/60 shrink-0">
           <div className="flex items-center gap-3">
-            {step === 'client-info' ? (
+            {step !== 'selection' ? (
               <button
                 type="button"
-                onClick={handleBackToSelection}
+                onClick={goBack}
                 className="inline-flex items-center gap-1.5 text-xs font-bold text-rich-black/70 hover:text-accent-gold transition-colors py-1.5 px-3 rounded-xl bg-neutral-100 hover:bg-neutral-200 cursor-pointer"
               >
                 <ArrowLeft size={14} />
-                <span>Back to Services</span>
+                <span>{stepIndex === 1 ? 'Back to Services' : 'Back'}</span>
               </button>
+            ) : premium ? (
+              <h2 className="text-base sm:text-lg font-black text-rich-black tracking-tight">
+                Your <span className="premium-script text-2xl sm:text-3xl font-normal">Premium</span> request
+              </h2>
             ) : (
               <h2 className="text-base sm:text-lg font-black text-rich-black tracking-tight">
                 Add Your <span className="text-accent-gold">Service Request</span>
@@ -190,15 +257,15 @@ export default function TaskRequestModal({ onClose, initialService, initialDescr
 
           <div className="flex items-center gap-3">
             <span className="text-[10px] uppercase tracking-wider font-extrabold px-2.5 py-1 rounded-full bg-accent-gold/15 text-accent-gold border border-accent-gold/30">
-              {step === 'selection' ? 'Step 1: Choose Service' : 'Step 2: Client Info'}
+              {`Step ${stepIndex + 1}${selectedService ? ` of ${steps.length}` : ''}: ${STEP_LABELS[step]}`}
             </span>
-            <button
+            {!isPage && (<button
               onClick={onClose}
               className="w-8 h-8 rounded-full bg-neutral-100 hover:bg-neutral-200 text-rich-black/60 hover:text-rich-black flex items-center justify-center transition-colors cursor-pointer"
               title="Close"
             >
               <X size={16} />
-            </button>
+            </button>)}
           </div>
         </div>
 
@@ -267,7 +334,147 @@ export default function TaskRequestModal({ onClose, initialService, initialDescr
               </motion.div>
             )}
 
-            {/* STEP 2: CLIENT INFORMATION (NO AMOUNT, UBER-LIKE LOCATION AUTOCOMPLETE, SCHEDULE DATE) */}
+            {/* MAKE IT YOURS: tailored choices for this service */}
+            {step === 'tailor' && selectedService && journey && (
+              <motion.div
+                key="step-tailor"
+                initial={{ opacity: 0, x: 15 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -15 }}
+                className="space-y-4 max-w-2xl mx-auto"
+              >
+                <div className="text-center px-2">
+                  <div className="w-14 h-14 mx-auto rounded-2xl bg-accent-gold/10 border border-accent-gold/30 flex items-center justify-center mb-2">
+                    <selectedService.IconComponent size={46} />
+                  </div>
+                  <h3 className="text-xl sm:text-2xl font-light text-rich-black">{journey.title}</h3>
+                  <p className="text-xs sm:text-sm text-rich-black/55 mt-1">{journey.subtitle}</p>
+                </div>
+
+                <div className="bg-white border border-warm-gray rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-md space-y-5">
+                  {journey.groups.map((g) => (
+                    <div key={g.id}>
+                      <p className="text-[11px] uppercase tracking-[0.18em] font-bold text-accent-gold mb-2">
+                        {g.label}
+                        <span className="normal-case tracking-normal font-medium text-rich-black/35 ml-1.5">
+                          {g.pick === 'one' ? 'pick one' : 'pick any'}
+                        </span>
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        {g.options.map((o) => {
+                          const on = (preferences[g.id] || []).includes(o);
+                          return (
+                            <button
+                              key={o}
+                              type="button"
+                              aria-pressed={on}
+                              onClick={() => setPreferences((p) => togglePreference(p, g.id, o, g.pick))}
+                              className={`px-3.5 py-2 rounded-full border text-xs sm:text-sm transition-all cursor-pointer flex items-center gap-1.5 ${
+                                on
+                                  ? 'bg-accent-gold border-accent-gold text-white shadow-sm'
+                                  : 'bg-primary-bg/60 border-warm-gray text-rich-black/75 hover:border-accent-gold'
+                              }`}
+                            >
+                              {on && <Check size={13} />}
+                              {o}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+
+                  {journey.notesPrompt && (
+                    <textarea
+                      rows={3}
+                      value={tailorNotes}
+                      onChange={(e) => setTailorNotes(e.target.value.slice(0, 500))}
+                      placeholder={journey.notesPrompt}
+                      aria-label="Anything else"
+                      className={`${BOX} resize-y`}
+                    />
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={goNext}
+                    className="w-full py-3.5 px-4 rounded-xl bg-rich-black hover:bg-black text-white text-sm font-black tracking-wide transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    <span>{hasChoices ? 'Continue' : 'Skip for now'}</span>
+                    <ArrowRight size={14} className="text-accent-gold" />
+                  </button>
+                </div>
+              </motion.div>
+            )}
+
+            {/* HOW LONG (premium only): plan length and start date */}
+            {step === 'duration' && selectedService && (
+              <motion.div
+                key="step-duration"
+                initial={{ opacity: 0, x: 15 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -15 }}
+                className="space-y-4 max-w-2xl mx-auto"
+              >
+                <div className="text-center px-2">
+                  <p className="premium-script text-4xl leading-none">Premium</p>
+                  <h3 className="text-xl sm:text-2xl font-light text-rich-black mt-1">How long would you like Molly’s help?</h3>
+                  <p className="text-xs sm:text-sm text-rich-black/55 mt-1">{selectedService.name}, looked after for a month or more.</p>
+                </div>
+
+                <div className="bg-white border border-warm-gray rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-md space-y-5">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    {PREMIUM_MONTHS.map((m) => {
+                      const on = premiumMonths === m;
+                      return (
+                        <button
+                          key={m}
+                          type="button"
+                          aria-pressed={on}
+                          onClick={() => setPremiumMonths(m)}
+                          className={`rounded-2xl border-2 py-4 transition-all cursor-pointer ${
+                            on ? 'border-accent-gold bg-accent-gold/10 shadow-sm' : 'border-warm-gray bg-primary-bg/50 hover:border-accent-gold/60'
+                          }`}
+                        >
+                          <span className="block text-3xl font-light text-rich-black leading-none">{m}</span>
+                          <span className="block text-[11px] uppercase tracking-[0.18em] font-bold text-accent-gold mt-1.5">
+                            {m === 1 ? 'month' : 'months'}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <label className={`${BOX} flex items-center gap-3 cursor-pointer`}>
+                    <CalendarDays size={16} className="text-accent-gold shrink-0" />
+                    <span className="text-rich-black/45 shrink-0">Start date</span>
+                    <input
+                      type="date"
+                      min={localIsoDate()}
+                      value={scheduledDate}
+                      onChange={(e) => setScheduledDate(e.target.value)}
+                      aria-label="Start date"
+                      className="w-full min-w-0 bg-transparent text-rich-black focus:outline-none cursor-pointer"
+                    />
+                  </label>
+
+                  <p className="text-center text-sm text-rich-black/70">
+                    <b className="text-rich-black">{premiumLabel(premiumMonths)}</b> of {selectedService.name}, starting <b className="text-rich-black">{startLabel(scheduledDate)}</b>.
+                  </p>
+
+                  <button
+                    type="button"
+                    onClick={goNext}
+                    className="w-full py-3.5 px-4 rounded-xl bg-rich-black hover:bg-black text-white text-sm font-black tracking-wide transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    <span>Continue</span>
+                    <ArrowRight size={14} className="text-accent-gold" />
+                  </button>
+                </div>
+              </motion.div>
+            )}
+
+            {/* STEP: CLIENT INFORMATION (NO AMOUNT, UBER-LIKE LOCATION AUTOCOMPLETE, SCHEDULE DATE) */}
             {step === 'client-info' && selectedService && (
               <motion.div
                 key="step-client-info"
@@ -289,6 +496,17 @@ export default function TaskRequestModal({ onClose, initialService, initialDescr
                       <h3 className="text-sm sm:text-base font-black text-rich-black">
                         {selectedService.name}
                       </h3>
+                      {(premium || hasChoices) && (
+                        <p className="text-[11px] text-rich-black/55 mt-0.5">
+                          {premium && <>Premium · {premiumLabel(premiumMonths)} from {startLabel(scheduledDate)}</>}
+                          {premium && hasChoices && ' · '}
+                          {hasChoices && (
+                            <button type="button" onClick={() => setStep('tailor')} className="text-accent-gold font-semibold hover:underline cursor-pointer">
+                              Your choices ✓
+                            </button>
+                          )}
+                        </p>
+                      )}
                     </div>
                   </div>
 
@@ -319,15 +537,15 @@ export default function TaskRequestModal({ onClose, initialService, initialDescr
 
                   {/* 1. Task description (or the list, for shopping and errands) */}
                   <textarea
-                    rows={isNotepad ? 9 : 6}
-                    required
+                    rows={isNotepad ? 9 : hasChoices ? 3 : 6}
+                    required={!hasChoices}
                     value={taskDescription}
                     onChange={(e) => setTaskDescription(e.target.value)}
-                    placeholder={descriptionPrompt}
+                    placeholder={hasChoices ? `${descriptionPrompt} (optional)` : descriptionPrompt}
                     aria-label={descriptionPrompt}
                     className={isNotepad
                       ? 'w-full px-4 pt-[7px] pb-2 bg-[#FFFBEB] border border-accent-gold/40 rounded-xl text-sm text-rich-black placeholder:text-rich-black/40 focus:outline-none focus:border-accent-gold transition-all resize-y font-medium'
-                      : `${BOX} resize-y leading-relaxed min-h-[9rem]`}
+                      : `${BOX} resize-y leading-relaxed ${hasChoices ? 'min-h-[5rem]' : 'min-h-[9rem]'}`}
                     style={isNotepad ? {
                       lineHeight: '28px',
                       backgroundImage: 'repeating-linear-gradient(to bottom, transparent 0, transparent 27px, rgba(174,149,115,0.35) 27px, rgba(174,149,115,0.35) 28px)',
@@ -374,9 +592,9 @@ export default function TaskRequestModal({ onClose, initialService, initialDescr
                     placeholder="Location"
                   />
 
-                  {/* 6 & 7. Date and time, side by side */}
-                  <div className="grid grid-cols-2 gap-3">
-                    <label className={`${BOX} !py-2 sm:!py-3 flex flex-col items-start sm:flex-row sm:items-center gap-0 sm:gap-2 cursor-pointer text-left`}>
+                  {/* 6 & 7. Date and time, side by side (premium: start date was chosen in "How long") */}
+                  <div className={premium ? 'grid grid-cols-1 gap-3' : 'grid grid-cols-2 gap-3'}>
+                    {!premium && <label className={`${BOX} !py-2 sm:!py-3 flex flex-col items-start sm:flex-row sm:items-center gap-0 sm:gap-2 cursor-pointer text-left`}>
                       <span className="text-[10px] sm:text-[inherit] text-rich-black/40 shrink-0 leading-tight">Date</span>
                       <input
                         type="date"
@@ -387,7 +605,7 @@ export default function TaskRequestModal({ onClose, initialService, initialDescr
                         aria-label="Date"
                         className="w-full min-w-0 bg-transparent text-rich-black focus:outline-none cursor-pointer"
                       />
-                    </label>
+                    </label>}
                     <label className={`${BOX} !py-2 sm:!py-3 flex flex-col items-start sm:flex-row sm:items-center gap-0 sm:gap-2 cursor-pointer text-left`}>
                       <span className="text-[10px] sm:text-[inherit] text-rich-black/40 shrink-0 leading-tight">Time</span>
                       <select
