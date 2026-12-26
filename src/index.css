@@ -1,14 +1,6 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap');
 @import "tailwindcss";
 
-/* For pages that fit the screen without scrolling (the client and provider Home). The plain classes suit most
-   phones; these adjust for the height that is really there. */
-@custom-variant phone-tall (@media (max-width: 767px) and (min-height: 830px));
-@custom-variant phone-short (@media (max-width: 767px) and (max-height: 619px));
-@custom-variant laptop-short (@media (min-width: 1024px) and (max-height: 759px));
-/* Phones with room for the client Home's large, two-line headline even with three tasks listed. */
-@custom-variant phone-roomy (@media (max-width: 767px) and (min-height: 740px));
-
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
   --color-primary-bg: #faf9f7;
@@ -119,5 +111,16 @@
 
 .react-datepicker__triangle {
   @apply !hidden;
+}
+
+/* "Premium" next to the pen (top left): Great Vibes script in a metallic task-molly gold. */
+.premium-script {
+  font-family: 'Great Vibes', cursive;
+  font-weight: 400;
+  background: linear-gradient(100deg, #8f7a5a 0%, #d9c29a 35%, #b59d7a 55%, #f1dfb8 75%, #9c8461 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  padding-right: 0.15em; /* keep the last flourish inside the gradient */
 }
 

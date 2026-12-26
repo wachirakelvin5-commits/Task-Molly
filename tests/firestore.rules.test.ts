@@ -30,6 +30,7 @@ import {
 } from 'firebase/firestore';
 import { buildRandomComment, buildRandomPost, generateRandomId } from '../src/lib/randomPosts';
 import { buildConciergeRequest } from '../src/lib/conciergeRequest';
+import { journeyFields } from '../src/lib/requestJourney';
 import { CONTACT_FIELDS, splitContact } from '../src/lib/requestContact';
 
 let env: RulesTestEnvironment;
@@ -130,6 +131,21 @@ describe('creating requests', () => {
       status: 'pending', createdAt: serverTimestamp(), postedAt: serverTimestamp(), updatedAt: serverTimestamp() };
     await assertSucceeds(setDoc(doc(db('alice'), REQ), concierge));
     await assertFails(setDoc(doc(db(), 'serviceRequests/req2'), concierge));
+  });
+
+  // The request journey: tailored choices and the premium plan length (src/lib/requestJourney.ts).
+  test('a request can carry tailored choices and a premium plan length', async () => {
+    const fields = journeyFields('cook_meal', { protein: ['Chicken', 'Fish'], carbs: ['Ugali'] }, 3);
+    await assertSucceeds(setDoc(doc(db('alice'), REQ), newRequest('alice', fields)));
+  });
+
+  test('premium length must be 1, 3, 6 or 12 months, and choices stay small', async () => {
+    await assertFails(setDoc(doc(db('alice'), REQ), newRequest('alice', { durationMonths: 24 })));
+    await assertFails(setDoc(doc(db('alice'), REQ), newRequest('alice', { durationMonths: '3' })));
+    await assertFails(setDoc(doc(db('alice'), REQ), newRequest('alice', { requestKind: 'vip' })));
+    await assertFails(setDoc(doc(db('alice'), REQ), newRequest('alice', { preferences: 'chicken' })));
+    const tooMany = Object.fromEntries(Array.from({ length: 13 }, (_, i) => [`g${i}`, ['x']]));
+    await assertFails(setDoc(doc(db('alice'), REQ), newRequest('alice', { preferences: tooMany })));
   });
 });
 

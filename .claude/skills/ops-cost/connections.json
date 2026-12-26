@@ -217,7 +217,8 @@
       "eslint",
       "tailwindcss",
       "tsx",
-      "typescript"
+      "typescript",
+      "@fontsource/great-vibes"
     ],
     "hosts": [
       "www.w3.org",

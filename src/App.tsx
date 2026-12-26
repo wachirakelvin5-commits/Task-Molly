@@ -10,14 +10,12 @@ import { auth, db } from './firebase';
 import { syncProviderProfile } from './lib/providerProfile';
 import { doc, getDoc, getDocFromServer } from 'firebase/firestore';
 import { UserProfile } from './types';
+import { isInstalledApp, homeRouteFor } from './lib/appMode';
 
 // Pages
 import LandingPage from './pages/LandingPage';
-const ClientHome = lazy(() => import('./pages/ClientHome'));
-const ClientForum = lazy(() => import('./pages/ClientForum'));
-const ClientProfile = lazy(() => import('./pages/ClientProfile'));
-const ProviderHome = lazy(() => import('./pages/ProviderHome'));
-const ProviderProfile = lazy(() => import('./pages/ProviderProfile'));
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const ProviderDashboard = lazy(() => import('./pages/ProviderDashboard'));
 const ProviderServices = lazy(() => import('./pages/ProviderServices'));
 const ProviderMyServices = lazy(() => import('./pages/ProviderMyServices'));
 const AuthPage = lazy(() => import('./pages/AuthPage'));
@@ -28,8 +26,6 @@ const RequestServicePage = lazy(() => import('./pages/RequestServicePage'));
 
 // Components
 import Navbar from './components/Navbar';
-import ClientLayout, { PostedRequests } from './components/ClientLayout';
-import ProviderLayout from './components/ProviderLayout';
 import { InstallPrompt } from './components/InstallPrompt';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'sonner';
@@ -37,12 +33,11 @@ import { useNotifications } from './hooks/useNotifications';
 
 function NavbarWrapper({ user, hideNavbar }: { user: UserProfile | null; hideNavbar: boolean }) {
   const location = useLocation();
-  // The header only remains on the first landing page. Signed-in people get their own home
-  // there instead, with its own header (AppFrame).
-  if (location.pathname !== '/' || hideNavbar || user) {
+  // The header only remains on the first landing page
+  if (location.pathname !== '/' || hideNavbar) {
     return null;
   }
-  return <Navbar />;
+  return <Navbar user={user} />;
 }
 
 const queryClient = new QueryClient();
@@ -122,49 +117,43 @@ export default function App() {
             </div>
           }>
             <Routes>
-              {/* Everyone signed in has one home at "/", with the rest of their pages around it. */}
-              {!user && <Route path="/" element={<LandingPage setHideNavbar={setHideNavbar} />} />}
-              {!user && (
-                <Route element={<Navigate to="/auth" />}>
-                  <Route path="/tasks" />
-                  <Route path="/profile" />
-                  <Route path="/provider-services" />
-                  <Route path="/provider-my-services" />
-                  <Route path="/my-services" />
-                </Route>
-              )}
-              {user && user.role !== 'tasker' && (
-                <Route element={<ClientLayout user={user} />}>
-                  <Route path="/" element={<ClientHome />} />
-                  <Route path="/tasks" element={<ClientTasks />} />
-                  <Route path="/forum" element={<ClientForum />} />
-                  <Route path="/profile" element={<ClientProfile />} />
-                </Route>
-              )}
-              {user?.role === 'tasker' && (
-                <Route element={<ProviderLayout user={user} />}>
-                  <Route path="/" element={<ProviderHome />} />
-                  <Route path="/provider-services" element={<ProviderServices />} />
-                  <Route path="/provider-my-services" element={<ProviderMyServices />} />
-                  <Route path="/my-services" element={<Navigate to="/provider-my-services" replace />} />
-                  <Route path="/forum" element={<ClientForum />} />
-                  <Route path="/profile" element={<ProviderProfile />} />
-                  {/* Requests a provider posted for themselves, as anyone else's client. */}
-                  <Route element={<PostedRequests user={user} />}>
-                    <Route path="/tasks" element={<ClientTasks />} />
-                  </Route>
-                </Route>
-              )}
+              {/* Website: always the first landing page. Installed app: signed-in people go to their dashboard. */}
+              <Route
+                path="/"
+                element={(() => {
+                  const to = homeRouteFor(user, isInstalledApp());
+                  return to ? <Navigate to={to} replace /> : <LandingPage setHideNavbar={setHideNavbar} />;
+                })()}
+              />
               <Route path="/request" element={<RequestServicePage />} />
               <Route 
                 path="/auth" 
-                element={user ? <Navigate to="/" /> : <AuthPage />} 
+                element={user ? <Navigate to={user.role === 'tasker' ? '/provider-dashboard' : '/dashboard'} /> : <AuthPage />} 
               />
-              {/* The old separate dashboard pages. Sign-in and saved links still come here. */}
-              <Route element={<Navigate to={user ? '/' : '/auth'} replace />}>
-                <Route path="/dashboard" />
-                <Route path="/provider-dashboard" />
-              </Route>
+              <Route 
+                path="/dashboard" 
+                element={user ? <Dashboard user={user} /> : <Navigate to="/auth" />} 
+              />
+              <Route 
+                path="/tasks" 
+                element={user ? <ClientTasks user={user} /> : <Navigate to="/auth" />} 
+              />
+              <Route 
+                path="/provider-dashboard" 
+                element={user ? <ProviderDashboard user={user} /> : <Navigate to="/auth" />} 
+              />
+              <Route 
+                path="/provider-services" 
+                element={user ? <ProviderServices user={user} /> : <Navigate to="/auth" />} 
+              />
+              <Route 
+                path="/provider-my-services" 
+                element={user ? <ProviderMyServices user={user} /> : <Navigate to="/auth" />} 
+              />
+              <Route 
+                path="/my-services" 
+                element={user ? <ProviderMyServices user={user} /> : <Navigate to="/auth" />} 
+              />
               {/* task-molly premium: the concierge placard (opened from the pen icon) */}
               <Route path="/premium" element={<PremiumPage />} />
               <Route path="/providers" element={<Navigate to="/premium" replace />} />
