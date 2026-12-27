@@ -111,6 +111,12 @@ export default function PrivacyView() {
                 <span className="block mt-2 font-bold text-rich-black">We do not sell your personal data to third parties.</span>
               </p>
               <p className="text-sm text-rich-black/70 leading-relaxed">
+                If you use your current location on a request, we save that GPS point with it. Only you, our admins and
+                the provider you confirm can see it, and the provider only until the job is signed off. We also send it
+                to Photon, an address lookup service, to find your road. Your last address is kept on your own device
+                and removed when you sign out.
+              </p>
+              <p className="text-sm text-rich-black/70 leading-relaxed">
                 To count visits to our website we use Cloudflare Web Analytics. It records which pages are viewed, the
                 type of device and browser, and the approximate country, without cookies and without identifying you.
               </p>

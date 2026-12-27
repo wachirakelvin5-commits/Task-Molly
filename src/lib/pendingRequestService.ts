@@ -1,4 +1,5 @@
 import { toast } from 'sonner';
+import type { GpsPoint } from './gpsPoint';
 import { createServiceRequest } from './serviceRequests';
 
 export interface PendingServiceRequestPayload {
@@ -13,6 +14,7 @@ export interface PendingServiceRequestPayload {
   location?: string;
   neighborhood?: string;
   specificAddress?: string;
+  gps?: GpsPoint;
   budget?: number;
   clientPrice?: number;
   providerPrice?: number;

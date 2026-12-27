@@ -1,6 +1,7 @@
 import { auth } from '../firebase';
 import { getCatalogServiceCategory, ServiceItem } from '../data/serviceCatalog';
 import type { LocationSelection } from '../components/LocationAutocomplete';
+import { saveAddress, type SavedAddress } from './savedAddress';
 import { savePendingRequest } from './pendingRequestService';
 import { createServiceRequest } from './serviceRequests';
 import { TAILORING_CATEGORY, type Handover } from './tailoring';
@@ -62,6 +63,8 @@ export function buildRequestPayload(input: RequestFormInput) {
     neighborhood: input.location.neighborhood || 'Nairobi',
     specificAddress: input.location.specificAddress || input.location.fullAddress,
     unitOrApartment: unit,
+    // Only ever saved in the private contact record (requestContact.ts).
+    ...(input.location.gps ? { gps: input.location.gps } : {}),
     urgency: 'Scheduled',
     scheduledDate: input.scheduledDate,
     scheduledTimeSlot: input.scheduledTimeSlot,
@@ -78,9 +81,12 @@ export function buildRequestPayload(input: RequestFormInput) {
  * and posted after they sign in (see finalizePendingRequest).
  */
 export async function submitServiceRequest(
-  payload: ReturnType<typeof buildRequestPayload>
+  payload: ReturnType<typeof buildRequestPayload>,
+  /** Remembered on this device, so the next request is one tap. */
+  address?: SavedAddress
 ): Promise<'created' | 'needs-login'> {
   const user = auth.currentUser;
+  if (address) saveAddress(address.location, address.unit);
   if (!user) {
     savePendingRequest(payload);
     return 'needs-login';

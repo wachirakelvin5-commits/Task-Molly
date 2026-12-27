@@ -159,6 +159,11 @@ export default function TaskRequestModal({
       return;
     }
 
+    if (!unitOrApartment.trim()) {
+      toast.error('Please add your building or landmark and house number');
+      return;
+    }
+
     setIsSubmitting(true);
 
     const requestPayload = {
@@ -185,7 +190,7 @@ export default function TaskRequestModal({
     };
 
     try {
-      const outcome = await submitServiceRequest(requestPayload);
+      const outcome = await submitServiceRequest(requestPayload, { location: locationData, unit: unitOrApartment });
       if (outcome === 'needs-login') {
         toast.success("Task details saved! Please log in to connect with matching verified pros.");
         onClose();

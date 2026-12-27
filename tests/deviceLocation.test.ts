@@ -1,6 +1,7 @@
 import { afterEach, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { addressAt, addressFromPhoton, getDevicePosition, LocationError, searchUrl } from '../src/lib/deviceLocation';
+import { directionsUrl, toGpsPoint } from '../src/lib/gpsPoint';
 import { publicArea } from '../src/lib/requestContact';
 
 const thika = { name: 'Zuri Shop', street: 'Kenyatta Highway', city: 'Thika', county: 'Kiambu County', countrycode: 'KE' };
@@ -25,6 +26,13 @@ describe('addresses from the lookup', () => {
     assert.equal(addressFromPhoton(kilimani)?.fullAddress, 'Rose Court, Wood Avenue, Kilimani, Nairobi');
   });
 
+  test('GPS names the road, not whichever shop is nearest', () => {
+    const shop = { name: 'Cake City', osm_key: 'shop', street: 'TRM Drive', district: 'Roysambu division', city: 'Nairobi', countrycode: 'KE' };
+    assert.equal(addressFromPhoton(shop, 'road')?.fullAddress, 'TRM Drive, Roysambu, Nairobi');
+    assert.equal(addressFromPhoton({ ...shop, street: undefined }, 'road')?.fullAddress, 'Roysambu, Nairobi');
+    assert.equal(addressFromPhoton({ name: 'TRM Drive', osm_key: 'highway', city: 'Nairobi' }, 'road')?.fullAddress, 'TRM Drive, Nairobi');
+  });
+
   test('providers only see the area, never the street or building', () => {
     for (const [props, area] of [[thika, 'Thika'], [kilimani, 'Kilimani, Nairobi']] as const) {
       const a = addressFromPhoton(props)!;
@@ -36,7 +44,7 @@ describe('addresses from the lookup', () => {
   test('a rough position gives the area only', async () => {
     reply({ features: [{ properties: kilimani }] });
     assert.equal((await addressAt({ lat: -1.29, lon: 36.78, accuracy: 2000 })).fullAddress, 'Kilimani, Nairobi');
-    assert.match((await addressAt({ lat: -1.29, lon: 36.78, accuracy: 15 })).fullAddress, /^Rose Court/);
+    assert.match((await addressAt({ lat: -1.29, lon: 36.78, accuracy: 15 })).fullAddress, /^Wood Avenue, Kilimani/);
   });
 
   test('no made-up address when the lookup fails', async () => {
@@ -68,6 +76,14 @@ describe('device position', () => {
     await assert.rejects(getDevicePosition(), problem('blocked'));
     assert.equal(calls, 1);
   });
+});
+
+test('only an exact point in Kenya is kept, with a plain directions link', () => {
+  const point = toGpsPoint({ lat: -1.21854312, lon: 36.88818691, accuracy: 11.2 });
+  assert.deepEqual(point, { lat: -1.21854, lng: 36.88819, accuracy: 12 });
+  assert.equal(directionsUrl(point!), 'https://www.google.com/maps/dir/?api=1&destination=-1.21854,36.88819');
+  assert.equal(toGpsPoint({ lat: -1.2, lon: 36.8, accuracy: 900 }), null);
+  assert.equal(toGpsPoint({ lat: 51.5, lon: -0.1, accuracy: 10 }), null);
 });
 
 test('search is ranked from the client, and from Nairobi when unknown', () => {

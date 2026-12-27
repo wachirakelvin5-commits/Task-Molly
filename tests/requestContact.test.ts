@@ -49,6 +49,14 @@ describe('splitting a request', () => {
     assert.deepEqual(contact, { clientPhone: '0712 345 678', address: 'Apt 4B, Yaya Centre, Argwings Kodhek Rd, Kilimani, Nairobi' });
   });
 
+  test('the GPS point is kept private too, and only when it is valid', () => {
+    const gps = { lat: -1.21854, lng: 36.88819, accuracy: 12 };
+    const { contact, publicFields } = splitContact(form({ gps }));
+    assert.deepEqual(contact?.gps, gps);
+    assert.equal(JSON.stringify(publicFields).includes('36.88'), false);
+    assert.equal('gps' in splitContact(form({ gps: { lat: 'x' } })).contact!, false);
+  });
+
   test('the rest of the request is untouched', () => {
     const { publicFields } = splitContact(form());
     assert.equal(publicFields.serviceType, 'Plumbing & Water Repairs');

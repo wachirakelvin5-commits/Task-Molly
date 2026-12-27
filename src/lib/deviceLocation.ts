@@ -1,13 +1,15 @@
 // Finds where the client is, for "Use my current location" on the request forms, and builds
 // readable addresses from Photon (OpenStreetMap), the free address lookup the forms already use.
 
+import { ROUGH_ACCURACY_M } from './gpsPoint';
+
 export interface Point {
   lat: number;
   lon: number;
 }
 
 export interface ResolvedAddress {
-  /** What the location box shows, such as "Kenyatta Highway, Thika, Kiambu". */
+  /** What the location box shows, such as "TRM Drive, Roysambu, Nairobi". */
   fullAddress: string;
   /** Estate or town only, never a street or building: every provider can see it (requestContact.ts). */
   neighborhood: string;
@@ -30,13 +32,10 @@ export class LocationError extends Error {
   }
 }
 
-/** A fix less exact than this (metres) can't be trusted to name the right street. */
-export const ROUGH_ACCURACY_M = 300;
-
 const NAIROBI: Point = { lat: -1.286389, lon: 36.817223 };
 const KENYA_BBOX = '33.9,-4.9,41.95,5.5';
 
-const clean = (value: unknown) => (typeof value === 'string' ? value.trim().replace(/\s+County$/i, '') : '');
+const clean = (value: unknown) => (typeof value === 'string' ? value.trim().replace(/\s+(county|division|ward)$/i, '') : '');
 
 /** The parts in order, without blanks or repeats. */
 function joinParts(parts: string[]): string {
@@ -52,17 +51,19 @@ function joinParts(parts: string[]): string {
 }
 
 /**
- * Turns one Photon result into an address, using the town it is really in. With `areaOnly`, the
- * street and building are left out. Null when the result names no place.
+ * Turns one Photon result into an address, using the town it is really in. `detail` is how much to
+ * name: the `place` itself (search results), only its `road` (GPS: the nearest place on the map is
+ * often a neighbour's shop, not where the client is), or only the `area`. Null when it names nothing.
  */
-export function addressFromPhoton(props: Record<string, unknown>, areaOnly = false): ResolvedAddress | null {
+export function addressFromPhoton(props: Record<string, unknown>, detail: 'place' | 'road' | 'area' = 'place'): ResolvedAddress | null {
   const district = clean(props.district) || clean(props.suburb);
   const city = clean(props.city);
   const county = clean(props.county) || clean(props.state);
   const neighborhood = district || city || county;
   const name = clean(props.name);
   const street = clean(props.street);
-  const exact = areaOnly ? [] : [name, street];
+  const isRoad = props.osm_key === 'highway' || props.type === 'street';
+  const exact = detail === 'place' ? [name, street] : detail === 'road' ? [street || (isRoad ? name : '')] : [];
   const fullAddress = joinParts([...exact, district, city, county]);
   if (!fullAddress) return null;
   return { fullAddress, neighborhood, specificAddress: exact.find(Boolean) || neighborhood };
@@ -108,7 +109,7 @@ export async function getDevicePosition(): Promise<Point & { accuracy: number }>
   throw new LocationError('not-found');
 }
 
-/** The address at a position. Rough fixes give the area only, not a street that may be wrong. */
+/** The road and area at a position. Rough fixes give the area only, not a road that may be wrong. */
 export async function addressAt(position: Point & { accuracy: number }): Promise<ResolvedAddress> {
   let props: Record<string, unknown> | undefined;
   try {
@@ -119,7 +120,7 @@ export async function addressAt(position: Point & { accuracy: number }): Promise
   }
   if (!props) throw new LocationError('no-address');
   if (typeof props.countrycode === 'string' && props.countrycode.toUpperCase() !== 'KE') throw new LocationError('outside-kenya');
-  const address = addressFromPhoton(props, position.accuracy > ROUGH_ACCURACY_M);
+  const address = addressFromPhoton(props, position.accuracy > ROUGH_ACCURACY_M ? 'area' : 'road');
   if (!address) throw new LocationError('no-address');
   return address;
 }

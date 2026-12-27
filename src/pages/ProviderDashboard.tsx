@@ -13,6 +13,7 @@ import {
 import { auth, db } from '../firebase';
 import { syncProviderProfile } from '../lib/providerProfile';
 import { signOut } from 'firebase/auth';
+import { forgetAddress } from '../lib/savedAddress';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { doc, updateDoc } from 'firebase/firestore';
@@ -73,6 +74,7 @@ export default function ProviderDashboard({ user }: ProviderDashboardProps) {
     
     try {
       localStorage.removeItem('taskmolly_mock_user');
+      forgetAddress();
       await signOut(auth);
     } catch (e) {
       console.error("Logout error:", e);

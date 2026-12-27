@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { MapPin, Navigation, X, Check, Building2, Compass } from 'lucide-react';
+import { MapPin, Navigation, X, Check, Building2, Compass, History } from 'lucide-react';
 import {
   addressAt,
   addressFromPhoton,
@@ -7,15 +7,18 @@ import {
   LOCATION_MESSAGES,
   locationAlreadyAllowed,
   LocationError,
-  ROUGH_ACCURACY_M,
   searchUrl,
   type Point,
 } from '../lib/deviceLocation';
+import { toGpsPoint, type GpsPoint } from '../lib/gpsPoint';
+import { loadAddress } from '../lib/savedAddress';
 
 export interface LocationSelection {
   fullAddress: string;
   neighborhood: string;
   specificAddress: string;
+  /** The exact point, when the address came from the device's location. Dropped if they edit the address. */
+  gps?: GpsPoint;
 }
 
 interface LocationAutocompleteProps {
@@ -86,6 +89,7 @@ export default function LocationAutocomplete({
   const [locationNote, setLocationNote] = useState<{ text: string; isProblem: boolean } | null>(null);
   /** Where the client is, once known: address suggestions are ranked by distance from here. */
   const nearRef = useRef<Point | null>(null);
+  const [savedAddress] = useState(loadAddress);
   /** Goes up on every edit or new lookup, so a slow GPS answer never replaces what was typed since. */
   const editRef = useRef(0);
   /** Same for address searches: only the newest one may show its results. */
@@ -215,6 +219,15 @@ export default function LocationAutocomplete({
     setSuggestions(POPULAR_NAIROBI_PLACES.slice(0, 7));
   };
 
+  const handleUseSaved = () => {
+    if (!savedAddress) return;
+    cancelLocating();
+    setIsOpen(false);
+    setInputValue(savedAddress.location.fullAddress);
+    onChange(savedAddress.location);
+    onUnitChange(savedAddress.unit);
+  };
+
   /** `automatic`: on opening the form, so a failure stays quiet; the button is still there. */
   const locate = async (automatic = false) => {
     const editId = ++editRef.current;
@@ -228,11 +241,12 @@ export default function LocationAutocomplete({
       const address = await addressAt(position);
       if (!isCurrent()) return;
       setInputValue(address.fullAddress);
-      onChange(address);
+      const gps = toGpsPoint(position);
+      onChange(gps ? { ...address, gps } : address);
       setLocationNote({
-        text: position.accuracy > ROUGH_ACCURACY_M
-          ? 'This is your approximate area. Please add your road or building.'
-          : 'Filled in from your current location. Please check it is right.',
+        text: gps
+          ? 'GPS point added for the provider you confirm. Now add your building below. Job somewhere else? Type that address instead.'
+          : 'This is only your approximate area. Please add your road, then your building below.',
         isProblem: false
       });
     } catch (err) {
@@ -334,6 +348,17 @@ export default function LocationAutocomplete({
         </button>
       )}
 
+      {!isOpen && savedAddress && !unitOrApartment && (
+        <button
+          type="button"
+          onClick={handleUseSaved}
+          className="w-full px-3.5 py-2.5 flex items-center gap-2 rounded-xl border border-warm-gray bg-white hover:border-accent-gold text-xs sm:text-sm text-rich-black transition-colors text-left"
+        >
+          <History size={14} className="text-accent-gold shrink-0" />
+          <span className="truncate"><b>Same as last time:</b> {[savedAddress.unit, savedAddress.location.fullAddress].filter(Boolean).join(', ')}</span>
+        </button>
+      )}
+
       {locationNote && (
         <p role="status" className={`text-[11px] font-semibold ${locationNote.isProblem ? 'text-red-600' : 'text-rich-black/60'}`}>
           {locationNote.text}
@@ -407,26 +432,31 @@ export default function LocationAutocomplete({
         </div>
       )}
 
-      {/* Apartment / House / Floor / Unit Number (Uber-style address completion) */}
+      {/* Building and house number: what a map can't tell the provider */}
       {compact ? (
         <input
           type="text"
           value={unitOrApartment}
           onChange={(e) => onUnitChange(e.target.value)}
-          placeholder="Apartment & house number"
-          aria-label="Apartment & house number"
+          placeholder="Building or landmark & house number"
+          aria-label="Building or landmark and house number"
+          required
+          maxLength={100}
           className="w-full px-3.5 py-3 bg-primary-bg/50 border border-warm-gray rounded-xl text-xs sm:text-sm text-rich-black placeholder:text-rich-black/40 focus:outline-none focus:border-accent-gold font-medium"
         />
       ) : (
         <div className="pt-1">
           <label className="block text-[10px] font-bold text-rich-black/60 uppercase mb-1">
-            Apartment, House No., Court, or Gate Details (Optional)
+            Building or landmark & house number <span className="text-accent-gold">*</span>
           </label>
           <input
             type="text"
             value={unitOrApartment}
             onChange={(e) => onUnitChange(e.target.value)}
-            placeholder="e.g. Block B, Apt 4B, Greenwood Court, Gate 3"
+            placeholder="e.g. Greenwood Court, House 12, blue gate"
+            aria-label="Building or landmark and house number"
+            required
+            maxLength={100}
             className="w-full p-2.5 bg-primary-bg/40 border border-warm-gray rounded-xl text-xs sm:text-sm text-rich-black placeholder:text-rich-black/40 focus:outline-none focus:border-accent-gold"
           />
         </div>

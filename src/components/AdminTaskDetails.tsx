@@ -15,6 +15,7 @@ import {
 import { db, handleFirestoreError, OperationType } from '../firebase';
 import { HANDOVER_LABELS, formatDay, formatFitting, isHandover, isTailoring } from '../lib/tailoring';
 import { FEE_TARGET_SHARE, STAGE_LABELS, formatDateTime, formatKES, getStage, normalizeRequest } from '../lib/adminMetrics';
+import { directionsUrl, isGpsPoint } from '../lib/gpsPoint';
 import { CONTACT_PATH, RequestContact, splitContact } from '../lib/requestContact';
 import { toDate } from '../lib/requestModel';
 import { ChatThread } from './TaskChat';
@@ -206,6 +207,7 @@ export default function AdminTaskDetails({ requestId, onClose }: { requestId: st
 
               <Section icon={MapPin} title="Where and when">
                 <Row label="Address" value={reach?.address} />
+                {isGpsPoint(reach?.gps) && <Row label="GPS point" value={<a className="hover:underline" href={directionsUrl(reach.gps)} target="_blank" rel="noopener noreferrer">Open in Google Maps (within {reach.gps.accuracy} m)</a>} />}
                 <Row label="Area shown to providers" value={data.location} />
                 <Row label="Scheduled" value={data.scheduledTime || data.urgency || 'As soon as possible'} />
                 {isTailoring(data) && (
