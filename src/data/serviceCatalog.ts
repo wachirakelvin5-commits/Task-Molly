@@ -55,14 +55,14 @@ export interface ServiceItem {
  * "Other" is always last.
  */
 export const REQUEST_SERVICES: ServiceItem[] = [
-  { id: 'errand_runner', name: 'Errand Runner & Concierge', category: 'general', IconComponent: ErrandRunnerIcon, descriptionPrompt: 'List your errands' },
+  { id: 'errand_runner', name: 'Errand Runner', category: 'general', IconComponent: ErrandRunnerIcon, descriptionPrompt: 'List your errands' },
   { id: 'shopping', name: 'Shopping', category: 'general', IconComponent: ShoppingIcon, descriptionPrompt: 'Type your list', notepad: true },
   { id: 'grocery_shopping', name: 'Grocery Shopping', category: 'general', IconComponent: GroceryIcon, descriptionPrompt: 'Type your list', notepad: true },
   { id: 'mama_fua', name: 'Mama Fua Care', category: 'cleaning', IconComponent: MamaFuaIcon },
   { id: 'carpet_sofa_cleaning', name: 'Carpet & Sofa Cleaning', category: 'cleaning', IconComponent: SofaCarpetIcon },
-  { id: 'laundry_ironing', name: 'Laundry & Ironing', category: 'cleaning', IconComponent: LaundryIroningIcon },
-  { id: 'indoor_cleaning', name: 'Indoor Cleaning', category: 'cleaning', IconComponent: IndoorCleaningIcon },
   { id: 'cook_meal', name: 'Cook & Meal Preparation', category: 'care', IconComponent: CookMealIcon },
+  { id: 'indoor_cleaning', name: 'Indoor Cleaning', category: 'cleaning', IconComponent: IndoorCleaningIcon },
+  { id: 'laundry_ironing', name: 'Laundry & Ironing', category: 'cleaning', IconComponent: LaundryIroningIcon },
   { id: 'plumbing_repairs', name: 'Plumbing & Water Repairs', category: 'repairs', IconComponent: PlumbingIcon },
   { id: 'electrical_solar', name: 'Electrician & Wiring', category: 'repairs', IconComponent: ElectricalIcon },
   { id: 'fundi_handyman', name: 'Fundi & Handyman Fixes', category: 'repairs', IconComponent: FundiHandymanIcon },

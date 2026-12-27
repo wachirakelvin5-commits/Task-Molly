@@ -41,8 +41,8 @@ test('typed titles are not misfiled by words hidden inside other words', () => {
 
 test('the Request tab lists services in the owner\'s order, with Other last', () => {
   assert.deepEqual(REQUEST_SERVICES.map((s) => s.id), [
-    'errand_runner', 'shopping', 'grocery_shopping', 'mama_fua', 'carpet_sofa_cleaning', 'laundry_ironing',
-    'indoor_cleaning', 'cook_meal', 'plumbing_repairs', 'electrical_solar', 'fundi_handyman', 'carpenter',
+    'errand_runner', 'shopping', 'grocery_shopping', 'mama_fua', 'carpet_sofa_cleaning', 'cook_meal',
+    'indoor_cleaning', 'laundry_ironing', 'plumbing_repairs', 'electrical_solar', 'fundi_handyman', 'carpenter',
     'appliance_repair', 'tv_mounting', 'movers_relocation', 'pest_control', 'gardening_landscaping',
     'security_cctv', 'house_painting', 'airbnb_cleaning', 'dog_walking', 'elder_care', 'moms_helper',
     'driver', 'gas', 'internet_installation', 'makeup_professional', 'tailoring_alterations', 'other',
