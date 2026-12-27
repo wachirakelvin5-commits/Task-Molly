@@ -41,6 +41,7 @@ export function preferenceLines(serviceId: string, prefs: Preferences): string[]
 }
 
 export function premiumLabel(months: PremiumMonths): string {
+  if (months === 12) return '1 year';
   return months === 1 ? '1 month' : `${months} months`;
 }
 

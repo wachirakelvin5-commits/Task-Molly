@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  togglePreference, cleanPreferences, preferenceLines, composeDescription, journeyFields, PREMIUM_MONTHS,
+  togglePreference, cleanPreferences, preferenceLines, composeDescription, journeyFields, PREMIUM_MONTHS, premiumLabel,
 } from '../src/lib/requestJourney';
 import { SERVICE_JOURNEYS, journeyFor } from '../src/data/serviceJourneys';
 import { findService } from '../src/data/serviceCatalog';
@@ -43,6 +43,12 @@ test('description: premium plan, own words, choices, notes', () => {
   });
   assert.equal(d, 'Premium plan: 3 months, starting Mon 5 Jan\n\nFamily dinners\n\nYour choices:\n\u2022 Protein: Fish\n\nNotes: No chilli');
   assert.ok(composeDescription({ serviceId: 'x', description: 'y'.repeat(5000) }).length <= 2000);
+});
+
+test('a 12-month plan reads as 1 year', () => {
+  assert.equal(premiumLabel(12), '1 year');
+  assert.equal(premiumLabel(1), '1 month');
+  assert.equal(premiumLabel(6), '6 months');
 });
 
 test('extra request fields', () => {

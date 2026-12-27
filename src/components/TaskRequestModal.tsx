@@ -419,7 +419,6 @@ export default function TaskRequestModal({
                 <div className="text-center px-2">
                   <p className="premium-script text-4xl leading-none">Premium</p>
                   <h3 className="text-xl sm:text-2xl font-light text-rich-black mt-1">How long would you like Molly’s help?</h3>
-                  <p className="text-xs sm:text-sm text-rich-black/55 mt-1">{selectedService.name}, looked after for a month or more.</p>
                 </div>
 
                 <div className="bg-white border border-warm-gray rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-md space-y-5">
@@ -436,9 +435,9 @@ export default function TaskRequestModal({
                             on ? 'border-accent-gold bg-accent-gold/10 shadow-sm' : 'border-warm-gray bg-primary-bg/50 hover:border-accent-gold/60'
                           }`}
                         >
-                          <span className="block text-3xl font-light text-rich-black leading-none">{m}</span>
+                          <span className="block text-3xl font-light text-rich-black leading-none">{m === 12 ? 1 : m}</span>
                           <span className="block text-[11px] uppercase tracking-[0.18em] font-bold text-accent-gold mt-1.5">
-                            {m === 1 ? 'month' : 'months'}
+                            {m === 12 ? 'year' : m === 1 ? 'month' : 'months'}
                           </span>
                         </button>
                       );
@@ -457,10 +456,6 @@ export default function TaskRequestModal({
                       className="w-full min-w-0 bg-transparent text-rich-black focus:outline-none cursor-pointer"
                     />
                   </label>
-
-                  <p className="text-center text-sm text-rich-black/70">
-                    <b className="text-rich-black">{premiumLabel(premiumMonths)}</b> of {selectedService.name}, starting <b className="text-rich-black">{startLabel(scheduledDate)}</b>.
-                  </p>
 
                   <button
                     type="button"
