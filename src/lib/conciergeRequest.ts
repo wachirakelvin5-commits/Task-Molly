@@ -6,7 +6,7 @@ import type { ServiceCategory } from './requestModel';
 
 export const CONCIERGE_SERVICE = 'task-molly concierge';
 export const CONCIERGE_TAGLINE = 'Premium Requests (a month +)';
-// Concierge requests go to the same providers as Errand Runner & Concierge.
+// Concierge requests go to the same providers as Errand Concierge.
 const CONCIERGE_CATEGORY: ServiceCategory = 'Outdoor & Relocation';
 
 export function buildConciergeRequest(notes: string, now: Date = new Date()) {
