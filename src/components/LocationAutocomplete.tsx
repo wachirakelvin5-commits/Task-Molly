@@ -1,5 +1,16 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { MapPin, Search, Navigation, X, Check, Building2, Compass } from 'lucide-react';
+import { MapPin, Navigation, X, Check, Building2, Compass } from 'lucide-react';
+import {
+  addressAt,
+  addressFromPhoton,
+  getDevicePosition,
+  LOCATION_MESSAGES,
+  locationAlreadyAllowed,
+  LocationError,
+  ROUGH_ACCURACY_M,
+  searchUrl,
+  type Point,
+} from '../lib/deviceLocation';
 
 export interface LocationSelection {
   fullAddress: string;
@@ -72,6 +83,13 @@ export default function LocationAutocomplete({
   const [isLocating, setIsLocating] = useState(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const [locationNote, setLocationNote] = useState<{ text: string; isProblem: boolean } | null>(null);
+  /** Where the client is, once known: address suggestions are ranked by distance from here. */
+  const nearRef = useRef<Point | null>(null);
+  /** Goes up on every edit or new lookup, so a slow GPS answer never replaces what was typed since. */
+  const editRef = useRef(0);
+  /** Same for address searches: only the newest one may show its results. */
+  const searchRef = useRef(0);
 
   // Sync internal input value if prop changes externally
   useEffect(() => {
@@ -94,6 +112,9 @@ export default function LocationAutocomplete({
   // Filter local & remote suggestions
   const searchPlaces = (query: string) => {
     const trimmed = query.trim().toLowerCase();
+    const searchId = ++searchRef.current;
+    if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+    setIsLoading(false);
 
     // 1. Local instant suggestions
     const localMatches = trimmed
@@ -106,38 +127,37 @@ export default function LocationAutocomplete({
 
     setSuggestions(localMatches);
 
-    // 2. If user typed 3+ chars, query live Photon geocoding API for exact Nairobi addresses
+    // 2. If user typed 3+ chars, query live Photon geocoding API for exact addresses, nearest first
     if (trimmed.length >= 3) {
       setIsLoading(true);
-      if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
-
       debounceTimerRef.current = setTimeout(async () => {
         try {
-          const res = await fetch(
-            `https://photon.komoot.io/api/?q=${encodeURIComponent(query + ' Nairobi Kenya')}&lat=-1.286389&lon=36.817223&limit=6`
-          );
+          const res = await fetch(searchUrl(query, nearRef.current));
           if (res.ok) {
             const data = await res.json();
+            if (searchId !== searchRef.current) return;
             if (data.features && data.features.length > 0) {
-              const liveSuggestions: PlaceSuggestion[] = data.features.map((f: any, idx: number) => {
-                const props = f.properties || {};
-                const name = props.name || props.street || query;
-                const district = props.district || props.suburb || props.city || 'Nairobi';
-                const street = props.street ? `${props.street}, ` : '';
-                const secondary = `${street}${district}, Nairobi`;
-                return {
-                  id: `live-${idx}-${name}`,
-                  mainText: name,
-                  secondaryText: secondary,
-                  neighborhood: district,
-                  fullAddress: `${name}, ${secondary}`
-                };
+              const liveSuggestions: PlaceSuggestion[] = data.features.flatMap((f: any, idx: number) => {
+                const address = addressFromPhoton(f.properties || {});
+                if (!address) return [];
+                const mainText = address.specificAddress;
+                return [{
+                  id: `live-${idx}-${mainText}`,
+                  mainText,
+                  secondaryText: address.fullAddress.split(', ').slice(1).join(', ') || 'Kenya',
+                  neighborhood: address.neighborhood,
+                  fullAddress: address.fullAddress
+                }];
               });
 
               // Combine unique items
               setSuggestions(prev => {
-                const existingNames = new Set(prev.map(p => p.mainText.toLowerCase()));
-                const newAdditions = liveSuggestions.filter(s => !existingNames.has(s.mainText.toLowerCase()));
+                // By full address: the same road name can be in several towns.
+                const seen = new Set(prev.map(p => p.fullAddress.toLowerCase()));
+                const newAdditions = liveSuggestions.filter(s => {
+                  const key = s.fullAddress.toLowerCase();
+                  return !seen.has(key) && seen.add(key);
+                });
                 return [...prev, ...newAdditions].slice(0, 10);
               });
             }
@@ -145,14 +165,22 @@ export default function LocationAutocomplete({
         } catch {
           // Graceful fallback to rich local list
         } finally {
-          setIsLoading(false);
+          if (searchId === searchRef.current) setIsLoading(false);
         }
       }, 250);
     }
   };
 
+  /** The client typed, picked or cleared an address: drop any lookup still running, and its message. */
+  const cancelLocating = () => {
+    editRef.current++;
+    setIsLocating(false);
+    setLocationNote(null);
+  };
+
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const text = e.target.value;
+    cancelLocating();
     setInputValue(text);
     setIsOpen(true);
     searchPlaces(text);
@@ -166,6 +194,7 @@ export default function LocationAutocomplete({
   };
 
   const handleSelectPlace = (place: PlaceSuggestion) => {
+    cancelLocating();
     setInputValue(place.fullAddress);
     setIsOpen(false);
     onChange({
@@ -176,6 +205,7 @@ export default function LocationAutocomplete({
   };
 
   const handleClear = () => {
+    cancelLocating();
     setInputValue('');
     onChange({
       fullAddress: '',
@@ -185,66 +215,52 @@ export default function LocationAutocomplete({
     setSuggestions(POPULAR_NAIROBI_PLACES.slice(0, 7));
   };
 
-  const handleGetCurrentLocation = () => {
-    if (!navigator.geolocation) {
-      alert('Geolocation is not supported by your browser');
-      return;
-    }
-
+  /** `automatic`: on opening the form, so a failure stays quiet; the button is still there. */
+  const locate = async (automatic = false) => {
+    const editId = ++editRef.current;
+    const isCurrent = () => editId === editRef.current;
+    setIsOpen(false);
     setIsLocating(true);
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        try {
-          const { latitude, longitude } = pos.coords;
-          // Reverse geocode via Photon
-          const res = await fetch(
-            `https://photon.komoot.io/reverse?lat=${latitude}&lon=${longitude}`
-          );
-          if (res.ok) {
-            const data = await res.json();
-            const feat = data.features?.[0]?.properties;
-            if (feat) {
-              const name = feat.name || feat.street || 'Current Location';
-              const district = feat.district || feat.suburb || feat.city || 'Nairobi';
-              const address = `${name}, ${district}, Nairobi`;
-              setInputValue(address);
-              onChange({
-                fullAddress: address,
-                neighborhood: district,
-                specificAddress: name
-              });
-              setIsOpen(false);
-              return;
-            }
-          }
-          // Default fallback
-          const fallback = 'Current Location, Nairobi, Kenya';
-          setInputValue(fallback);
-          onChange({
-            fullAddress: fallback,
-            neighborhood: 'Nairobi',
-            specificAddress: 'Current GPS Location'
-          });
-          setIsOpen(false);
-        } catch {
-          const fallback = 'Current Location, Nairobi, Kenya';
-          setInputValue(fallback);
-          onChange({
-            fullAddress: fallback,
-            neighborhood: 'Nairobi',
-            specificAddress: 'Current GPS Location'
-          });
-          setIsOpen(false);
-        } finally {
-          setIsLocating(false);
-        }
-      },
-      () => {
-        setIsLocating(false);
-      },
-      { timeout: 8000 }
-    );
+    setLocationNote(null);
+    try {
+      const position = await getDevicePosition();
+      nearRef.current = position;
+      const address = await addressAt(position);
+      if (!isCurrent()) return;
+      setInputValue(address.fullAddress);
+      onChange(address);
+      setLocationNote({
+        text: position.accuracy > ROUGH_ACCURACY_M
+          ? 'This is your approximate area. Please add your road or building.'
+          : 'Filled in from your current location. Please check it is right.',
+        isProblem: false
+      });
+    } catch (err) {
+      if (!isCurrent() || automatic) return;
+      setLocationNote({
+        text: err instanceof LocationError ? err.message : LOCATION_MESSAGES['not-found'],
+        isProblem: true
+      });
+    } finally {
+      if (isCurrent()) setIsLocating(false);
+    }
   };
+
+  // Like Uber: fill in the location straight away for clients who have already allowed it.
+  // Everyone else gets the button, because the browser has to ask them once.
+  useEffect(() => {
+    if (!value) {
+      const editId = editRef.current;
+      locationAlreadyAllowed().then((allowed) => {
+        if (allowed && editId === editRef.current) locate(true);
+      });
+    }
+    return () => {
+      editRef.current++;
+      searchRef.current++;
+      if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+    };
+  }, []);
 
   return (
     <div ref={wrapperRef} className={`relative w-full ${compact ? 'space-y-3' : 'space-y-2'}`}>
@@ -290,9 +306,10 @@ export default function LocationAutocomplete({
 
           <button
             type="button"
-            onClick={handleGetCurrentLocation}
+            onClick={() => locate()}
             disabled={isLocating}
             title="Use current GPS location"
+            aria-label="Use my current location"
             className="p-1.5 rounded-xl bg-neutral-100 hover:bg-accent-gold/15 text-rich-black/70 hover:text-accent-gold transition-colors flex items-center gap-1 text-[11px] font-bold"
           >
             {isLocating ? (
@@ -305,6 +322,24 @@ export default function LocationAutocomplete({
         </div>
       </div>
 
+      {!isOpen && !inputValue && (
+        <button
+          type="button"
+          onClick={() => locate()}
+          disabled={isLocating}
+          className="w-full px-3.5 py-2.5 flex items-center justify-center gap-2 rounded-xl border border-accent-gold/40 bg-accent-gold/10 hover:bg-accent-gold/20 text-xs sm:text-sm font-bold text-rich-black transition-colors disabled:opacity-70"
+        >
+          <Navigation size={14} className="text-accent-gold" />
+          {isLocating ? 'Finding your location...' : 'Use my current location'}
+        </button>
+      )}
+
+      {locationNote && (
+        <p role="status" className={`text-[11px] font-semibold ${locationNote.isProblem ? 'text-red-600' : 'text-rich-black/60'}`}>
+          {locationNote.text}
+        </p>
+      )}
+
       {/* Uber-like dropdown suggestions popup */}
       {isOpen && (
         <div className="absolute left-0 right-0 top-full mt-1.5 bg-white border border-warm-gray/90 rounded-2xl shadow-2xl z-50 overflow-hidden max-h-72 overflow-y-auto no-scrollbar animate-in fade-in zoom-in-95 duration-150">
@@ -312,7 +347,7 @@ export default function LocationAutocomplete({
           {/* Quick "Use current location" button inside dropdown */}
           <button
             type="button"
-            onClick={handleGetCurrentLocation}
+            onClick={() => locate()}
             className="w-full px-4 py-3 flex items-center gap-3 hover:bg-neutral-50 transition-colors border-b border-warm-gray/50 text-left text-rich-black cursor-pointer group"
           >
             <div className="w-8 h-8 rounded-full bg-accent-gold/10 flex items-center justify-center shrink-0 group-hover:bg-accent-gold/20 transition-colors">
