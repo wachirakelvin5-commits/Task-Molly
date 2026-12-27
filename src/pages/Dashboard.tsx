@@ -4,6 +4,7 @@ import { UserProfile } from '../types';
 import { Calendar, Clock, MapPin, CreditCard, LogOut, ChevronRight, MessageSquare, TriangleAlert, CheckCircle, Package, Plus, Activity, Zap, Droplet, Wrench, Hammer, Paintbrush, Leaf, Shield, Wind, Layout, Bug, Truck, Briefcase, Sparkles, WashingMachine, User } from 'lucide-react';
 import { auth, db, handleFirestoreError, OperationType } from '../firebase';
 import { signOut } from 'firebase/auth';
+import { forgetAddress } from '../lib/savedAddress';
 import { useNavigate } from 'react-router-dom';
 import ServiceTrackingDetail from '../components/ServiceTrackingDetail';
 import ComplaintModal from '../components/ComplaintModal';
@@ -225,6 +226,7 @@ export default function Dashboard({ user }: DashboardProps) {
     console.log("[Dashboard] Logging out...");
     try {
       localStorage.removeItem('taskmolly_mock_user');
+      forgetAddress();
       await signOut(auth);
     } catch (e) {
       console.error("Logout error:", e);

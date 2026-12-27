@@ -131,6 +131,11 @@ export default function RequestServicePage({ initialServiceId, isModal = false, 
       return;
     }
 
+    if (!unitOrApartment.trim()) {
+      toast.error('Please add your building or landmark and house number');
+      return;
+    }
+
     if (!taskDescription.trim()) {
       toast.error('Please provide task description details');
       return;
@@ -152,7 +157,7 @@ export default function RequestServicePage({ initialServiceId, isModal = false, 
     });
 
     try {
-      const outcome = await submitServiceRequest(requestPayload);
+      const outcome = await submitServiceRequest(requestPayload, { location: locationData, unit: unitOrApartment });
       if (outcome === 'needs-login') {
         toast.success("Task details saved! Please log in to connect with matching verified pros.");
         if (isModal && onClose) onClose();

@@ -245,7 +245,7 @@ service cloud.firestore {
         !('providerId' in incoming()) &&
         // Every provider can read a pending request, so how to reach the client and their exact
         // address go in the private record below, never here.
-        !incoming().keys().hasAny(['clientPhone', 'clientEmail', 'address', 'specificAddress', 'unitOrApartment']) &&
+        !incoming().keys().hasAny(['clientPhone', 'clientEmail', 'address', 'specificAddress', 'unitOrApartment', 'gps']) &&
         // Tailoring requests say how the garments travel; others don't. Later-stage fields can't be set yet.
         (isTailoringRequest(incoming()) == ('handover' in incoming())) &&
         !incoming().keys().hasAny(['readyBy', 'fittingAt', 'handoverConfirmedAt']) &&
@@ -265,7 +265,7 @@ service cloud.firestore {
       allow delete: if isAdmin() ||
         (isSignedIn() && existing().clientId == request.auth.uid && existing().status in ['pending', 'cancelled']);
 
-      // The client's phone number and exact address (src/lib/requestContact.ts), one record per
+      // The client's phone number, exact address and GPS point (src/lib/requestContact.ts), one record per
       // request, saved together with it. Only the client, the admins and the provider the client
       // confirmed can read it, and that provider only until the job is signed off.
       match /private/{recordId} {
@@ -280,8 +280,16 @@ service cloud.firestore {
           return task().get('providerId', '') == request.auth.uid &&
             task().status in ['assigned', 'in-progress', 'awaiting-confirmation'];
         }
+        // The exact point, in Kenya and good to 300 m (src/lib/gpsPoint.ts).
+        function isValidGps(p) {
+          return p is map && p.keys().hasOnly(['lat', 'lng', 'accuracy']) && p.keys().hasAll(['lat', 'lng', 'accuracy']) &&
+            p.lat is number && p.lat >= -5 && p.lat <= 6 &&
+            p.lng is number && p.lng >= 33 && p.lng <= 42 &&
+            p.accuracy is number && p.accuracy >= 0 && p.accuracy <= 300;
+        }
         function isValidContact(d) {
-          return d.keys().hasOnly(['clientPhone', 'address']) &&
+          return d.keys().hasOnly(['clientPhone', 'address', 'gps']) &&
+            (!('gps' in d) || isValidGps(d.gps)) &&
             d.get('clientPhone', '') is string && d.get('clientPhone', '').size() <= 40 &&
             d.get('address', '') is string && d.get('address', '').size() <= 300;
         }

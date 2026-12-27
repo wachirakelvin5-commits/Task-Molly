@@ -8,7 +8,7 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { db } from '../firebase';
-import { CONTACT_PATH, splitContact } from './requestContact';
+import { CONTACT_PATH, splitContact, type RequestContact } from './requestContact';
 import { SERVICE_CATEGORIES, getServiceCategory, isValidQuote } from './requestModel';
 import { TAILORING_CATEGORY, isHandover, isValidFittingAt } from './tailoring';
 
@@ -63,9 +63,7 @@ export async function createServiceRequest(clientId: string, request: NewService
     delete extras.handover;
   }
 
-  const batch = writeBatch(db);
-  const ref = doc(collection(db, 'serviceRequests'));
-  batch.set(ref, {
+  const record = {
     ...extras,
     clientId,
     serviceType: request.serviceType.slice(0, 100),
@@ -78,10 +76,24 @@ export async function createServiceRequest(clientId: string, request: NewService
     createdAt: serverTimestamp(),
     postedAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
-  });
-  if (contact) batch.set(doc(db, 'serviceRequests', ref.id, ...CONTACT_PATH), contact);
-  await batch.commit();
-  return ref.id;
+  };
+  const save = async (privateDetails: RequestContact | null) => {
+    const batch = writeBatch(db);
+    const ref = doc(collection(db, 'serviceRequests'));
+    batch.set(ref, record);
+    if (privateDetails) batch.set(doc(db, 'serviceRequests', ref.id, ...CONTACT_PATH), privateDetails);
+    await batch.commit();
+    return ref.id;
+  };
+  try {
+    return await save(contact);
+  } catch (err) {
+    // The rules are published separately from the site. If the live ones don't take a GPS point yet,
+    // post the request without it: the typed address still says where to go.
+    if (!contact?.gps || (err as { code?: string })?.code !== 'permission-denied') throw err;
+    const { gps: _gps, ...rest } = contact;
+    return save(rest);
+  }
 }
 
 function update(requestId: string, fields: Record<string, any>) {

@@ -3,6 +3,7 @@
  * Run with: npm run test:rules  (starts the Firestore emulator; needs Java)
  */
 import { after, before, beforeEach, describe, test } from 'node:test';
+import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   assertFails,
@@ -169,6 +170,17 @@ describe("the client's phone number and exact address", () => {
       clientPhone: '0712 345 678', location: 'Apt 4B, Kilimani, Nairobi', neighborhood: 'Kilimani', specificAddress: 'Kilimani', unitOrApartment: 'Apt 4B',
     }));
     await assertSucceeds(post('alice', publicFields as any, contact!));
+  });
+
+  test('a GPS point is accepted in the private record, in the exact shape only', async () => {
+    const gps = { lat: -1.21854, lng: 36.88819, accuracy: 12 };
+    const { contact, publicFields } = splitContact(newRequest('alice', { clientPhone: '0712 345 678', location: 'TRM Drive, Roysambu, Nairobi', gps }));
+    assert.deepEqual(contact?.gps, gps);
+    await assertSucceeds(post('alice', publicFields as any, contact!));
+    await env.clearFirestore();
+    for (const bad of ['x', {}, { lat: -1.2, lng: 36.8 }, { ...gps, lat: 51 }, { ...gps, accuracy: 900 }, { ...gps, note: 'x' }]) {
+      await assertFails(post('alice', newRequest(), { ...CONTACT_DATA, gps: bad }));
+    }
   });
 
   test('a new request cannot carry them where every provider can read', async () => {

@@ -3,18 +3,21 @@
 // admins and the provider the client confirmed can read (firestore.rules). The request itself only
 // says the general area, such as "Kilimani, Nairobi".
 
+import { isGpsPoint, type GpsPoint } from './gpsPoint';
 import { AREAS, NAIROBI_ROADS, areaCode } from './taskRef';
 
 export interface RequestContact {
   clientPhone?: string;
   /** The full address, with the unit or apartment. */
   address?: string;
+  /** The exact point, when the client used their device's location. */
+  gps?: GpsPoint;
 }
 
 export const CONTACT_PATH = ['private', 'contact'] as const;
 
 /** Fields that must never be saved on the request itself (the rules refuse new requests with them). */
-export const CONTACT_FIELDS = ['clientPhone', 'clientEmail', 'address', 'specificAddress', 'unitOrApartment'] as const;
+export const CONTACT_FIELDS = ['clientPhone', 'clientEmail', 'address', 'specificAddress', 'unitOrApartment', 'gps'] as const;
 
 /** Concierge requests have no address yet (conciergeRequest.ts). */
 const NO_ADDRESS_YET = 'To be confirmed';
@@ -86,6 +89,8 @@ export function splitContact<T extends Record<string, any>>(request: T): { conta
   const parts = [typed, text(request.specificAddress), text(request.unitOrApartment)].filter(Boolean);
   const address = parts.filter((part, i) => i === 0 || !parts[0].includes(part)).reverse().join(', ');
   if (address && address !== NO_ADDRESS_YET && address !== publicFields.location) contact.address = address.slice(0, 300);
+
+  if (isGpsPoint(request.gps)) contact.gps = { lat: request.gps.lat, lng: request.gps.lng, accuracy: request.gps.accuracy };
 
   return { contact: Object.keys(contact).length > 0 ? contact : null, publicFields: publicFields as T };
 }
