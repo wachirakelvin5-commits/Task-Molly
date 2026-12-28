@@ -544,7 +544,7 @@ export default function Dashboard({ user }: DashboardProps) {
               <div className="w-8 h-8 rounded-lg bg-white flex items-center justify-center border border-warm-gray text-accent-gold shadow-sm group-hover:bg-accent-gold/10 group-hover:border-accent-gold/30 transition-all shrink-0">
                 <PenLine size={15} className="-rotate-[15deg]" />
               </div>
-              <span className="premium-script text-[22px] leading-none font-normal text-left">Premium</span>
+              <span className="text-[11px] font-black uppercase tracking-wider text-accent-gold group-hover:text-rich-black transition-colors text-left">Premium</span>
             </div>
             <ChevronRight size={14} className="text-rich-black/30 group-hover:text-accent-gold group-hover:translate-x-0.5 transition-all shrink-0" />
           </button>
