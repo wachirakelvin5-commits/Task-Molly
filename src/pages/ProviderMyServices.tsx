@@ -65,7 +65,10 @@ export default function ProviderMyServices({ user }: ProviderMyServicesProps) {
       <div className="max-w-5xl mx-auto w-full space-y-6 flex-1">
         
         {/* Header: Categories */}
-        <div className="pb-3 border-b border-warm-gray/60 flex items-center gap-3">
+        <div className="pb-3 border-b border-warm-gray/60 flex items-center justify-between gap-3">
+          <h1 className="text-2xl sm:text-3xl font-black text-rich-black tracking-tight">
+            Categories
+          </h1>
           <button
             type="button"
             onClick={closePage}
@@ -74,9 +77,6 @@ export default function ProviderMyServices({ user }: ProviderMyServicesProps) {
           >
             <X size={18} />
           </button>
-          <h1 className="text-2xl sm:text-3xl font-black text-rich-black tracking-tight">
-            Categories
-          </h1>
         </div>
 
         {/* SERVICES CATEGORIES PLACARDS */}
