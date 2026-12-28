@@ -19,6 +19,7 @@ import { toast } from 'sonner';
 import { doc, updateDoc } from 'firebase/firestore';
 import EditProfileModal from '../components/EditProfileModal';
 import CornerMenu from '../components/CornerMenu';
+import HeroVideo from '../components/HeroVideo';
 
 interface ProviderDashboardProps {
   user: UserProfile;
@@ -86,6 +87,11 @@ export default function ProviderDashboard({ user }: ProviderDashboardProps) {
 
   return (
     <div className="min-h-[100dvh] h-[100dvh] w-full bg-primary-bg overflow-hidden flex flex-col items-center justify-start pt-6 md:pt-8 pb-4 px-4 md:px-6 relative">
+      {/* The landing page's photo slideshow, behind the profile */}
+      <HeroVideo />
+      {/* Soft cream wash so the greeting stays readable over the photos */}
+      <div className="absolute inset-0 z-0 bg-primary-bg/45 pointer-events-none" />
+
       {/* Decorative ambient glow */}
       <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-72 h-72 rounded-full bg-accent-gold/5 blur-3xl pointer-events-none" />
 
