@@ -260,24 +260,10 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
     <div className="h-[100dvh] max-h-[100dvh] overflow-hidden bg-primary-bg p-3 sm:p-6 flex items-stretch justify-center">
       {/* Same frame as the "add a request" pop-up */}
       <div className="bg-primary-bg border border-warm-gray rounded-3xl sm:rounded-[2rem] shadow-2xl w-full max-w-xl overflow-hidden flex flex-col">
-        <div className="flex items-center justify-between gap-2 px-4 sm:px-5 py-3.5 bg-white border-b border-warm-gray/60 shrink-0">
-          <button
-            onClick={() => navigate('/provider-dashboard')}
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-rich-black/70 hover:text-accent-gold transition-colors py-1.5 px-3 rounded-xl bg-neutral-100 hover:bg-neutral-200 cursor-pointer shrink-0"
-          >
-            <ArrowLeft size={14} />
-            <span>Back</span>
-          </button>
+        <div className="flex items-center justify-center px-4 sm:px-5 py-3.5 bg-white border-b border-warm-gray/60 shrink-0">
           <h1 className="text-sm sm:text-base font-black text-rich-black tracking-tight text-center truncate">
             Tasks & <span className="text-accent-gold">Requests</span>
           </h1>
-          <button
-            onClick={() => navigate('/provider-my-services')}
-            className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wider font-extrabold px-2.5 py-1.5 rounded-full bg-accent-gold/15 text-accent-gold border border-accent-gold/30 hover:bg-accent-gold/25 cursor-pointer shrink-0"
-          >
-            <Sparkles size={12} />
-            <span>My Services</span>
-          </button>
         </div>
 
         <div className="flex items-center justify-start sm:justify-center gap-1 overflow-x-auto no-scrollbar shrink-0 px-3 pt-3 pb-2">
@@ -360,17 +346,33 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
           )}
         </div>
 
-        {activeTab === 'history' && historyJobs.length > 0 && (
-          <div className="px-4 py-3 bg-white border-t border-warm-gray/60 flex justify-center shrink-0">
+        {/* Footer: Back bottom left, My Services bottom right (Download History between them on the History tab) */}
+        <div className="flex items-center justify-between gap-2 px-4 sm:px-5 py-3 bg-white border-t border-warm-gray/60 shrink-0">
+          <button
+            onClick={() => navigate('/provider-dashboard')}
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-rich-black/70 hover:text-accent-gold transition-colors py-1.5 px-3 rounded-xl bg-neutral-100 hover:bg-neutral-200 cursor-pointer shrink-0"
+          >
+            <ArrowLeft size={14} />
+            <span>Back</span>
+          </button>
+          {activeTab === 'history' && historyJobs.length > 0 && (
             <button
               onClick={handleDownloadHistory}
-              className="flex items-center gap-2.5 px-5 py-2.5 bg-rich-black hover:bg-black text-white hover:text-accent-gold rounded-full text-xs font-bold uppercase tracking-wider shadow-md transition-all active:scale-95 group cursor-pointer"
+              aria-label="Download history"
+              title="Download history"
+              className="w-9 h-9 rounded-full bg-rich-black hover:bg-black text-accent-gold flex items-center justify-center shadow-md transition-all active:scale-95 cursor-pointer shrink-0"
             >
-              <Download size={15} className="text-accent-gold" />
-              <span>Download History</span>
+              <Download size={15} />
             </button>
-          </div>
-        )}
+          )}
+          <button
+            onClick={() => navigate('/provider-my-services')}
+            className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wider font-extrabold px-2.5 py-1.5 rounded-full bg-accent-gold/15 text-accent-gold border border-accent-gold/30 hover:bg-accent-gold/25 cursor-pointer shrink-0"
+          >
+            <Sparkles size={12} />
+            <span>My Services</span>
+          </button>
+        </div>
       </div>
     </div>
   );

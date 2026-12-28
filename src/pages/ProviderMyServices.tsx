@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
 import { 
   ArrowLeft, 
+  X,
   Clock, 
   Plus, 
   CheckCircle2
@@ -52,12 +53,27 @@ export default function ProviderMyServices({ user }: ProviderMyServicesProps) {
     ...ALL_SERVICES_CATALOG.filter((s) => !REQUEST_SERVICES.includes(s) && verifications[s.id]),
   ];
 
+  // The X goes back to where the provider came from (profile page or Tasks & Requests).
+  const closePage = () => {
+    const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0;
+    if (idx > 0) navigate(-1);
+    else navigate('/provider-dashboard');
+  };
+
   return (
     <div className="min-h-[100dvh] bg-primary-bg flex flex-col justify-between pt-6 pb-8 px-3 sm:px-6 md:px-8">
       <div className="max-w-5xl mx-auto w-full space-y-6 flex-1">
         
         {/* Header: Categories */}
-        <div className="pb-3 border-b border-warm-gray/60">
+        <div className="pb-3 border-b border-warm-gray/60 flex items-center gap-3">
+          <button
+            type="button"
+            onClick={closePage}
+            aria-label="Close My Services"
+            className="w-9 h-9 rounded-full bg-white border border-warm-gray hover:border-accent-gold text-rich-black/60 hover:text-accent-gold flex items-center justify-center shadow-sm transition-all active:scale-95 cursor-pointer shrink-0"
+          >
+            <X size={18} />
+          </button>
           <h1 className="text-2xl sm:text-3xl font-black text-rich-black tracking-tight">
             Categories
           </h1>
