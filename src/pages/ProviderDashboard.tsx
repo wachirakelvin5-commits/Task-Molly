@@ -18,6 +18,7 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { doc, updateDoc } from 'firebase/firestore';
 import EditProfileModal from '../components/EditProfileModal';
+import CornerMenu from '../components/CornerMenu';
 
 interface ProviderDashboardProps {
   user: UserProfile;
@@ -222,23 +223,10 @@ export default function ProviderDashboard({ user }: ProviderDashboardProps) {
             <ChevronRight size={14} className="text-rich-black/30 group-hover:text-accent-gold group-hover:translate-x-0.5 transition-all shrink-0" />
           </button>
 
-          {/* Log out -> Ends here */}
-          <button
-            onClick={handleLogout}
-            className="w-full flex items-center justify-between p-2.5 md:p-3 bg-red-50/10 hover:bg-red-50/40 border border-red-100 rounded-xl group transition-all duration-300 active:scale-98 cursor-pointer"
-          >
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-white flex items-center justify-center border border-red-100 text-red-500 shadow-sm group-hover:bg-red-100/50 transition-all shrink-0">
-                <LogOut size={15} />
-              </div>
-              <span className="text-[11px] font-black uppercase tracking-wider text-red-600/80 group-hover:text-red-600 transition-colors text-left font-bold">
-                Log out
-              </span>
-            </div>
-            <ChevronRight size={14} className="text-red-300 group-hover:translate-x-0.5 transition-all shrink-0" />
-          </button>
         </motion.div>
       </div>
+
+      <CornerMenu onLogout={handleLogout} />
 
       {/* Edit Profile Modal */}
       <EditProfileModal

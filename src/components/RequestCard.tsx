@@ -1,7 +1,7 @@
 import { ReactNode, useState } from 'react';
 import { Briefcase, Clock, Droplet, Hammer, MapPin, MessageSquare, Scissors, Shirt, Sparkles, Truck, Zap } from 'lucide-react';
 import { auth } from '../firebase';
-import { RequestStatus, STATUS_LABELS, getServiceCategory, providerTakeHome, quotedPrice, toDate } from '../lib/serviceRequests';
+import { CLIENT_SERVICE_CHARGE_KES, RequestStatus, STATUS_LABELS, showsServiceCharge, getServiceCategory, providerTakeHome, quotedPrice, toDate } from '../lib/serviceRequests';
 import { chatRole } from '../lib/taskChat';
 import { taskRef } from '../lib/taskRef';
 import { isTailoring, tailoringSummary } from '../lib/tailoring';
@@ -36,11 +36,13 @@ interface RequestCardProps {
   /** One-line explanation of where the request stands and what happens next. */
   note?: ReactNode;
   children?: ReactNode;
+  /** Fill the space it is given (one card per screen) instead of sizing to its content. */
+  fill?: boolean;
   /** Listed so cards can be rendered in lists (the project has no React type package). */
   key?: string;
 }
 
-export default function RequestCard({ request, priceField, badge, note, children }: RequestCardProps) {
+export default function RequestCard({ request, priceField, badge, note, children, fill }: RequestCardProps) {
   const category = request.serviceCategory || getServiceCategory(request.serviceType);
   const Icon = CATEGORY_ICONS[category] || Briefcase;
   const status = (request.status || 'pending') as RequestStatus;
@@ -74,7 +76,7 @@ export default function RequestCard({ request, priceField, badge, note, children
     <div
       data-testid="request-card"
       data-status={status}
-      className="bg-white border border-warm-gray hover:border-accent-gold/50 rounded-[1.75rem] p-5 shadow-sm transition-all flex flex-col gap-3"
+      className={`bg-white border border-warm-gray hover:border-accent-gold/50 rounded-[1.75rem] p-5 shadow-sm transition-all flex flex-col gap-3 ${fill ? 'h-full overflow-y-auto no-scrollbar' : ''}`}
     >
       <div className="flex items-start gap-3">
         <div className="w-10 h-10 rounded-2xl bg-primary-bg flex items-center justify-center text-accent-gold border border-warm-gray/60 shrink-0">
@@ -93,7 +95,7 @@ export default function RequestCard({ request, priceField, badge, note, children
       </div>
 
       {request.description && (
-        <p className="text-xs text-rich-black/70 line-clamp-3 italic leading-relaxed">"{request.description}"</p>
+        <p className={`text-xs text-rich-black/70 italic leading-relaxed whitespace-pre-line ${fill ? '' : 'line-clamp-3'}`}>"{request.description}"</p>
       )}
 
       <div className="grid grid-cols-2 gap-2 text-[11px] text-rich-black/60">
@@ -108,6 +110,13 @@ export default function RequestCard({ request, priceField, badge, note, children
         <div className={quoted !== null ? 'font-black text-rich-black' : 'font-semibold text-rich-black/70'}>{priceText}</div>
         <div className="text-right text-rich-black/40">{posted ? `Posted ${posted.toLocaleDateString()}` : 'Posting…'}</div>
       </div>
+
+      {priceField === 'clientPrice' && showsServiceCharge(request) && (
+        <div data-testid="service-charge" className="flex items-center justify-between text-[11px] px-3 py-2 rounded-xl bg-accent-gold/10 border border-accent-gold/25">
+          <span className="font-semibold text-rich-black/70">Task Molly service charge</span>
+          <span className="font-black text-rich-black">KES {CLIENT_SERVICE_CHARGE_KES}</span>
+        </div>
+      )}
 
       {tailoring.length > 0 && (
         <div className="flex flex-wrap gap-1.5" data-testid="tailoring-details">
@@ -126,7 +135,7 @@ export default function RequestCard({ request, priceField, badge, note, children
       )}
 
       {(children || role) && (
-        <div className="flex flex-wrap gap-2 pt-1">
+        <div className={`flex flex-wrap gap-2 pt-1 ${fill ? 'mt-auto' : ''}`}>
           {children}
           {role && (
             <CardButton onClick={() => setChatOpen(true)}>

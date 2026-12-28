@@ -9,6 +9,7 @@ import { jsPDF } from 'jspdf';
 import 'jspdf-autotable';
 import ClientContactLine from '../components/ClientContactLine';
 import RequestCard, { CardButton } from '../components/RequestCard';
+import SwipeDeck from '../components/SwipeDeck';
 import {
   MAX_QUOTE_KES,
   PROVIDER_FEE_RATE,
@@ -175,7 +176,7 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
     switch (job.status) {
       case 'accepted':
         return (
-          <RequestCard key={job.id} request={job} priceField="providerPrice"
+          <RequestCard fill key={job.id} request={job} priceField="providerPrice"
             note={<>Waiting for <b>{client}</b> to confirm you. You'll be notified here once they do.</>}>
             <CardButton variant="danger" disabled={busy} onClick={() => runAction(job.id, () => withdrawAcceptance(job.id), 'You withdrew from this request')}>
               Withdraw
@@ -186,7 +187,7 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
         if (isTailoring(job)) {
           const how = isHandover(job.handover) ? HANDOVER_LABELS[job.handover] : 'Handover not set';
           return (
-            <RequestCard key={job.id} request={job} priceField="providerPrice"
+            <RequestCard fill key={job.id} request={job} priceField="providerPrice"
               note={<><b>{client}</b> confirmed you. {how}.{contact} Tap Garments received once you have them; the client then confirms the handover.</>}>
               <CardButton variant="primary" disabled={busy} onClick={() => runAction(job.id, () => startJob(job.id), 'Garments received – the client will confirm the handover')}>
                 Garments received
@@ -195,7 +196,7 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
           );
         }
         return (
-          <RequestCard key={job.id} request={job} priceField="providerPrice"
+          <RequestCard fill key={job.id} request={job} priceField="providerPrice"
             note={<><b>{client}</b> confirmed you for this job.{contact} Tap Start when you begin.</>}>
             <CardButton variant="primary" disabled={busy} onClick={() => runAction(job.id, () => startJob(job.id), 'Job started')}>
               Start job
@@ -205,7 +206,7 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
       case 'in-progress':
         if (isTailoring(job)) {
           return (
-            <RequestCard key={job.id} request={job} priceField="providerPrice"
+            <RequestCard fill key={job.id} request={job} priceField="providerPrice"
               note={<>
                 Working on <b>{client}</b>'s garments.{contact}{' '}
                 {job.handoverConfirmedAt ? 'The client confirmed handing them over.' : 'Waiting for the client to confirm they handed them over.'}{' '}
@@ -223,7 +224,7 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
           );
         }
         return (
-          <RequestCard key={job.id} request={job} priceField="providerPrice"
+          <RequestCard fill key={job.id} request={job} priceField="providerPrice"
             note={<>In progress for <b>{client}</b>.{contact} Mark it done when finished – the client then signs off.</>}>
             <CardButton variant="primary" disabled={busy} onClick={() => runAction(job.id, () => markJobComplete(job.id), 'Marked as done – waiting for client sign-off')}>
               Mark job complete
@@ -232,13 +233,13 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
         );
       case 'awaiting-confirmation':
         return (
-          <RequestCard key={job.id} request={job} priceField="providerPrice"
+          <RequestCard fill key={job.id} request={job} priceField="providerPrice"
             note={job.issueReportedAt
               ? <><b>{client}</b> reported an issue with this job. Task Molly support will be in touch.</>
               : <>Waiting for <b>{client}</b> to sign off the completed work.</>} />
         );
       default:
-        return <RequestCard key={job.id} request={job} priceField="providerPrice" />;
+        return <RequestCard fill key={job.id} request={job} priceField="providerPrice" />;
     }
   };
 
@@ -256,28 +257,35 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
   );
 
   return (
-    <div className="h-[100dvh] max-h-[100dvh] overflow-hidden bg-primary-bg pt-5 md:pt-6 pb-3 px-3 md:px-6 flex flex-col justify-between">
-      <div className="max-w-5xl mx-auto w-full h-full flex flex-col justify-between overflow-hidden">
-        <div className="flex items-center justify-between mb-2 pb-2 border-b border-warm-gray/40 shrink-0">
-          <div className="w-8" />
-          <h1 className="text-xl md:text-2xl font-black text-rich-black tracking-tight text-center">
-            Pro <span className="text-accent-gold">Dashboard</span>
+    <div className="h-[100dvh] max-h-[100dvh] overflow-hidden bg-primary-bg p-3 sm:p-6 flex items-stretch justify-center">
+      {/* Same frame as the "add a request" pop-up */}
+      <div className="bg-primary-bg border border-warm-gray rounded-3xl sm:rounded-[2rem] shadow-2xl w-full max-w-xl overflow-hidden flex flex-col">
+        <div className="flex items-center justify-between gap-2 px-4 sm:px-5 py-3.5 bg-white border-b border-warm-gray/60 shrink-0">
+          <button
+            onClick={() => navigate('/provider-dashboard')}
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-rich-black/70 hover:text-accent-gold transition-colors py-1.5 px-3 rounded-xl bg-neutral-100 hover:bg-neutral-200 cursor-pointer shrink-0"
+          >
+            <ArrowLeft size={14} />
+            <span>Back</span>
+          </button>
+          <h1 className="text-sm sm:text-base font-black text-rich-black tracking-tight text-center truncate">
+            Tasks & <span className="text-accent-gold">Requests</span>
           </h1>
           <button
             onClick={() => navigate('/provider-my-services')}
-            className="flex items-center gap-1.5 px-3 py-1 bg-white border border-warm-gray hover:border-accent-gold rounded-full text-xs font-bold text-rich-black/80 hover:text-rich-black shadow-2xs transition-all active:scale-95 cursor-pointer"
+            className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wider font-extrabold px-2.5 py-1.5 rounded-full bg-accent-gold/15 text-accent-gold border border-accent-gold/30 hover:bg-accent-gold/25 cursor-pointer shrink-0"
           >
-            <Sparkles size={13} className="text-accent-gold" />
-            <span className="hidden sm:inline">My Services</span>
+            <Sparkles size={12} />
+            <span>My Services</span>
           </button>
         </div>
 
-        <div className="flex items-center gap-1.5 md:gap-2 overflow-x-auto no-scrollbar shrink-0 mb-2">
+        <div className="flex items-center justify-start sm:justify-center gap-1 overflow-x-auto no-scrollbar shrink-0 px-3 pt-3 pb-2">
           {tabs.map(tab => (
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center gap-1.5 cursor-pointer ${
+              className={`px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition-all whitespace-nowrap flex items-center gap-1 shrink-0 cursor-pointer ${
                 activeTab === tab.id
                   ? 'bg-rich-black text-white shadow-md'
                   : 'bg-white text-rich-black/60 border border-warm-gray hover:border-accent-gold'
@@ -291,7 +299,7 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
           ))}
         </div>
 
-        <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pb-2">
+        <div className="flex-1 min-h-0 px-3 sm:px-4 pb-3 flex flex-col">
           {activeTab === 'available' && (
             categories.length === 0
               ? (
@@ -314,9 +322,8 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
               : availableTasks.length === 0
                 ? emptyState(`No open requests in ${categories.join(', ')} right now. New ones appear here automatically.`)
                 : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {availableTasks.map(task => (
-                      <RequestCard key={task.id} request={task} priceField="providerPrice" badge="Open request"
+                  <SwipeDeck resetKey="available" items={availableTasks.map(task => (
+                      <RequestCard fill key={task.id} request={task} priceField="providerPrice" badge="Open request"
                         note={<>Posted by <b>{task.clientName || 'a client'}</b>. Set your price and accept; the client then confirms you before the job is yours.</>}>
                         <QuoteAndAccept
                           defaultPrice={Number(task.budget) > 0 ? Math.round(Number(task.budget)) : undefined}
@@ -326,62 +333,44 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
                           onSkip={() => hideRequest(task.id)}
                         />
                       </RequestCard>
-                    ))}
-                  </div>
+                    ))} />
                 )
           )}
 
           {activeTab === 'active' && (
             activeJobs.length === 0
               ? emptyState('No jobs yet. Requests you accept show up here.')
-              : <div className="grid grid-cols-1 md:grid-cols-2 gap-4">{activeJobs.map(renderJobCard)}</div>
+              : <SwipeDeck resetKey="active" items={activeJobs.map(renderJobCard)} />
           )}
 
           {activeTab === 'history' && (
             historyJobs.length === 0
               ? emptyState('Completed and cancelled jobs will appear here.')
               : (
-                <div className="space-y-3">
-                  <div className="bg-white border border-warm-gray rounded-2xl px-4 py-3 flex items-center justify-between">
+                <div className="h-full flex flex-col gap-2 min-h-0">
+                  <div className="bg-white border border-warm-gray rounded-2xl px-4 py-2.5 flex items-center justify-between shrink-0">
                     <span className="text-xs font-bold uppercase tracking-wider text-rich-black/50">
                       {completedJobs.length} completed job{completedJobs.length === 1 ? '' : 's'}
                     </span>
                     <span className="text-sm font-black text-rich-black">KES {totalEarnings.toLocaleString()} earned</span>
                   </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">{historyJobs.map(renderJobCard)}</div>
+                  <div className="flex-1 min-h-0"><SwipeDeck resetKey="history" items={historyJobs.map(renderJobCard)} /></div>
                 </div>
               )
           )}
         </div>
 
-        <div className="mt-2 pt-2 border-t border-warm-gray/40 flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => navigate('/provider-dashboard')}
-              className="flex items-center gap-2 px-4 py-1.5 bg-white border border-warm-gray hover:border-accent-gold rounded-full text-xs font-bold uppercase tracking-wider text-rich-black/70 hover:text-rich-black shadow-sm transition-all active:scale-95 group cursor-pointer"
-            >
-              <ArrowLeft size={14} className="text-rich-black/50 group-hover:text-accent-gold transition-colors" />
-              <span>Back</span>
-            </button>
-            <button
-              onClick={() => navigate('/provider-my-services')}
-              className="flex items-center gap-1.5 px-4 py-1.5 bg-white border border-warm-gray hover:border-accent-gold rounded-full text-xs font-bold uppercase tracking-wider text-rich-black/70 hover:text-rich-black shadow-sm transition-all active:scale-95 group cursor-pointer"
-            >
-              <Sparkles size={13} className="text-accent-gold" />
-              <span>My Services</span>
-            </button>
-          </div>
-
-          {activeTab === 'history' && (
+        {activeTab === 'history' && historyJobs.length > 0 && (
+          <div className="px-4 py-3 bg-white border-t border-warm-gray/60 flex justify-center shrink-0">
             <button
               onClick={handleDownloadHistory}
-              className="flex items-center gap-2 px-4 py-1.5 bg-rich-black hover:bg-black text-white hover:text-accent-gold border border-rich-black hover:border-accent-gold/40 rounded-full text-xs font-bold uppercase tracking-wider shadow-md transition-all active:scale-95 group cursor-pointer"
+              className="flex items-center gap-2.5 px-5 py-2.5 bg-rich-black hover:bg-black text-white hover:text-accent-gold rounded-full text-xs font-bold uppercase tracking-wider shadow-md transition-all active:scale-95 group cursor-pointer"
             >
-              <Download size={14} className="text-accent-gold group-hover:scale-110 transition-transform" />
+              <Download size={15} className="text-accent-gold" />
               <span>Download History</span>
             </button>
-          )}
-        </div>
+          </div>
+        )}
       </div>
     </div>
   );
