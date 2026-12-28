@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { UserProfile } from '../types';
-import { Calendar, Clock, MapPin, CreditCard, LogOut, ChevronRight, MessageSquare, TriangleAlert, CheckCircle, Package, Plus, Activity, Zap, Droplet, Wrench, Hammer, Paintbrush, Leaf, Shield, Wind, Layout, Bug, Truck, Briefcase, Sparkles, WashingMachine, User } from 'lucide-react';
+import { Calendar, Clock, MapPin, CreditCard, LogOut, ChevronRight, MessageSquare, TriangleAlert, CheckCircle, Package, Plus, Activity, Zap, Droplet, Wrench, Hammer, Paintbrush, Leaf, Shield, Wind, Layout, Bug, Truck, Briefcase, Sparkles, WashingMachine, User, Search, PenLine } from 'lucide-react';
 import { auth, db, handleFirestoreError, OperationType } from '../firebase';
 import { signOut } from 'firebase/auth';
 import { forgetAddress } from '../lib/savedAddress';
@@ -10,6 +10,8 @@ import ServiceTrackingDetail from '../components/ServiceTrackingDetail';
 import ComplaintModal from '../components/ComplaintModal';
 import CreateRequestModal from '../components/CreateRequestModal';
 import EditProfileModal from '../components/EditProfileModal';
+import TaskRequestModal from '../components/TaskRequestModal';
+import CornerMenu from '../components/CornerMenu';
 import { collection, query, where, onSnapshot, orderBy } from 'firebase/firestore';
 import { toast } from 'sonner';
 import { getPendingRequest, finalizePendingRequest as syncPendingRequestService } from '../lib/pendingRequestService';
@@ -49,6 +51,7 @@ export default function Dashboard({ user }: DashboardProps) {
   const [managedRequest, setManagedRequest] = useState<any>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showEditProfileModal, setShowEditProfileModal] = useState(false);
+  const [showRequestModal, setShowRequestModal] = useState(false);
   const [selectedServiceForCreate, setSelectedServiceForCreate] = useState<string | undefined>();
   const [optimisticHiddenIds, setOptimisticHiddenIds] = useState<Set<string>>(new Set());
 
@@ -518,6 +521,34 @@ export default function Dashboard({ user }: DashboardProps) {
           }}
           className="w-full bg-white border border-warm-gray rounded-[2rem] p-4 md:p-5 shadow-[0_15px_40px_rgba(212,175,55,0.06)] flex flex-col gap-2 border-accent-gold/15 shrink-0"
         >
+          {/* Ask Molly: opens the service request form. Warm gold-to-amber, as in the original AI Studio design. */}
+          <button
+            onClick={() => setShowRequestModal(true)}
+            className="w-full flex items-center justify-between p-2.5 md:p-3 bg-gradient-to-r from-[#D4AF37] to-amber-500 hover:to-amber-600 border border-amber-400/60 rounded-xl group transition-all duration-300 active:scale-98 shadow-lg shadow-amber-500/25 cursor-pointer"
+          >
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-lg bg-white/20 flex items-center justify-center border border-white/40 text-white shadow-sm group-hover:bg-white/30 transition-all shrink-0">
+                <Sparkles size={15} />
+              </div>
+              <span className="text-[11px] font-black uppercase tracking-wider text-white text-left">Ask Molly</span>
+            </div>
+            <ChevronRight size={14} className="text-white/80 group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0" />
+          </button>
+
+          {/* Premium */}
+          <button
+            onClick={() => navigate('/premium')}
+            className="w-full flex items-center justify-between p-2.5 md:p-3 bg-primary-bg hover:bg-accent-gold/5 border border-warm-gray/50 rounded-xl group transition-all duration-300 active:scale-98 cursor-pointer"
+          >
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-lg bg-white flex items-center justify-center border border-warm-gray text-accent-gold shadow-sm group-hover:bg-accent-gold/10 group-hover:border-accent-gold/30 transition-all shrink-0">
+                <PenLine size={15} className="-rotate-[15deg]" />
+              </div>
+              <span className="text-[11px] font-black uppercase tracking-wider text-accent-gold group-hover:text-rich-black transition-colors text-left">Premium</span>
+            </div>
+            <ChevronRight size={14} className="text-rich-black/30 group-hover:text-accent-gold group-hover:translate-x-0.5 transition-all shrink-0" />
+          </button>
+
           {/* Edit Profile */}
           <button
             onClick={() => setShowEditProfileModal(true)}
@@ -560,21 +591,14 @@ export default function Dashboard({ user }: DashboardProps) {
             <ChevronRight size={14} className="text-rich-black/30 group-hover:text-accent-gold group-hover:translate-x-0.5 transition-all shrink-0" />
           </button>
 
-          {/* Log out */}
-          <button
-            onClick={handleLogout}
-            className="w-full flex items-center justify-between p-2.5 md:p-3 bg-red-50/10 hover:bg-red-50/40 border border-red-100 rounded-xl group transition-all duration-300 active:scale-98"
-          >
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-white flex items-center justify-center border border-red-100 text-red-500 shadow-sm group-hover:bg-red-100/50 transition-all shrink-0">
-                <LogOut size={15} />
-              </div>
-              <span className="text-[11px] font-black uppercase tracking-wider text-red-600/80 group-hover:text-red-600 transition-colors text-left font-bold">Log out</span>
-            </div>
-            <ChevronRight size={14} className="text-red-300 group-hover:translate-x-0.5 transition-all shrink-0" />
-          </button>
         </motion.div>
       </div>
+
+      <AnimatePresence>
+        {showRequestModal && <TaskRequestModal onClose={() => setShowRequestModal(false)} />}
+      </AnimatePresence>
+
+      <CornerMenu onLogout={handleLogout} />
 
       {/* Edit Profile Modal Component */}
       <EditProfileModal

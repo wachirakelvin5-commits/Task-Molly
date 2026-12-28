@@ -109,6 +109,12 @@ export function isRequestExpired(request: { status?: string; postedAt?: any; cre
 
 /** Task Molly's platform fee: this share of the job price, paid by the provider (VAT on top). */
 export const PROVIDER_FEE_RATE = 0.15;
+/** Task Molly's flat service charge to the client for each task, in KES (shown on the client's task card). */
+export const CLIENT_SERVICE_CHARGE_KES = 45;
+/** Whether a client's task card shows the service charge: every task except a cancelled one. */
+export function showsServiceCharge(request: { status?: string }): boolean {
+  return request.status !== 'cancelled';
+}
 /** Highest price a provider can quote for one job. */
 export const MAX_QUOTE_KES = 1_000_000;
 

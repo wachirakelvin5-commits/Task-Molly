@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router-dom';
 import ComplaintModal from '../components/ComplaintModal';
 import CreateRequestModal from '../components/CreateRequestModal';
 import RequestCard, { CardButton } from '../components/RequestCard';
+import SwipeDeck from '../components/SwipeDeck';
 import { collection, query, where, onSnapshot } from 'firebase/firestore';
 import { toast } from 'sonner';
 import { jsPDF } from 'jspdf';
@@ -178,7 +179,7 @@ export default function ClientTasks({ user }: ClientTasksProps) {
       case 'pending': {
         if (isRequestExpired(request, now)) {
           return (
-            <RequestCard key={request.id} request={request} priceField="clientPrice" badge="Expired"
+            <RequestCard fill key={request.id} request={request} priceField="clientPrice" badge="Expired"
               note="No pro accepted this within 3 hours, so it's no longer shown to pros. Repost it to try again.">
               <CardButton variant="primary" disabled={busy} onClick={() => runAction(request.id, () => repostRequest(request.id), 'Reposted – pros can see it again')}>
                 Repost
@@ -190,7 +191,7 @@ export default function ClientTasks({ user }: ClientTasksProps) {
         const posted = toDate(request.postedAt) || toDate(request.createdAt);
         const remaining = posted ? formatRemaining(posted.getTime() + REQUEST_EXPIRY_MS - now) : null;
         return (
-          <RequestCard key={request.id} request={request} priceField="clientPrice"
+          <RequestCard fill key={request.id} request={request} priceField="clientPrice"
             note={<>Shown to <b>{request.serviceCategory || 'matching'}</b> pros{remaining ? ` for another ${remaining}` : ''}. You'll confirm whoever accepts.</>}>
             <CardButton variant="danger" disabled={busy} onClick={() => handleCancel(request)}>Cancel request</CardButton>
           </RequestCard>
@@ -198,7 +199,7 @@ export default function ClientTasks({ user }: ClientTasksProps) {
       }
       case 'accepted':
         return (
-          <RequestCard key={request.id} request={request} priceField="clientPrice"
+          <RequestCard fill key={request.id} request={request} priceField="clientPrice"
             note={<><b>{pro}</b> offered to do this job{request.clientPrice ? <> for <b>KES {Number(request.clientPrice).toLocaleString()}</b></> : null}{isTailoring(request) && request.readyBy ? <>, with your garments ready by <b>{formatDay(request.readyBy)}</b></> : null}, paid to them directly. Task Molly's service charge is billed after the job. Confirm them to get started, or choose another pro.</>}>
             <CardButton variant="primary" disabled={busy} onClick={() => runAction(request.id, () => confirmProvider(request.id), `${pro} confirmed – moved to Ongoing`)}>
               Confirm {pro}
@@ -210,7 +211,7 @@ export default function ClientTasks({ user }: ClientTasksProps) {
         );
       case 'assigned':
         return (
-          <RequestCard key={request.id} request={request} priceField="clientPrice"
+          <RequestCard fill key={request.id} request={request} priceField="clientPrice"
             note={isTailoring(request)
               ? <><b>{pro}</b> is confirmed. {isHandover(request.handover) ? HANDOVER_LABELS[request.handover] : 'Arrange the handover'} at the date and time on this request. They'll mark the garments received when they have them.</>
               : <><b>{pro}</b> is confirmed for this job and will mark it started when they begin.</>}>
@@ -220,7 +221,7 @@ export default function ClientTasks({ user }: ClientTasksProps) {
       case 'in-progress':
         if (isTailoring(request)) {
           return (
-            <RequestCard key={request.id} request={request} priceField="clientPrice"
+            <RequestCard fill key={request.id} request={request} priceField="clientPrice"
               note={request.handoverConfirmedAt
                 ? <><b>{pro}</b> has your garments and is working on them. Any fitting appears above. You'll be asked to sign off once they're ready.</>
                 : <><b>{pro}</b> says they've received your garments. Please confirm you handed them over, so there's a record of who has them.</>}>
@@ -233,12 +234,12 @@ export default function ClientTasks({ user }: ClientTasksProps) {
           );
         }
         return (
-          <RequestCard key={request.id} request={request} priceField="clientPrice"
+          <RequestCard fill key={request.id} request={request} priceField="clientPrice"
             note={<><b>{pro}</b> is working on this. You'll be asked to sign off once they mark it done.</>} />
         );
       case 'awaiting-confirmation':
         return (
-          <RequestCard key={request.id} request={request} priceField="clientPrice"
+          <RequestCard fill key={request.id} request={request} priceField="clientPrice"
             note={request.issueReportedAt
               ? <>You reported an issue and our team will follow up. Sign off once it's resolved.</>
               : isTailoring(request)
@@ -254,7 +255,7 @@ export default function ClientTasks({ user }: ClientTasksProps) {
         );
       default:
         return (
-          <RequestCard key={request.id} request={request} priceField="clientPrice"
+          <RequestCard fill key={request.id} request={request} priceField="clientPrice"
             note={request.status === 'completed' && request.providerName ? <>Completed by <b>{request.providerName}</b>.</> : undefined} />
         );
     }
@@ -276,19 +277,30 @@ export default function ClientTasks({ user }: ClientTasksProps) {
   const needsAction = (r: any) => r.status === 'accepted' || (r.status === 'awaiting-confirmation' && !r.issueReportedAt);
 
   return (
-    <div className="min-h-[100dvh] h-[100dvh] max-h-[100dvh] bg-primary-bg pt-5 md:pt-6 pb-4 px-4 md:px-6 overflow-hidden flex flex-col justify-between">
-      <div className="max-w-5xl mx-auto w-full flex-1 flex flex-col min-h-0 overflow-hidden">
-        <div className="mb-3 shrink-0">
+    <div className="h-[100dvh] max-h-[100dvh] bg-primary-bg p-3 sm:p-6 overflow-hidden flex items-stretch justify-center">
+      {/* Same frame as the "add a request" pop-up */}
+      <div className="bg-primary-bg border border-warm-gray rounded-3xl sm:rounded-[2rem] shadow-2xl w-full max-w-xl overflow-hidden flex flex-col">
+        <div className="flex items-center justify-between gap-2 px-4 sm:px-5 py-3.5 bg-white border-b border-warm-gray/60 shrink-0">
+          <button
+            onClick={() => navigate('/dashboard')}
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-rich-black/70 hover:text-accent-gold transition-colors py-1.5 px-3 rounded-xl bg-neutral-100 hover:bg-neutral-200 cursor-pointer shrink-0"
+          >
+            <ArrowLeft size={14} />
+            <span>Back</span>
+          </button>
+          <h1 className="text-sm sm:text-base font-black text-rich-black tracking-tight text-center truncate">
+            Tasks & <span className="text-accent-gold">Requests</span>
+          </h1>
           <button
             onClick={() => setShowCreateModal(true)}
-            className="w-full py-3.5 px-6 bg-rich-black hover:bg-black text-accent-gold font-black text-xs uppercase tracking-widest rounded-2xl hover:shadow-lg hover:shadow-accent-gold/10 transition-all shadow-md flex items-center justify-center gap-2.5 active:scale-98 cursor-pointer border border-accent-gold/20"
+            className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wider font-extrabold px-2.5 py-1.5 rounded-full bg-accent-gold/15 text-accent-gold border border-accent-gold/30 hover:bg-accent-gold/25 cursor-pointer shrink-0"
           >
-            <Plus size={18} />
-            <span>Add New Service Request</span>
+            <Plus size={12} />
+            <span>New</span>
           </button>
         </div>
 
-        <div className="flex items-center justify-center mb-3 shrink-0 w-full">
+        <div className="flex items-center justify-center px-3 pt-3 pb-2 shrink-0 w-full">
           <div className="flex items-center gap-1.5 bg-neutral-100/70 p-1 rounded-2xl border border-warm-gray/50">
             {tabs.map(({ id, label, icon: Icon }) => {
               const items = tabRequests(id);
@@ -297,7 +309,7 @@ export default function ClientTasks({ user }: ClientTasksProps) {
                 <button
                   key={id}
                   onClick={() => setTaskViewTab(id)}
-                  className={`relative px-2.5 sm:px-5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all flex items-center gap-1.5 cursor-pointer ${
+                  className={`relative px-2 sm:px-4 py-2 rounded-xl text-[11px] sm:text-xs font-bold whitespace-nowrap transition-all flex items-center gap-1 sm:gap-1.5 cursor-pointer ${
                     active ? 'bg-rich-black text-white shadow-sm' : 'bg-white text-rich-black/60 border border-warm-gray/60 hover:border-accent-gold'
                   }`}
                 >
@@ -315,42 +327,28 @@ export default function ClientTasks({ user }: ClientTasksProps) {
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto no-scrollbar pr-1 pb-2">
+        <div className="flex-1 min-h-0 px-3 sm:px-4 pb-3">
           {visibleRequests.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center text-center gap-3 px-6">
               <Inbox size={32} className="text-accent-gold/60" />
               <p className="text-sm text-rich-black/60 max-w-xs">{EMPTY_MESSAGES[taskViewTab]}</p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {visibleRequests.map(renderClientCard)}
-            </div>
+            <SwipeDeck resetKey={taskViewTab} items={visibleRequests.map(renderClientCard)} />
           )}
         </div>
 
-        <div className="pt-3 pb-1 border-t border-warm-gray/40 flex items-center justify-between shrink-0">
-          <button
-            onClick={() => navigate('/dashboard')}
-            className="flex items-center gap-2.5 px-5 py-2.5 bg-white border border-warm-gray hover:border-accent-gold rounded-full text-xs font-bold uppercase tracking-wider text-rich-black/70 hover:text-rich-black shadow-sm transition-all active:scale-95 group cursor-pointer"
-          >
-            <ArrowLeft size={16} className="text-rich-black/50 group-hover:text-accent-gold transition-colors" />
-            <span>Back</span>
-          </button>
-
-          {taskViewTab === 'history' ? (
+        {taskViewTab === 'history' && visibleRequests.length > 0 && (
+          <div className="px-4 py-3 bg-white border-t border-warm-gray/60 flex justify-center shrink-0">
             <button
               onClick={handleDownloadHistory}
-              className="flex items-center gap-2.5 px-5 py-2.5 bg-rich-black hover:bg-black text-white hover:text-accent-gold border border-rich-black hover:border-accent-gold/40 rounded-full text-xs font-bold uppercase tracking-wider shadow-md transition-all active:scale-95 group cursor-pointer"
+              className="flex items-center gap-2.5 px-5 py-2.5 bg-rich-black hover:bg-black text-white hover:text-accent-gold rounded-full text-xs font-bold uppercase tracking-wider shadow-md transition-all active:scale-95 group cursor-pointer"
             >
-              <Download size={15} className="text-accent-gold group-hover:scale-110 transition-transform" />
+              <Download size={15} className="text-accent-gold" />
               <span>Download History</span>
             </button>
-          ) : (
-            <span className="text-[10px] text-rich-black/40 font-semibold tracking-wide">
-              Client Tasks & Requests
-            </span>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
       <ComplaintModal
