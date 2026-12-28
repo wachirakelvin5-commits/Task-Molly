@@ -521,18 +521,18 @@ export default function Dashboard({ user }: DashboardProps) {
           }}
           className="w-full bg-white border border-warm-gray rounded-[2rem] p-4 md:p-5 shadow-[0_15px_40px_rgba(212,175,55,0.06)] flex flex-col gap-2 border-accent-gold/15 shrink-0"
         >
-          {/* Request a Service */}
+          {/* Ask Molly: opens the service request form. Warm gold-to-amber, as in the original AI Studio design. */}
           <button
             onClick={() => setShowRequestModal(true)}
-            className="w-full flex items-center justify-between p-2.5 md:p-3 bg-primary-bg hover:bg-accent-gold/5 border border-warm-gray/50 rounded-xl group transition-all duration-300 active:scale-98 cursor-pointer"
+            className="w-full flex items-center justify-between p-2.5 md:p-3 bg-gradient-to-r from-[#D4AF37] to-amber-500 hover:to-amber-600 border border-amber-400/60 rounded-xl group transition-all duration-300 active:scale-98 shadow-lg shadow-amber-500/25 cursor-pointer"
           >
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-white flex items-center justify-center border border-warm-gray text-accent-gold shadow-sm group-hover:bg-accent-gold/10 group-hover:border-accent-gold/30 transition-all shrink-0">
-                <Search size={15} />
+              <div className="w-8 h-8 rounded-lg bg-white/20 flex items-center justify-center border border-white/40 text-white shadow-sm group-hover:bg-white/30 transition-all shrink-0">
+                <Sparkles size={15} />
               </div>
-              <span className="text-[11px] font-black uppercase tracking-wider text-rich-black/70 group-hover:text-rich-black transition-colors text-left">Request a Service</span>
+              <span className="text-[11px] font-black uppercase tracking-wider text-white text-left">Ask Molly</span>
             </div>
-            <ChevronRight size={14} className="text-rich-black/30 group-hover:text-accent-gold group-hover:translate-x-0.5 transition-all shrink-0" />
+            <ChevronRight size={14} className="text-white/80 group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0" />
           </button>
 
           {/* Premium */}
