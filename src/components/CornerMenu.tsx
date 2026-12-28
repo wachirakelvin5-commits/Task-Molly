@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ChevronRight, Compass, FileText, Lightbulb, LogOut, MessageSquare, Phone, Shield, Users } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
@@ -21,16 +21,11 @@ const LABEL = 'text-[11px] font-black uppercase tracking-wider text-rich-black/7
 
 /**
  * The round button at the bottom right of the profile pages. It opens the landing page's
- * placards (Get to Know Us … Fun Facts) and, last, Log Out, so logging out takes a deliberate tap.
+ * placards (Get to Know Us … Fun Facts) and, last, Log Out, which logs out straight away.
  */
 export default function CornerMenu({ onLogout }: { onLogout: () => void }) {
   const [open, setOpen] = useState(false);
-  const [confirmLogout, setConfirmLogout] = useState(false);
   const [card, setCard] = useState<InfoCard | null>(null);
-
-  useEffect(() => {
-    if (!open) setConfirmLogout(false);
-  }, [open]);
 
   return (
     <>
@@ -72,38 +67,13 @@ export default function CornerMenu({ onLogout }: { onLogout: () => void }) {
                 );
               })}
 
-              {confirmLogout ? (
-                <div className="p-2.5 bg-red-50/30 border border-red-100 rounded-xl">
-                  <p className="text-[11px] font-black uppercase tracking-wider text-red-600/80 mb-2">Log out of Task Molly?</p>
-                  <div className="flex gap-2">
-                    <button
-                      onClick={() => setConfirmLogout(false)}
-                      className="flex-1 py-2 rounded-lg bg-white border border-warm-gray text-[10px] font-black uppercase tracking-wider text-rich-black/70 cursor-pointer"
-                    >
-                      Stay
-                    </button>
-                    <button
-                      onClick={onLogout}
-                      className="flex-1 py-2 rounded-lg bg-red-600 text-white text-[10px] font-black uppercase tracking-wider cursor-pointer"
-                    >
-                      Log out
-                    </button>
-                  </div>
+              <button onClick={onLogout} className={ROW}>
+                <div className="flex items-center gap-2.5">
+                  <div className={ICON_BOX}><LogOut size={15} /></div>
+                  <span className={LABEL}>Log out</span>
                 </div>
-              ) : (
-                <button
-                  onClick={() => setConfirmLogout(true)}
-                  className="w-full flex items-center justify-between p-2.5 bg-red-50/10 hover:bg-red-50/40 border border-red-100 rounded-xl group transition-all duration-300 active:scale-98 cursor-pointer"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-lg bg-white flex items-center justify-center border border-red-100 text-red-500 shadow-sm group-hover:bg-red-100/50 transition-all shrink-0">
-                      <LogOut size={15} />
-                    </div>
-                    <span className="text-[11px] font-black uppercase tracking-wider text-red-600/80 group-hover:text-red-600 transition-colors text-left">Log out</span>
-                  </div>
-                  <ChevronRight size={14} className="text-red-300 group-hover:translate-x-0.5 transition-all shrink-0" />
-                </button>
-              )}
+                <ChevronRight size={14} className="text-rich-black/30 group-hover:text-accent-gold group-hover:translate-x-0.5 transition-all shrink-0" />
+              </button>
             </motion.nav>
           )}
         </AnimatePresence>
