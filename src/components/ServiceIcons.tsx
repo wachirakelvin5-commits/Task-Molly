@@ -402,7 +402,7 @@ export function TvMountingIcon({ className = '', size = 56 }: IconProps) {
   );
 }
 
-// 26. Errand Runner & Concierge
+// 26. Errand Concierge
 export function ErrandRunnerIcon({ className = '', size = 56 }: IconProps) {
   return (
     <svg width={size} height={size} viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg" className={className}>
