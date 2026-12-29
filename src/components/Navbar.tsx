@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { LayoutDashboard } from 'lucide-react';
+import { LayoutDashboard, Pen } from 'lucide-react';
 import { UserProfile } from '../types';
 
 
@@ -18,14 +18,15 @@ export default function Navbar({ user }: NavbarProps) {
       isPhone ? 'flex justify-between px-4 py-3' : 'grid grid-cols-3 px-6 py-4'
     }`}>
       <div className="flex items-center">
-        {/* "Premium" in gold script, right at the edge of the screen: the negative margin
-            cancels the bar's own side padding. */}
+        {/* The pen above "Premium" in gold script, right at the edge of the screen: the negative
+            margin cancels the bar's own side padding. One link to the premium page. */}
         <Link
           to="/premium"
-          className={`${isPhone ? '-ml-4' : '-ml-6'} pl-0.5 pr-2 py-2.5 rounded-r-lg hover:bg-warm-gray/10 transition-colors`}
+          className={`${isPhone ? '-ml-4' : '-ml-6'} flex flex-col items-start pr-2 py-0.5 rounded-r-lg hover:bg-warm-gray/10 transition-colors text-accent-gold`}
           aria-label="task-molly premium"
         >
-          <span className={`premium-script block ${isPhone ? 'text-[24px]' : 'text-[28px]'} leading-tight`}>
+          <Pen size={isPhone ? 20 : 22} className="transform rotate-[-15deg] shrink-0 ml-1.5" />
+          <span className={`premium-script block pl-[0.15em] ${isPhone ? 'text-[24px]' : 'text-[28px]'} leading-tight`}>
             Premium
           </span>
         </Link>

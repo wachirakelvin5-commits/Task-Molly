@@ -8,7 +8,6 @@ import {
   Volume2, 
   VolumeX, 
   Play, 
-  ChevronUp, 
   ChevronDown, 
   ChevronLeft, 
   ChevronRight, 
@@ -41,7 +40,6 @@ interface ForumVideoPost {
   id: string;
   title: string;
   author: string;
-  handle: string;
   avatar: string;
   proRole: string;
   proProfileTag: string;
@@ -63,7 +61,6 @@ const FORUM_VIDEOS: ForumVideoPost[] = [
     id: 'post-1',
     title: 'How to Fix a Leaky Pipe & Water Tank Ball Valves in High-Pressure Flats',
     author: 'Fundi Juma Mwangi',
-    handle: '@fundijuma_plumbing',
     avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=200&auto=format&fit=crop',
     proRole: 'Licensed Master Plumber',
     proProfileTag: 'Fundi Juma • Licensed Plumber',
@@ -132,7 +129,6 @@ To permanently resolve this:
     id: 'post-2',
     title: 'The Mama Fua Guide: Removing Stubborn Red Volcanic Soil & Grass Stains',
     author: 'Mama Grace (Grace Njeri)',
-    handle: '@grace_cleanpro',
     avatar: 'https://images.unsplash.com/photo-1567532939604-b6b5b0db2604?q=80&w=200&auto=format&fit=crop',
     proRole: '5★ Verified Mama Fua Specialist',
     proProfileTag: 'Mama Grace • 5★ Mama Fua',
@@ -191,7 +187,6 @@ Here is the professional laundry method developed by experienced Mama Fuas:
     id: 'post-3',
     title: 'Home Solar & Inverter Backup: 5 Common Electrical Wiring Mistakes to Avoid',
     author: 'Eng. Paul Karanja',
-    handle: '@karanja_solar_ke',
     avatar: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?q=80&w=200&auto=format&fit=crop',
     proRole: 'Certified Master Electrician',
     proProfileTag: 'Eng. Paul • Solar Electrician',
@@ -241,7 +236,6 @@ Common hazards identified by licensed Kenyan electricians:
     id: 'post-4',
     title: 'Rainwater Harvesting & French Drains for Muddy Residential Compounds',
     author: 'Sammy Kamau (Compound Design KE)',
-    handle: '@sammy_landscapes',
     avatar: 'https://images.unsplash.com/photo-1501196354995-cbb51c65aaea?q=80&w=200&auto=format&fit=crop',
     proRole: 'Compound Landscaping Pro',
     proProfileTag: 'Sammy Kamau • Landscaping Pro',
@@ -453,15 +447,6 @@ export default function BlogPage() {
   };
 
   // Swiping up or down changes the post; right to left changes the video inside a post.
-  // The scroll handlers below notice the change, however it was made.
-  const scrollToVideo = (index: number) => {
-    const container = scrollContainerRef.current;
-    container?.scrollTo({ top: index * container.clientHeight, behavior: 'smooth' });
-  };
-
-  const nextVideo = () => scrollToVideo((currentVideoIndex + 1) % FORUM_VIDEOS.length);
-  const prevVideo = () => scrollToVideo((currentVideoIndex - 1 + FORUM_VIDEOS.length) % FORUM_VIDEOS.length);
-
   const handleScroll = () => {
     const container = scrollContainerRef.current;
     if (!container || container.clientHeight === 0) return;
@@ -503,34 +488,6 @@ export default function BlogPage() {
           </div>
           <div className="flex items-center gap-1.5">
             <h1 className="text-base font-black tracking-tight text-rich-black">Open Forum</h1>
-            <CheckCircle2 size={14} className="text-blue-500 fill-blue-500 text-white" />
-          </div>
-        </div>
-
-        {/* Video switcher count and navigation buttons */}
-        <div className="flex items-center gap-1.5 bg-neutral-100 px-3 py-1.5 rounded-full border border-warm-gray/60">
-          <span className="text-[11px] font-black text-rich-black">
-            {currentVideoIndex + 1}
-          </span>
-          <span className="text-[10px] text-rich-black/40 font-bold">/</span>
-          <span className="text-[10px] text-rich-black/40 font-bold">
-            {FORUM_VIDEOS.length}
-          </span>
-          <div className="flex items-center gap-1 ml-1.5">
-            <button
-              onClick={prevVideo}
-              className="w-5 h-5 rounded-full hover:bg-white flex items-center justify-center text-rich-black/60 hover:text-rich-black transition-colors cursor-pointer"
-              title="Previous post"
-            >
-              <ChevronUp size={14} />
-            </button>
-            <button
-              onClick={nextVideo}
-              className="w-5 h-5 rounded-full hover:bg-white flex items-center justify-center text-rich-black/60 hover:text-rich-black transition-colors cursor-pointer"
-              title="Next post"
-            >
-              <ChevronDown size={14} />
-            </button>
           </div>
         </div>
       </header>
@@ -615,23 +572,11 @@ export default function BlogPage() {
                 )
               ))}
 
-              {/* Top Pro Profile Badge and Mute Controls */}
-              <div className="absolute top-4 left-4 right-4 z-10 flex items-center justify-between text-white pointer-events-none">
-                <div className="flex items-center gap-2 pointer-events-auto">
-                  <div className="flex items-center gap-2 px-3 py-1.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-black/60 backdrop-blur-md border border-accent-gold/40 text-white shadow-md">
-                    <img 
-                      src={post.avatar} 
-                      alt={post.author} 
-                      className="w-4 h-4 rounded-full object-cover border border-accent-gold" 
-                    />
-                    <span className="text-accent-gold font-mono">PRO PROFILE:</span>
-                    <span className="text-white/95">{post.proRole}</span>
-                  </div>
-                </div>
-
+              {/* Mute control */}
+              <div className="absolute top-4 right-4 z-10 text-white">
                 <button
                   onClick={toggleMute}
-                  className="w-9 h-9 rounded-full bg-black/40 backdrop-blur-md border border-white/20 flex items-center justify-center text-white hover:bg-black/60 transition-all pointer-events-auto cursor-pointer shadow-md"
+                  className="w-9 h-9 rounded-full bg-black/40 backdrop-blur-md border border-white/20 flex items-center justify-center text-white hover:bg-black/60 transition-all cursor-pointer shadow-md"
                   title={isMuted ? "Unmute sound" : "Mute sound"}
                 >
                   {isMuted ? <VolumeX size={16} /> : <Volume2 size={16} />}
@@ -725,7 +670,7 @@ export default function BlogPage() {
                       </span>
                     </div>
                     <p className="text-[10px] text-white/80 font-medium">
-                      {post.proRole} • <span className="font-mono text-accent-gold/90">{post.handle}</span>
+                      {post.proRole}
                     </p>
                   </div>
                 </div>
