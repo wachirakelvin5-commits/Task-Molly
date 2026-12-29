@@ -12,6 +12,7 @@
  * firestore.rules enforces the same fields and steps (search for "Tailoring").
  */
 
+import { to12Hour } from './clockTime';
 import type { ServiceCategory } from './requestModel';
 
 export const TAILORING_CATEGORY: ServiceCategory = 'Tailoring & Alterations';
@@ -58,10 +59,10 @@ export function formatDay(isoDate: string): string {
   return isNaN(date.getTime()) ? isoDate : date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
 }
 
-/** "Fri 5 Dec, 14:30" from YYYY-MM-DDTHH:MM. */
+/** "Fri 5 Dec, 2:30 PM" from YYYY-MM-DDTHH:MM. */
 export function formatFitting(value: string): string {
   const [day, time] = value.split('T');
-  return time ? `${formatDay(day)}, ${time}` : formatDay(day);
+  return time ? `${formatDay(day)}, ${to12Hour(time)}` : formatDay(day);
 }
 
 /** One line for request cards: how garments travel, when they're due, and any fitting. */

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isValidQuote, providerTakeHome, quotedPrice, takeHomeFor } from '../src/lib/requestModel';
+import { clientCost, isValidQuote, providerTakeHome, quotedPrice, takeHomeFor } from '../src/lib/requestModel';
 
 test('a quote must be whole shillings, above zero, at most KES 1,000,000', () => {
   assert.equal(isValidQuote(2000), true);
@@ -25,4 +25,10 @@ test("the provider keeps the price less Task Molly's 15% fee", () => {
 
 test('requests accepted before providers set prices keep their stored payout', () => {
   assert.equal(providerTakeHome({ providerId: 'bob', clientPrice: 2800, providerPrice: 2380 }), 2380);
+});
+
+test('a finished task costs the client the price plus the service charge; a cancelled one costs nothing', () => {
+  assert.equal(clientCost({ status: 'completed', providerId: 'bob', clientPrice: 2500 }), 2545);
+  assert.equal(clientCost({ status: 'cancelled', providerId: 'bob', clientPrice: 2500 }), 0);
+  assert.equal(clientCost({ status: 'completed', providerId: 'bob' }), null);
 });

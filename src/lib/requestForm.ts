@@ -11,23 +11,16 @@ export interface RequestFormInput {
   service: ServiceItem;
   customTitle: string;
   clientName: string;
-  clientPhone: string;
+  /** From the signed-in account when it has one; the forms don't ask for it. */
+  clientPhone?: string;
   location: LocationSelection;
   unitOrApartment: string;
   description: string;
   scheduledDate: string; // YYYY-MM-DD
-  scheduledTimeSlot: string;
+  scheduledTimeSlot: string; // 12-hour clock, e.g. "9:30 AM" (clockTime.ts)
   /** Tailoring only: how the garments get to and from the tailor. */
   handover?: Handover;
 }
-
-/** Arrival windows offered on the request forms. The first one is the default. */
-export const TIME_SLOTS = [
-  'Morning (08:30 AM - 11:30 AM)',
-  'Mid-Day (11:30 AM - 02:00 PM)',
-  'Afternoon (02:00 PM - 05:00 PM)',
-  'Evening (05:00 PM - 08:00 PM)',
-] as const;
 
 /** YYYY-MM-DD in the browser's own time zone, `daysAhead` days from today. */
 export function localIsoDate(daysAhead = 0, now = new Date()): string {
@@ -58,7 +51,7 @@ export function buildRequestPayload(input: RequestFormInput) {
     serviceCategory,
     description: input.description.trim(),
     clientName: input.clientName.trim(),
-    clientPhone: input.clientPhone.trim(),
+    clientPhone: input.clientPhone?.trim() || '',
     location: unit ? `${unit}, ${address}` : address,
     neighborhood: input.location.neighborhood || 'Nairobi',
     specificAddress: input.location.specificAddress || input.location.fullAddress,

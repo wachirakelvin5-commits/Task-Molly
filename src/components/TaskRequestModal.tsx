@@ -3,8 +3,10 @@ import { motion, AnimatePresence } from 'motion/react';
 import { X, ArrowLeft, Search, Send, ArrowRight, Check, CalendarDays } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { auth } from '../firebase';
-import { TIME_SLOTS, buildRequestPayload, localIsoDate, submitServiceRequest } from '../lib/requestForm';
+import { clockTime, type Meridiem } from '../lib/clockTime';
+import { buildRequestPayload, localIsoDate, submitServiceRequest } from '../lib/requestForm';
 import HandoverPicker from './HandoverPicker';
+import TimeEntry from './TimeEntry';
 import type { Handover } from '../lib/tailoring';
 import { toast } from 'sonner';
 import { savePendingRequest } from '../lib/pendingRequestService';
@@ -76,7 +78,6 @@ export default function TaskRequestModal({
 
   // Form Fields for Client Information (NO AMOUNT)
   const [clientName, setClientName] = useState('');
-  const [clientPhone, setClientPhone] = useState('');
   
   // Uber-like location autocomplete state
   const [locationData, setLocationData] = useState<LocationSelection>({
@@ -90,7 +91,8 @@ export default function TaskRequestModal({
 
   // Scheduling (ASAP removed, schedule date kept)
   const [scheduledDate, setScheduledDate] = useState(() => localIsoDate());
-  const [scheduledTimeSlot, setScheduledTimeSlot] = useState<string>(TIME_SLOTS[0]);
+  const [time, setTime] = useState('');
+  const [meridiem, setMeridiem] = useState<Meridiem | null>(null);
   // Tailoring only: how the garments get to and from the tailor.
   const [handover, setHandover] = useState<Handover>('drop_off');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -100,7 +102,6 @@ export default function TaskRequestModal({
     const currentUser = auth.currentUser;
     if (currentUser) {
       if (currentUser.displayName) setClientName(currentUser.displayName);
-      if (currentUser.phoneNumber) setClientPhone(currentUser.phoneNumber);
     }
   }, []);
 
@@ -149,11 +150,6 @@ export default function TaskRequestModal({
       return;
     }
 
-    if (!clientPhone.trim()) {
-      toast.error('Please enter your phone number');
-      return;
-    }
-
     if (!locationData.fullAddress.trim() && !locationData.specificAddress.trim()) {
       toast.error('Please search and select your location in Nairobi');
       return;
@@ -164,6 +160,12 @@ export default function TaskRequestModal({
       return;
     }
 
+    const scheduledTimeSlot = clockTime(time, meridiem);
+    if (!scheduledTimeSlot) {
+      toast.error(clockTime(time, 'AM') ? 'Please choose AM or PM' : 'Please type a time from 1:00 to 12:59, e.g. 9:30');
+      return;
+    }
+
     setIsSubmitting(true);
 
     const requestPayload = {
@@ -171,7 +173,7 @@ export default function TaskRequestModal({
         service: selectedService,
         customTitle: customTaskTitle,
         clientName,
-        clientPhone,
+        clientPhone: auth.currentUser?.phoneNumber || undefined,
         location: locationData,
         unitOrApartment,
         description: composeDescription({
@@ -570,19 +572,7 @@ export default function TaskRequestModal({
                     className={BOX}
                   />
 
-                  {/* 3. Phone number */}
-                  <input
-                    type="tel"
-                    required
-                    value={clientPhone}
-                    onChange={(e) => setClientPhone(e.target.value)}
-                    placeholder="Phone number"
-                    aria-label="Phone number"
-                    autoComplete="tel"
-                    className={BOX}
-                  />
-
-                  {/* 4. Location, then 5. Apartment & house number */}
+                  {/* 3. Location, then 4. Apartment & house number */}
                   <LocationAutocomplete
                     compact
                     value={locationData.fullAddress}
@@ -592,7 +582,7 @@ export default function TaskRequestModal({
                     placeholder="Location"
                   />
 
-                  {/* 6 & 7. Date and time, side by side (premium: start date was chosen in "How long") */}
+                  {/* 5 & 6. Date and time, side by side (premium: start date was chosen in "How long") */}
                   <div className={premium ? 'grid grid-cols-1 gap-3' : 'grid grid-cols-2 gap-3'}>
                     {!premium && <label className={`${BOX} !py-2 sm:!py-3 flex flex-col items-start sm:flex-row sm:items-center gap-0 sm:gap-2 cursor-pointer text-left`}>
                       <span className="text-[10px] sm:text-[inherit] text-rich-black/40 shrink-0 leading-tight">Date</span>
@@ -606,19 +596,10 @@ export default function TaskRequestModal({
                         className="w-full min-w-0 bg-transparent text-rich-black focus:outline-none cursor-pointer"
                       />
                     </label>}
-                    <label className={`${BOX} !py-2 sm:!py-3 flex flex-col items-start sm:flex-row sm:items-center gap-0 sm:gap-2 cursor-pointer text-left`}>
+                    <div className={`${BOX} !py-2 sm:!py-3 flex flex-col items-start sm:flex-row sm:items-center gap-0 sm:gap-2 text-left`}>
                       <span className="text-[10px] sm:text-[inherit] text-rich-black/40 shrink-0 leading-tight">Time</span>
-                      <select
-                        value={scheduledTimeSlot}
-                        onChange={(e) => setScheduledTimeSlot(e.target.value)}
-                        aria-label="Time"
-                        className="w-full min-w-0 bg-transparent text-rich-black focus:outline-none cursor-pointer font-medium truncate"
-                      >
-                        {TIME_SLOTS.map(slot => (
-                          <option key={slot} value={slot}>{slot}</option>
-                        ))}
-                      </select>
-                    </label>
+                      <TimeEntry time={time} onTimeChange={setTime} meridiem={meridiem} onMeridiemChange={setMeridiem} />
+                    </div>
                   </div>
 
                   {/* Submit */}

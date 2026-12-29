@@ -129,6 +129,16 @@ export function quotedPrice(request: { providerId?: string; clientPrice?: unknow
   return request.providerId && price > 0 ? price : null;
 }
 
+/**
+ * What a finished task cost the client: the provider's price plus the service charge.
+ * Nothing for a cancelled task; null when a completed task has no price saved.
+ */
+export function clientCost(request: { status?: string; providerId?: string; clientPrice?: unknown }): number | null {
+  if (request.status === 'cancelled') return 0;
+  const price = quotedPrice(request);
+  return price === null ? null : price + CLIENT_SERVICE_CHARGE_KES;
+}
+
 /** What the provider keeps from a job price after Task Molly's platform fee. */
 export function takeHomeFor(price: number): number {
   return Math.round(price * (1 - PROVIDER_FEE_RATE));

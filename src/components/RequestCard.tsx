@@ -17,7 +17,7 @@ const CATEGORY_ICONS: Record<string, typeof Briefcase> = {
   'Tailoring & Alterations': Scissors,
 };
 
-const STATUS_STYLES: Record<RequestStatus, string> = {
+export const STATUS_STYLES: Record<RequestStatus, string> = {
   pending: 'bg-amber-50 text-amber-700 border-amber-200',
   accepted: 'bg-blue-50 text-blue-700 border-blue-200',
   assigned: 'bg-indigo-50 text-indigo-700 border-indigo-200',
@@ -41,7 +41,8 @@ interface RequestCardProps {
   /**
    * 'new' is the New-tasks layout: the status runs as a ribbon across the top, the task name
    * stays on one line, then location, a description box that takes the free space, and the
-   * service charge just above the buttons.
+   * service charge just above the buttons. Once the job is under way, the buttons sit one per row
+   * with the message button last.
    */
   layout?: 'standard' | 'new';
   /** Extra words after the status in the ribbon, e.g. "2h 40m left". */
@@ -80,7 +81,33 @@ export default function RequestCard({ request, priceField, badge, note, children
     (role === 'client' ? request.clientName : request.providerName) || user?.displayName || (role === 'client' ? 'Client' : 'Provider');
   const otherName = role === 'client' ? request.providerName || 'Your provider' : request.clientName || 'Your client';
 
+  const chat = chatOpen && role && user && (
+    <TaskChatModal
+      request={request}
+      me={{ uid: user.uid, role, name: myName }}
+      otherName={otherName}
+      onClose={() => setChatOpen(false)}
+    />
+  );
+  const messageButton = (
+    <CardButton onClick={() => setChatOpen(true)}>
+      <span className="inline-flex items-center gap-1.5">
+        <MessageSquare size={13} /> Message {role === 'client' ? 'provider' : 'client'}
+      </span>
+    </CardButton>
+  );
+  const tailoringChips = tailoring.length > 0 && (
+    <div className="flex flex-wrap gap-1.5 shrink-0" data-testid="tailoring-details">
+      {tailoring.map((line) => (
+        <span key={line} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-accent-gold/10 border border-accent-gold/25 text-[10px] font-bold text-rich-black/80">
+          <Shirt size={11} className="text-accent-gold" /> {line}
+        </span>
+      ))}
+    </div>
+  );
+
   if (layout === 'new') {
+    const underWay = ['assigned', 'in-progress', 'awaiting-confirmation'].includes(status);
     const statusText = badge || STATUS_LABELS[status] || status;
     return (
       <div
@@ -98,8 +125,8 @@ export default function RequestCard({ request, priceField, badge, note, children
           {ribbonDetail && <span className="shrink-0 normal-case tracking-normal font-bold opacity-80">{ribbonDetail}</span>}
         </div>
 
-        <div className={`p-5 flex flex-col gap-3 ${fill ? 'flex-1 min-h-0' : ''}`}>
-          <div className="flex items-center gap-3">
+        <div className={`p-5 flex flex-col gap-3 ${fill ? 'flex-1 min-h-0 overflow-y-auto no-scrollbar' : ''}`}>
+          <div className="flex items-center gap-3 shrink-0">
             <div className="w-10 h-10 rounded-2xl bg-primary-bg flex items-center justify-center text-accent-gold border border-warm-gray/60 shrink-0">
               <Icon size={18} />
             </div>
@@ -112,15 +139,18 @@ export default function RequestCard({ request, priceField, badge, note, children
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 min-w-0 text-[12px] text-rich-black/70">
+          <div className="flex items-center gap-1.5 min-w-0 shrink-0 text-[12px] text-rich-black/70">
             <MapPin size={14} className="text-accent-gold shrink-0" />
             <span className="truncate">{contact?.address || request.location || 'Nairobi'}</span>
           </div>
 
-          {/* The description box takes the free space, even when the description is short */}
+          {underWay && tailoringChips}
+
+          {/* The description box takes the free space, even when the description is short. Under way it
+              can shrink further, so the extra rows of buttons still fit on a small phone. */}
           <div
             data-testid="description-box"
-            className={`text-xs text-rich-black/75 italic leading-relaxed whitespace-pre-line bg-primary-bg/70 border border-warm-gray/60 rounded-2xl px-3 py-2.5 overflow-y-auto no-scrollbar ${fill ? 'flex-1 min-h-[7rem]' : 'min-h-[7rem]'}`}
+            className={`text-xs text-rich-black/75 italic leading-relaxed whitespace-pre-line bg-primary-bg/70 border border-warm-gray/60 rounded-2xl px-3 py-2.5 overflow-y-auto no-scrollbar ${fill ? 'flex-1' : ''} ${underWay ? 'min-h-[2.5rem]' : 'min-h-[7rem]'}`}
           >
             {request.description ? `"${request.description}"` : <span className="not-italic text-rich-black/35">No description added.</span>}
           </div>
@@ -133,10 +163,17 @@ export default function RequestCard({ request, priceField, badge, note, children
                 <span className="font-black text-rich-black">KES {CLIENT_SERVICE_CHARGE_KES}</span>
               </div>
             )}
-            {children && <div className="flex flex-wrap gap-2">{children}</div>}
+            {underWay ? (
+              <div className="grid gap-2">
+                {children}
+                {role && messageButton}
+              </div>
+            ) : (
+              children && <div className="flex flex-wrap gap-2">{children}</div>
+            )}
           </div>
         </div>
-
+        {chat}
       </div>
     );
   }
@@ -187,15 +224,7 @@ export default function RequestCard({ request, priceField, badge, note, children
         </div>
       )}
 
-      {tailoring.length > 0 && (
-        <div className="flex flex-wrap gap-1.5" data-testid="tailoring-details">
-          {tailoring.map((line) => (
-            <span key={line} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-accent-gold/10 border border-accent-gold/25 text-[10px] font-bold text-rich-black/80">
-              <Shirt size={11} className="text-accent-gold" /> {line}
-            </span>
-          ))}
-        </div>
-      )}
+      {tailoringChips}
 
       {note && (
         <div className="text-xs text-rich-black/80 bg-primary-bg/70 border border-warm-gray/60 rounded-2xl px-3 py-2.5 leading-relaxed">
@@ -206,24 +235,11 @@ export default function RequestCard({ request, priceField, badge, note, children
       {(children || role) && (
         <div className={`flex flex-wrap gap-2 pt-1 ${fill ? 'mt-auto' : ''}`}>
           {children}
-          {role && (
-            <CardButton onClick={() => setChatOpen(true)}>
-              <span className="inline-flex items-center gap-1.5">
-                <MessageSquare size={13} /> Message {role === 'client' ? 'provider' : 'client'}
-              </span>
-            </CardButton>
-          )}
+          {role && messageButton}
         </div>
       )}
 
-      {chatOpen && role && user && (
-        <TaskChatModal
-          request={request}
-          me={{ uid: user.uid, role, name: myName }}
-          otherName={otherName}
-          onClose={() => setChatOpen(false)}
-        />
-      )}
+      {chat}
     </div>
   );
 }
