@@ -88,14 +88,47 @@ service cloud.firestore {
     // Provider verification documents (selfie, ID, permit), one per provider and service, with
     // the id "<uid>_<serviceId>". Only the provider and the admins can read them. The provider
     // can only submit them for review; only an admin can mark them verified or rejected.
+    // Each file is a data URL saved in this record (src/components/ServiceActivationModal.tsx),
+    // held to a type and a size so the three fit in one record (src/lib/verificationLimits.ts).
     match /providerVerifications/{verificationId} {
+      function optionalText(d, field, max) {
+        return d.get(field, '') is string && d.get(field, '').size() <= max;
+      }
+      // Photos are JPEG, PNG or WebP; the ID and the permit or certificate may also be a PDF.
+      function isValidUpload(u, maxChars, allowPdf) {
+        return u.keys().hasOnly(['name', 'type', 'dataUrl', 'size', 'uploadedAt',
+            'idType', 'idNumber', 'credentialType', 'documentNumber', 'issuingAuthority']) &&
+          u.dataUrl is string && u.dataUrl.size() <= maxChars &&
+          u.dataUrl.matches(allowPdf
+            ? '^data:(image/(jpeg|png|webp)|application/pdf);base64,[A-Za-z0-9+/=]+$'
+            : '^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$') &&
+          optionalText(u, 'name', 200) && optionalText(u, 'type', 100) &&
+          optionalText(u, 'uploadedAt', 40) && u.get('size', 0) is number &&
+          (!('idType' in u) || u.idType in ['national_id', 'passport', 'alien_card']) &&
+          optionalText(u, 'idNumber', 40) &&
+          (!('credentialType' in u) || u.credentialType in ['business_permit', 'academic_cert', 'professional_license', 'trade_cert']) &&
+          optionalText(u, 'documentNumber', 100) && optionalText(u, 'issuingAuthority', 200);
+      }
+      function isValidFile(d, field, maxChars, allowPdf) {
+        return !(field in d) || d[field] == null || (d[field] is map && isValidUpload(d[field], maxChars, allowPdf));
+      }
+      function isValidSubmission(d) {
+        return d.keys().hasOnly(['uid', 'serviceId', 'serviceName', 'categoryGroup', 'status', 'submittedAt',
+            'providerName', 'selfie', 'idDocument', 'credential']) &&
+          optionalText(d, 'serviceName', 200) && optionalText(d, 'categoryGroup', 100) &&
+          optionalText(d, 'submittedAt', 40) && optionalText(d, 'providerName', 200) &&
+          isValidFile(d, 'selfie', 200000, false) &&
+          isValidFile(d, 'idDocument', 400000, true) &&
+          isValidFile(d, 'credential', 400000, true);
+      }
+
       allow read: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
       allow create, update: if isAdmin() || (isSignedIn() &&
         incoming().uid == request.auth.uid &&
         incoming().serviceId is string && incoming().serviceId.size() <= 100 &&
         verificationId == request.auth.uid + '_' + incoming().serviceId &&
         incoming().status == 'pending' &&
-        !incoming().keys().hasAny(['reviewedAt', 'reviewedBy', 'rejectionReason']));
+        isValidSubmission(incoming()));
       allow delete: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
     }
 
@@ -251,12 +284,15 @@ service cloud.firestore {
         !incoming().keys().hasAny(['readyBy', 'fittingAt', 'handoverConfirmedAt']) &&
         stampedNow('createdAt') && stampedNow('postedAt') && stampedNow('updatedAt');
 
-      // Providers may browse pending requests; everything else is limited to the two parties.
+      // Providers may browse pending requests, but only in a category an admin approved them for
+      // (the same check as accepting one), so a new or unverified provider account sees none.
+      // Everything else is limited to the two parties.
       allow read: if isSignedIn() && (
         resource.data.clientId == request.auth.uid ||
         resource.data.get('providerId', '') == request.auth.uid ||
         isAdmin() ||
-        (resource.data.status == 'pending' && isTasker())
+        (resource.data.status == 'pending' && isTasker() &&
+          resource.data.get('serviceCategory', '') in callerProfile().get('services', []))
       );
 
       allow update: if isAdmin() ||

@@ -44,6 +44,7 @@ interface ProviderServicesProps {
 export default function ProviderServices({ user }: ProviderServicesProps) {
   const navigate = useNavigate();
   const [categories, setCategories] = useState<ServiceCategory[]>(() => normalizeProviderCategories(user.services));
+  const [savedServices, setSavedServices] = useState<string[]>(() => user.services || []);
   const [activeTab, setActiveTab] = useState<ProviderTab>('available');
   const [openRequests, setOpenRequests] = useState<any[]>([]);
   const [myJobs, setMyJobs] = useState<any[]>([]);
@@ -67,27 +68,32 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
   useEffect(() => {
     if (!user.uid) return;
     return onSnapshot(doc(db, 'users', user.uid), (snapshot) => {
-      setCategories(normalizeProviderCategories(snapshot.data()?.services || []));
+      const services: string[] = snapshot.data()?.services || [];
+      setSavedServices(services);
+      setCategories(normalizeProviderCategories(services));
     }, (err) => console.warn('Could not load provider profile:', err));
   }, [user.uid]);
 
-  // Open requests in this provider's categories.
+  // Open requests in this provider's categories. The rules only show a provider requests in a
+  // category saved on their record exactly as an admin granted it (an old service name doesn't
+  // count), and refuse the whole query if it asks for any other.
+  const openRequestCategories = categories.filter(c => savedServices.includes(c));
   useEffect(() => {
-    if (!user.uid || categories.length === 0) {
+    if (!user.uid || openRequestCategories.length === 0) {
       setOpenRequests([]);
       return;
     }
     const q = query(
       collection(db, 'serviceRequests'),
       where('status', '==', 'pending'),
-      where('serviceCategory', 'in', categories)
+      where('serviceCategory', 'in', openRequestCategories)
     );
     return onSnapshot(q, (snapshot) => {
       setOpenRequests(snapshot.docs.map(d => ({ id: d.id, ...d.data() })).sort(byNewest));
     }, (err) => {
       console.warn('Could not list open requests:', err);
     });
-  }, [user.uid, categories.join('|')]);
+  }, [user.uid, openRequestCategories.join('|')]);
 
   // Everything this provider has accepted, is working on, or has finished.
   useEffect(() => {

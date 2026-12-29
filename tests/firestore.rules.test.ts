@@ -263,6 +263,28 @@ describe('reading requests', () => {
     await assertFails(getDoc(doc(db(), REQ)));
   });
 
+  test('providers only see pending requests in a category they were approved for', async () => {
+    await seed({ clientName: 'Alice Wanjiku' });
+    // A brand-new provider account (no approved categories yet) sees nothing, not even the name.
+    await env.withSecurityRulesDisabled((ctx) =>
+      setDoc(doc(ctx.firestore(), 'users/newpro'), { uid: 'newpro', email: 'n@x.com', role: 'tasker' }));
+    await assertFails(getDoc(doc(db('newpro'), REQ)));
+    await assertFails(getDocs(query(collection(db('newpro'), 'serviceRequests'), where('status', '==', 'pending'))));
+    // An approved provider in another category doesn't either.
+    await assertFails(getDoc(doc(db('carol'), REQ)));
+    await assertFails(getDocs(query(collection(db('carol'), 'serviceRequests'),
+      where('status', '==', 'pending'), where('serviceCategory', 'in', ['Plumbing & Water']))));
+    await assertSucceeds(getDocs(query(collection(db('carol'), 'serviceRequests'),
+      where('status', '==', 'pending'), where('serviceCategory', 'in', ['Cleaning & Domestic']))));
+    // Asking for every pending request, or for a category beyond their own, is refused.
+    await assertFails(getDocs(query(collection(db('bob'), 'serviceRequests'), where('status', '==', 'pending'))));
+    await assertFails(getDocs(query(collection(db('bob'), 'serviceRequests'),
+      where('status', '==', 'pending'), where('serviceCategory', 'in', ['Plumbing & Water', 'Cleaning & Domestic']))));
+    // A provider approved for plumbing still can.
+    const snap = await assertSucceeds(getDoc(doc(db('bob'), REQ)));
+    assert.equal(snap.data()?.clientName, 'Alice Wanjiku');
+  });
+
   test("once accepted, only the client and that provider can see it", async () => {
     await seed({ status: 'accepted', providerId: 'bob', providerName: 'bob', acceptedAt: Timestamp.now() });
     await assertSucceeds(getDoc(doc(db('bob'), REQ)));
@@ -649,6 +671,37 @@ describe('providers cannot verify themselves', () => {
     await assertSucceeds(setDoc(doc(db('bob'), 'providerVerifications/bob_plumber'), submission('bob')));
     await assertFails(setDoc(doc(db('bob'), 'providerVerifications/bob_plumber'), submission('bob', { status: 'verified' })));
     await assertFails(setDoc(doc(db('bob'), 'providerVerifications/bob_plumber'), submission('bob', { reviewedAt: 'now' })));
+  });
+
+  test('uploads must be a photo or PDF, within the size limits', async () => {
+    const put = (fields: Record<string, any>) =>
+      setDoc(doc(db('bob'), 'providerVerifications/bob_plumber'), submission('bob', fields));
+    const file = (dataUrl: string, extra: Record<string, any> = {}) =>
+      ({ name: 'scan', type: 'image/jpeg', dataUrl, size: 10, uploadedAt: new Date().toISOString(), ...extra });
+    const b64 = (chars: number) => 'A'.repeat(chars);
+
+    // What the app sends: a selfie, an ID and a permit or certificate.
+    await assertSucceeds(put({
+      categoryGroup: 'Plumbing & Water',
+      providerName: 'Bob',
+      selfie: file('data:image/jpeg;base64,' + b64(150000)),
+      idDocument: file('data:application/pdf;base64,' + b64(390000), { idType: 'national_id', idNumber: '12345678' }),
+      credential: file('data:image/png;base64,' + b64(390000),
+        { credentialType: 'trade_cert', documentNumber: 'NITA-1', issuingAuthority: 'NITA' }),
+    }));
+    // Other file types, or a selfie that's a PDF.
+    await assertFails(put({ idDocument: file('data:application/x-msdownload;base64,' + b64(100)) }));
+    await assertFails(put({ credential: file('data:text/html;base64,' + b64(100)) }));
+    await assertFails(put({ idDocument: file('https://example.com/id.jpg') }));
+    await assertFails(put({ selfie: file('data:application/pdf;base64,' + b64(100)) }));
+    await assertFails(put({ selfie: 'data:image/jpeg;base64,AAAA' }));
+    // Too large.
+    await assertFails(put({ selfie: file('data:image/jpeg;base64,' + b64(200001)) }));
+    await assertFails(put({ idDocument: file('data:image/jpeg;base64,' + b64(400001)) }));
+    // Unknown fields, on the record or on a file.
+    await assertFails(put({ anything: 'else' }));
+    await assertFails(put({ selfie: file('data:image/jpeg;base64,AAAA', { note: 'x' }) }));
+    await assertFails(put({ idDocument: file('data:image/jpeg;base64,AAAA', { idType: 'driving_licence' }) }));
   });
 
   test("a provider cannot submit for someone else or under another id", async () => {
