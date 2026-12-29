@@ -76,7 +76,9 @@ export function buildRequestPayload(input: RequestFormInput) {
 export async function submitServiceRequest(
   payload: ReturnType<typeof buildRequestPayload>,
   /** Remembered on this device, so the next request is one tap. */
-  address?: SavedAddress
+  address?: SavedAddress,
+  /** Re-edit: the open request this one takes the place of. */
+  replaces?: Parameters<typeof createServiceRequest>[2]
 ): Promise<'created' | 'needs-login'> {
   const user = auth.currentUser;
   if (address) saveAddress(address.location, address.unit);
@@ -84,6 +86,6 @@ export async function submitServiceRequest(
     savePendingRequest(payload);
     return 'needs-login';
   }
-  await createServiceRequest(user.uid, payload);
+  await createServiceRequest(user.uid, payload, replaces);
   return 'created';
 }

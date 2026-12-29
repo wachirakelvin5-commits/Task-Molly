@@ -101,6 +101,30 @@ beforeEach(async () => {
   });
 });
 
+describe('re-editing an open request (createServiceRequest with `replaces`)', () => {
+  const replace = (uid: string) => {
+    const fs = db(uid);
+    const batch = writeBatch(fs);
+    batch.set(doc(fs, 'serviceRequests/req2'), newRequest(uid, { description: 'Bathroom too', taskNumber: 12, rejectedProviderIds: ['dave'] }));
+    batch.set(doc(fs, 'serviceRequests/req2/private/contact'), { address: 'Apt 4B, Kilimani, Nairobi' });
+    batch.delete(doc(fs, REQ));
+    return batch.commit();
+  };
+
+  test('the client can swap their open request for the edited copy, also after it expired', async () => {
+    await seed({ taskNumber: 12, postedAt: Timestamp.fromMillis(Date.now() - 5 * 3600 * 1000) });
+    await assertSucceeds(replace('alice'));
+  });
+
+  test("the whole edit is refused once a provider has accepted, or on someone else's request", async () => {
+    await seed({ status: 'accepted', providerId: 'bob' });
+    await assertFails(replace('alice'));
+    assert.equal((await getDoc(doc(db('alice'), REQ))).exists(), true);
+    await seed({});
+    await assertFails(replace('eve'));
+  });
+});
+
 describe('creating requests', () => {
   test('a signed-in client can create their own pending request', async () => {
     await assertSucceeds(setDoc(doc(db('alice'), REQ), newRequest()));

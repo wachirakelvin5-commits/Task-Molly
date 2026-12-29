@@ -18,6 +18,13 @@ function loadContact(requestId: string, uid: string): Promise<RequestContact | n
   return loading;
 }
 
+/** The client's own contact details for one of their requests, or null when there are none. */
+export async function fetchOwnContact(request: Record<string, any>): Promise<RequestContact | null> {
+  const uid = auth.currentUser?.uid;
+  if (!uid) return null;
+  return (await loadContact(request.id, uid)) || splitContact(request).contact;
+}
+
 /**
  * The client's phone number and exact address, when the signed-in person may see them: the client
  * themselves, or the provider once the client has confirmed them. Null for everyone else.
