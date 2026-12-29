@@ -18,7 +18,8 @@ import {
 } from 'lucide-react';
 import { ServiceItem, getCatalogServiceCategory } from '../data/serviceCatalog';
 import { ServiceVerification, ServiceVerificationDoc, UserProfile } from '../types';
-import { compressImageFile, saveServiceVerification, deactivateService } from '../lib/verificationService';
+import { compressImageFile } from '../lib/compressImage';
+import { saveServiceVerification, deactivateService } from '../lib/verificationService';
 import { uploadProblem } from '../lib/verificationLimits';
 import { toast } from 'sonner';
 

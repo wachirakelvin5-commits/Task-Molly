@@ -373,13 +373,40 @@ service cloud.firestore {
           task().status in ['accepted', 'assigned', 'in-progress', 'awaiting-confirmation'] &&
           ((isClient() && request.resource.data.senderRole == 'client') ||
            (isProvider() && request.resource.data.senderRole == 'provider')) &&
-          request.resource.data.keys().hasOnly(['senderId', 'senderRole', 'senderName', 'text', 'timestamp']) &&
+          request.resource.data.keys().hasOnly(['senderId', 'senderRole', 'senderName', 'text', 'timestamp', 'photo']) &&
+          // A photo message names a photo its sender saved (below), normally in the same batch.
+          (!('photo' in request.resource.data) ||
+            (request.resource.data.photo is string && request.resource.data.photo.matches('^([1-9]|1[0-9]|20)$') &&
+             getAfter(/databases/$(database)/documents/serviceRequests/$(requestId)/photos/$(request.resource.data.photo)).data.senderId == request.auth.uid)) &&
           request.resource.data.senderId == request.auth.uid &&
           request.resource.data.senderName is string && request.resource.data.senderName.size() <= 100 &&
           request.resource.data.text is string &&
           request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 1000 &&
           request.resource.data.timestamp == request.time;
 
+        allow update, delete: if false;
+      }
+
+      // Photos sent in that chat (src/lib/chatAttachments.ts): small JPEGs, numbered 1 to 20 and never
+      // replaced, so one task can't use up the free database storage.
+      match /photos/{photoId} {
+        function task() {
+          return get(/databases/$(database)/documents/serviceRequests/$(requestId)).data;
+        }
+        function isPartOfTask() {
+          return isSignedIn() && (task().clientId == request.auth.uid || task().get('providerId', '') == request.auth.uid);
+        }
+
+        allow get: if isAdmin() || isPartOfTask();
+        allow list: if false;
+        allow create: if isPartOfTask() && !callerIsBlocked() &&
+          task().status in ['accepted', 'assigned', 'in-progress', 'awaiting-confirmation'] &&
+          photoId.matches('^([1-9]|1[0-9]|20)$') &&
+          request.resource.data.keys().hasOnly(['senderId', 'data', 'timestamp']) &&
+          request.resource.data.senderId == request.auth.uid &&
+          request.resource.data.data is string && request.resource.data.data.size() <= 200000 &&
+          request.resource.data.data.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$') &&
+          request.resource.data.timestamp == request.time;
         allow update, delete: if false;
       }
     }

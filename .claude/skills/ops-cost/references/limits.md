@@ -12,7 +12,7 @@ Hitting a limit = that feature stops until the reset. No bill. Reset: midnight U
 | Firestore document reads | **50,000 / day** | The tightest limit. Live listeners (`onSnapshot`) count every document on first load and every changed document after. |
 | Firestore writes | **20,000 / day** | Visits no longer write here (moved to Cloudflare Web Analytics, 2026-11). Signed-out visitors can only write to Random (posts, likes/hates, comments; owner's decision 2026-11-21, see code-rules.md). All other writes come from signed-in actions: sign-ups, requests, job updates, chat, complaints. |
 | Firestore deletes | 20,000 / day | |
-| Firestore stored data | 1 GiB | `analytics` no longer grows (old events kept as read-only history). |
+| Firestore stored data | 1 GiB | `analytics` no longer grows (old events kept as read-only history). Chat photos are stored here, at most 200 KB each and 20 per task (`src/lib/chatAttachments.ts`): each costs 2 writes to send and 1 read per person per visit. If storage nears 700 MB, delete photos of old tasks or move them to paid storage. |
 | Firestore network out | 10 GiB / month | |
 | Authentication (Google sign-in) | 50,000 monthly active users | |
 | Cloud Messaging (push) | Free, no limit | |

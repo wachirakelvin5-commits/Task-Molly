@@ -573,6 +573,48 @@ describe('task chat', () => {
     await assertFails(send('alice', 'client', { extra: 'field' }));
   });
 
+  const JPEG = 'data:image/jpeg;base64,/9j/4AAQ';
+  const sendPhoto = (uid: string, senderRole: string, slot = '1', photo: Record<string, any> = {}, message: Record<string, any> = {}) => {
+    const fs = db(uid);
+    const batch = writeBatch(fs);
+    batch.set(doc(fs, `${REQ}/photos/${slot}`), { senderId: uid, data: JPEG, timestamp: serverTimestamp(), ...photo });
+    batch.set(doc(collection(fs, MSGS)), msg(uid, senderRole, { text: 'Photo', photo: slot, ...message }));
+    return batch.commit();
+  };
+
+  test('both sides can send photos, and only they and the admins can open them', async () => {
+    await assertSucceeds(sendPhoto('alice', 'client', '1', { data: 'data:image/jpeg;base64,' + 'A'.repeat(199_976) }));
+    await assertSucceeds(sendPhoto('bob', 'provider', '20'));
+    for (const fs of [db('alice'), db('bob'), admin()]) await assertSucceeds(getDoc(doc(fs, `${REQ}/photos/1`)));
+    await assertFails(getDoc(doc(db('eve'), `${REQ}/photos/1`)));
+    await assertFails(getDoc(doc(db(), `${REQ}/photos/1`)));
+  });
+
+  test('photos are small JPEGs, at most 20 a task, never replaced', async () => {
+    await assertFails(sendPhoto('alice', 'client', '1', { data: 'data:image/jpeg;base64,' + 'A'.repeat(200_000) }));
+    await assertFails(sendPhoto('alice', 'client', '1', { data: 'data:text/html;base64,AAAA' }));
+    await assertFails(sendPhoto('alice', 'client', '1', { data: 'https://example.com/a.jpg' }));
+    await assertFails(sendPhoto('alice', 'client', '1', { extra: 'field' }));
+    await assertFails(sendPhoto('alice', 'client', '21'));
+    await assertFails(sendPhoto('alice', 'client', '0'));
+    await assertFails(sendPhoto('alice', 'client', 'x'));
+    await assertSucceeds(sendPhoto('alice', 'client', '1'));
+    await assertFails(sendPhoto('alice', 'client', '1'));
+    await assertFails(sendPhoto('bob', 'provider', '1'));
+    await assertFails(deleteDoc(doc(db('alice'), `${REQ}/photos/1`)));
+  });
+
+  test('no photos from outsiders, as someone else, without the photo, or once the task closes', async () => {
+    await assertFails(sendPhoto('eve', 'client'));
+    await assertFails(sendPhoto('alice', 'client', '1', { senderId: 'bob' }));
+    await assertFails(send('alice', 'client', { photo: '3' }));
+    await assertSucceeds(sendPhoto('alice', 'client'));
+    await assertFails(send('bob', 'provider', { photo: '1' }));
+    await seed({ status: 'completed', providerId: 'bob', providerName: 'Bob' });
+    await assertFails(sendPhoto('alice', 'client', '2'));
+    await assertSucceeds(getDoc(doc(db('alice'), `${REQ}/photos/1`)));
+  });
+
   test('messages cannot be edited or deleted, even by admins', async () => {
     let id = '';
     await env.withSecurityRulesDisabled(async (ctx) => {
