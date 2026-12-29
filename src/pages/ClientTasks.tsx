@@ -179,8 +179,8 @@ export default function ClientTasks({ user }: ClientTasksProps) {
       case 'pending': {
         if (isRequestExpired(request, now)) {
           return (
-            <RequestCard fill key={request.id} request={request} priceField="clientPrice" badge="Expired"
-              note="No pro accepted this within 3 hours, so it's no longer shown to pros. Repost it to try again.">
+            <RequestCard fill layout="new" key={request.id} request={request} priceField="clientPrice" badge="Expired"
+              ribbonDetail="Repost to show it to pros again">
               <CardButton variant="primary" disabled={busy} onClick={() => runAction(request.id, () => repostRequest(request.id), 'Reposted – pros can see it again')}>
                 Repost
               </CardButton>
@@ -191,16 +191,16 @@ export default function ClientTasks({ user }: ClientTasksProps) {
         const posted = toDate(request.postedAt) || toDate(request.createdAt);
         const remaining = posted ? formatRemaining(posted.getTime() + REQUEST_EXPIRY_MS - now) : null;
         return (
-          <RequestCard fill key={request.id} request={request} priceField="clientPrice"
-            note={<>Shown to <b>{request.serviceCategory || 'matching'}</b> pros{remaining ? ` for another ${remaining}` : ''}. You'll confirm whoever accepts.</>}>
+          <RequestCard fill layout="new" key={request.id} request={request} priceField="clientPrice"
+            ribbonDetail={remaining ? `${remaining} left` : undefined}>
             <CardButton variant="danger" disabled={busy} onClick={() => handleCancel(request)}>Cancel request</CardButton>
           </RequestCard>
         );
       }
       case 'accepted':
         return (
-          <RequestCard fill key={request.id} request={request} priceField="clientPrice"
-            note={<><b>{pro}</b> offered to do this job{request.clientPrice ? <> for <b>KES {Number(request.clientPrice).toLocaleString()}</b></> : null}{isTailoring(request) && request.readyBy ? <>, with your garments ready by <b>{formatDay(request.readyBy)}</b></> : null}, paid to them directly. Task Molly's service charge is billed after the job. Confirm them to get started, or choose another pro.</>}>
+          <RequestCard fill layout="new" key={request.id} request={request} priceField="clientPrice"
+            ribbonDetail={request.clientPrice ? `${pro} · KES ${Number(request.clientPrice).toLocaleString()}` : pro}>
             <CardButton variant="primary" disabled={busy} onClick={() => runAction(request.id, () => confirmProvider(request.id), `${pro} confirmed – moved to Ongoing`)}>
               Confirm {pro}
             </CardButton>
@@ -281,13 +281,7 @@ export default function ClientTasks({ user }: ClientTasksProps) {
       {/* Same frame as the "add a request" pop-up */}
       <div className="bg-primary-bg border border-warm-gray rounded-3xl sm:rounded-[2rem] shadow-2xl w-full max-w-xl overflow-hidden flex flex-col">
         <div className="flex items-center justify-between gap-2 px-4 sm:px-5 py-3.5 bg-white border-b border-warm-gray/60 shrink-0">
-          <button
-            onClick={() => navigate('/dashboard')}
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-rich-black/70 hover:text-accent-gold transition-colors py-1.5 px-3 rounded-xl bg-neutral-100 hover:bg-neutral-200 cursor-pointer shrink-0"
-          >
-            <ArrowLeft size={14} />
-            <span>Back</span>
-          </button>
+          <span className="w-[60px] shrink-0" aria-hidden="true" />
           <h1 className="text-sm sm:text-base font-black text-rich-black tracking-tight text-center truncate">
             Tasks & <span className="text-accent-gold">Requests</span>
           </h1>
@@ -300,7 +294,18 @@ export default function ClientTasks({ user }: ClientTasksProps) {
           </button>
         </div>
 
-        <div className="flex items-center justify-center px-3 pt-3 pb-2 shrink-0 w-full">
+        <div className="flex-1 min-h-0 px-3 sm:px-4 pt-3 pb-2">
+          {visibleRequests.length === 0 ? (
+            <div className="h-full flex flex-col items-center justify-center text-center gap-3 px-6">
+              <Inbox size={32} className="text-accent-gold/60" />
+              <p className="text-sm text-rich-black/60 max-w-xs">{EMPTY_MESSAGES[taskViewTab]}</p>
+            </div>
+          ) : (
+            <SwipeDeck resetKey={taskViewTab} items={visibleRequests.map(renderClientCard)} />
+          )}
+        </div>
+
+        <div className="flex items-center justify-center px-3 pt-2 pb-2 shrink-0 w-full border-t border-warm-gray/60">
           <div className="flex items-center gap-1.5 bg-neutral-100/70 p-1 rounded-2xl border border-warm-gray/50">
             {tabs.map(({ id, label, icon: Icon }) => {
               const items = tabRequests(id);
@@ -327,28 +332,25 @@ export default function ClientTasks({ user }: ClientTasksProps) {
           </div>
         </div>
 
-        <div className="flex-1 min-h-0 px-3 sm:px-4 pb-3">
-          {visibleRequests.length === 0 ? (
-            <div className="h-full flex flex-col items-center justify-center text-center gap-3 px-6">
-              <Inbox size={32} className="text-accent-gold/60" />
-              <p className="text-sm text-rich-black/60 max-w-xs">{EMPTY_MESSAGES[taskViewTab]}</p>
-            </div>
-          ) : (
-            <SwipeDeck resetKey={taskViewTab} items={visibleRequests.map(renderClientCard)} />
-          )}
-        </div>
-
-        {taskViewTab === 'history' && visibleRequests.length > 0 && (
-          <div className="px-4 py-3 bg-white border-t border-warm-gray/60 flex justify-center shrink-0">
+        {/* Footer: Back bottom left (Download History on the History tab) */}
+        <div className="flex items-center justify-between gap-2 px-4 sm:px-5 py-3 bg-white border-t border-warm-gray/60 shrink-0">
+          <button
+            onClick={() => navigate('/dashboard')}
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-rich-black/70 hover:text-accent-gold transition-colors py-1.5 px-3 rounded-xl bg-neutral-100 hover:bg-neutral-200 cursor-pointer shrink-0"
+          >
+            <ArrowLeft size={14} />
+            <span>Back</span>
+          </button>
+          {taskViewTab === 'history' && visibleRequests.length > 0 && (
             <button
               onClick={handleDownloadHistory}
-              className="flex items-center gap-2.5 px-5 py-2.5 bg-rich-black hover:bg-black text-white hover:text-accent-gold rounded-full text-xs font-bold uppercase tracking-wider shadow-md transition-all active:scale-95 group cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-rich-black hover:bg-black text-white hover:text-accent-gold rounded-full text-[10px] font-bold uppercase tracking-wider shadow-md transition-all active:scale-95 cursor-pointer shrink-0"
             >
-              <Download size={15} className="text-accent-gold" />
+              <Download size={13} className="text-accent-gold" />
               <span>Download History</span>
             </button>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       <ComplaintModal

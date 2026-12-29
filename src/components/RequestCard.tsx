@@ -1,4 +1,5 @@
 import { ReactNode, useState } from 'react';
+import { toast } from 'sonner';
 import { Briefcase, Clock, Droplet, Hammer, MapPin, MessageSquare, Scissors, Shirt, Sparkles, Truck, Zap } from 'lucide-react';
 import { auth } from '../firebase';
 import { CLIENT_SERVICE_CHARGE_KES, RequestStatus, STATUS_LABELS, showsServiceCharge, getServiceCategory, providerTakeHome, quotedPrice, toDate } from '../lib/serviceRequests';
@@ -38,11 +39,19 @@ interface RequestCardProps {
   children?: ReactNode;
   /** Fill the space it is given (one card per screen) instead of sizing to its content. */
   fill?: boolean;
+  /**
+   * 'new' is the New-tasks layout: the status runs as a ribbon across the top, the task name
+   * stays on one line, then location, description box, service charge, and the buttons with
+   * "Chat with pro" on top.
+   */
+  layout?: 'standard' | 'new';
+  /** Extra words after the status in the ribbon, e.g. "2h 40m left". */
+  ribbonDetail?: string;
   /** Listed so cards can be rendered in lists (the project has no React type package). */
   key?: string;
 }
 
-export default function RequestCard({ request, priceField, badge, note, children, fill }: RequestCardProps) {
+export default function RequestCard({ request, priceField, badge, note, children, fill, layout = 'standard', ribbonDetail }: RequestCardProps) {
   const category = request.serviceCategory || getServiceCategory(request.serviceType);
   const Icon = CATEGORY_ICONS[category] || Briefcase;
   const status = (request.status || 'pending') as RequestStatus;
@@ -71,6 +80,82 @@ export default function RequestCard({ request, priceField, badge, note, children
   const myName =
     (role === 'client' ? request.clientName : request.providerName) || user?.displayName || (role === 'client' ? 'Client' : 'Provider');
   const otherName = role === 'client' ? request.providerName || 'Your provider' : request.clientName || 'Your client';
+
+  if (layout === 'new') {
+    const statusText = badge || STATUS_LABELS[status] || status;
+    const openChat = () => {
+      if (role) setChatOpen(true);
+      else toast.info('You can chat with a pro once one accepts your request.');
+    };
+    return (
+      <div
+        data-testid="request-card"
+        data-status={status}
+        data-layout="new"
+        className={`bg-white border border-warm-gray rounded-[1.75rem] shadow-sm overflow-hidden flex flex-col ${fill ? 'h-full' : ''}`}
+      >
+        {/* Status ribbon tied across the top of the card */}
+        <div
+          data-testid="status-ribbon"
+          className={`px-5 py-2 border-b text-[10px] font-black uppercase tracking-wider flex items-center justify-between gap-2 shrink-0 ${badge ? 'bg-neutral-100 text-rich-black/50 border-warm-gray' : STATUS_STYLES[status]}`}
+        >
+          <span className="truncate">{statusText}</span>
+          {ribbonDetail && <span className="shrink-0 normal-case tracking-normal font-bold opacity-80">{ribbonDetail}</span>}
+        </div>
+
+        <div className={`p-5 flex flex-col gap-3 ${fill ? 'flex-1 min-h-0 overflow-y-auto no-scrollbar' : ''}`}>
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-primary-bg flex items-center justify-center text-accent-gold border border-warm-gray/60 shrink-0">
+              <Icon size={18} />
+            </div>
+            <div className="flex-1 min-w-0">
+              <span className="text-[9px] uppercase tracking-wider font-extrabold text-accent-gold block truncate">
+                {category}
+                {ref && <span className="ml-1.5 normal-case tracking-normal font-semibold text-rich-black/40">#{ref}</span>}
+              </span>
+              <h3 className="text-sm font-bold text-rich-black leading-snug truncate" title={request.serviceType}>{request.serviceType || 'Service request'}</h3>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 min-w-0 text-[12px] text-rich-black/70">
+            <MapPin size={14} className="text-accent-gold shrink-0" />
+            <span className="truncate">{contact?.address || request.location || 'Nairobi'}</span>
+          </div>
+
+          {request.description && (
+            <div className="text-xs text-rich-black/75 italic leading-relaxed whitespace-pre-line bg-primary-bg/70 border border-warm-gray/60 rounded-2xl px-3 py-2.5">
+              "{request.description}"
+            </div>
+          )}
+
+          {priceField === 'clientPrice' && showsServiceCharge(request) && (
+            <div data-testid="service-charge" className="flex items-center justify-between text-[11px] px-3 py-2 rounded-xl bg-accent-gold/10 border border-accent-gold/25">
+              <span className="font-semibold text-rich-black/70">Task Molly service charge</span>
+              <span className="font-black text-rich-black">KES {CLIENT_SERVICE_CHARGE_KES}</span>
+            </div>
+          )}
+
+          <div className={`flex flex-col gap-2 pt-1 ${fill ? 'mt-auto' : ''}`}>
+            <CardButton onClick={openChat}>
+              <span className="inline-flex items-center gap-1.5">
+                <MessageSquare size={13} /> Chat with pro
+              </span>
+            </CardButton>
+            {children && <div className="flex flex-wrap gap-2">{children}</div>}
+          </div>
+        </div>
+
+        {chatOpen && role && user && (
+          <TaskChatModal
+            request={request}
+            me={{ uid: user.uid, role, name: myName }}
+            otherName={otherName}
+            onClose={() => setChatOpen(false)}
+          />
+        )}
+      </div>
+    );
+  }
 
   return (
     <div
