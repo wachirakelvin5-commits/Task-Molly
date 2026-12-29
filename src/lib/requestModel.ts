@@ -103,6 +103,21 @@ export function isRequestExpired(request: { status?: string; postedAt?: any; cre
   return now - posted.getTime() > REQUEST_EXPIRY_MS;
 }
 
+/**
+ * Why an open request in a provider's category isn't offered to them, or null when it is. Used by
+ * the provider's Available Tasks and by the admin task checker, so the two always agree.
+ */
+export function whyNotOffered(
+  request: { status?: string; clientId?: string; rejectedProviderIds?: string[]; postedAt?: any; createdAt?: any },
+  providerId: string,
+  now = Date.now(),
+): 'own' | 'turnedDown' | 'expired' | null {
+  if (request.clientId === providerId) return 'own';
+  if ((request.rejectedProviderIds || []).includes(providerId)) return 'turnedDown';
+  if (isRequestExpired(request, now)) return 'expired';
+  return null;
+}
+
 // ---- Prices ----
 // The provider sets the job price when they accept a request (stored as clientPrice: what the
 // client pays the provider). Task Molly's platform fee is a share of that price, paid by the provider.

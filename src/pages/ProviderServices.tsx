@@ -15,13 +15,13 @@ import {
   SERVICE_CATEGORIES,
   acceptRequest,
   bookFitting,
-  isRequestExpired,
   isValidQuote,
   providerTakeHome,
   takeHomeFor,
   markJobComplete,
   startJob,
   toDate,
+  whyNotOffered,
   withdrawAcceptance,
 } from '../lib/serviceRequests';
 import { localIsoDate } from '../lib/requestForm';
@@ -112,10 +112,7 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
   }, [user.uid]);
 
   const availableTasks = openRequests.filter(r =>
-    r.clientId !== user.uid &&
-    !hiddenIds.includes(r.id) &&
-    !(r.rejectedProviderIds || []).includes(user.uid) &&
-    !isRequestExpired(r, now)
+    !hiddenIds.includes(r.id) && !whyNotOffered(r, user.uid, now)
   );
   const activeJobs = myJobs.filter(j => ACTIVE_STATUSES.includes(j.status));
   const historyJobs = myJobs.filter(j => HISTORY_STATUSES.includes(j.status));
