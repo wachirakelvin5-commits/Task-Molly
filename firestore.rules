@@ -30,6 +30,20 @@ service cloud.firestore {
          request.auth.token.email_verified == true);
     }
 
+    // Suspended or closed by an admin (src/lib/accountStatus.ts, admin site → Accounts).
+    function isBlockedUser(data) {
+      return data.get('suspended', false) == true || data.get('deleted', false) == true;
+    }
+    // The caller's own user record is suspended or closed. No record counts as not blocked.
+    function callerIsBlocked() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        isBlockedUser(get(/databases/$(database)/documents/users/$(request.auth.uid)).data);
+    }
+    // Fields on users/<uid> only an admin may set. Keep in step with ADMIN_ONLY_ACCOUNT_FIELDS.
+    function adminOnlyAccountFields() {
+      return ['suspended', 'suspendedAt', 'suspendedBy', 'suspendReason', 'deleted', 'deletedAt', 'deletedBy'];
+    }
+
     function incoming() { return request.resource.data; }
     function existing() { return resource.data; }
 
@@ -53,15 +67,18 @@ service cloud.firestore {
       // (providerVerifications below), so a new user cannot start with any.
       allow create: if isValidUser(incoming()) && (isAdmin() ||
         (isOwner(uid) && incoming().role in ['client', 'tasker'] &&
-         !incoming().keys().hasAny(['services', 'serviceVerifications'])));
+         !incoming().keys().hasAny(['services', 'serviceVerifications']) &&
+         !incoming().keys().hasAny(adminOnlyAccountFields())));
 
       // Owners edit their own details, but cannot change their role, verification status or
       // wallet, and can only drop service categories (to stop offering one), never add them.
+      // A suspended or closed account can't change its own record at all.
       allow update: if incoming().role == existing().role &&
         (!('services' in incoming()) || (incoming().services is list && incoming().services.size() <= 20)) &&
         (!('fcmToken' in incoming()) || (incoming().fcmToken is string && incoming().fcmToken.size() <= 500)) &&
-        (isAdmin() || (isOwner(uid) &&
+        (isAdmin() || (isOwner(uid) && !isBlockedUser(existing()) &&
           !changedKeys().hasAny(['serviceVerifications', 'isVerified', 'walletBalance']) &&
+          !changedKeys().hasAny(adminOnlyAccountFields()) &&
           (!changedKeys().hasAny(['services']) ||
             (incoming().services is list && incoming().services.hasOnly(existing().get('services', []))))));
     }
@@ -74,7 +91,7 @@ service cloud.firestore {
 
       allow read: if true;
       allow create, update: if isAdmin() || (isOwner(uid) &&
-        owned().role == 'tasker' &&
+        owned().role == 'tasker' && !isBlockedUser(owned()) &&
         incoming().keys().hasOnly(['uid', 'name', 'photo', 'services', 'isOnline', 'updatedAt']) &&
         incoming().uid == uid &&
         incoming().get('name', '') is string && incoming().get('name', '').size() <= 100 &&
@@ -124,7 +141,7 @@ service cloud.firestore {
 
       allow read: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
       allow create, update: if isAdmin() || (isSignedIn() &&
-        incoming().uid == request.auth.uid &&
+        incoming().uid == request.auth.uid && !callerIsBlocked() &&
         incoming().serviceId is string && incoming().serviceId.size() <= 100 &&
         verificationId == request.auth.uid + '_' + incoming().serviceId &&
         incoming().status == 'pending' &&
@@ -166,8 +183,9 @@ service cloud.firestore {
         return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
       }
 
+      // A provider in good standing: suspended or closed ones can't browse or take requests.
       function isTasker() {
-        return isSignedIn() && callerProfile().role == 'tasker';
+        return isSignedIn() && callerProfile().role == 'tasker' && !isBlockedUser(callerProfile());
       }
 
       function isValidRequest(data) {
@@ -271,7 +289,7 @@ service cloud.firestore {
       }
 
       allow create: if isSignedIn() &&
-        incoming().clientId == request.auth.uid &&
+        incoming().clientId == request.auth.uid && !callerIsBlocked() &&
         incoming().status == 'pending' &&
         isValidRequest(incoming()) &&
         incoming().get('serviceCategory', '') in categories() &&
@@ -351,7 +369,7 @@ service cloud.firestore {
 
         allow read: if isAdmin() || isClient() || isProvider();
 
-        allow create: if
+        allow create: if !callerIsBlocked() &&
           task().status in ['accepted', 'assigned', 'in-progress', 'awaiting-confirmation'] &&
           ((isClient() && request.resource.data.senderRole == 'client') ||
            (isProvider() && request.resource.data.senderRole == 'provider')) &&
@@ -464,7 +482,7 @@ service cloud.firestore {
           d.status == 'new' &&
           d.timestamp == request.time;
       }
-      allow create: if isSignedIn() && isValidComplaint(incoming());
+      allow create: if isSignedIn() && !callerIsBlocked() && isValidComplaint(incoming());
       allow read: if isSignedIn() && (resource.data.reporterId == request.auth.uid || resource.data.targetId == request.auth.uid || isAdmin());
       allow update: if isAdmin();
     }

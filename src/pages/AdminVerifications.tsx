@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ChevronLeft, CheckCircle2, XCircle, FileText, ShieldCheck } from 'lucide-react';
 import { arrayRemove, arrayUnion, collection, doc, getDoc, onSnapshot, serverTimestamp, writeBatch, deleteField } from 'firebase/firestore';
 import { toast } from 'sonner';
@@ -7,6 +7,7 @@ import { auth, db } from '../firebase';
 import { ServiceVerification, ServiceVerificationDoc } from '../types';
 import { VERIFICATIONS, categoryForService } from '../lib/verificationService';
 import { PROVIDER_PROFILES } from '../lib/providerProfile';
+import { isBlockedAccount } from '../lib/accountStatus';
 
 /**
  * Admin review of provider verification documents (admin site only).
@@ -15,12 +16,13 @@ import { PROVIDER_PROFILES } from '../lib/providerProfile';
  */
 
 type Row = ServiceVerification & { id: string; uid: string; providerName?: string };
-type Filter = 'pending' | 'verified' | 'rejected';
+type Filter = 'pending' | 'verified' | 'rejected' | 'all';
 
 const FILTERS: { id: Filter; label: string }[] = [
   { id: 'pending', label: 'Waiting for review' },
   { id: 'verified', label: 'Approved' },
   { id: 'rejected', label: 'Rejected' },
+  { id: 'all', label: 'All' },
 ];
 
 const when = (iso?: string) => (iso ? new Date(iso).toLocaleString() : '');
@@ -57,7 +59,10 @@ function DocPreview({ label, file }: { label: string; file?: ServiceVerification
 export default function AdminVerifications() {
   const [rows, setRows] = useState<Row[]>([]);
   const [loaded, setLoaded] = useState(false);
-  const [filter, setFilter] = useState<Filter>('pending');
+  // Opened from Accounts for one provider: ?uid=<their id>, and &show=all for every status.
+  const [params, setParams] = useSearchParams();
+  const onlyUid = params.get('uid');
+  const [filter, setFilter] = useState<Filter>(params.get('show') === 'all' ? 'all' : 'pending');
   const [busyId, setBusyId] = useState<string | null>(null);
 
   useEffect(
@@ -80,17 +85,20 @@ export default function AdminVerifications() {
   const shown = useMemo(
     () =>
       rows
-        .filter((r) => r.status === filter)
+        .filter((r) => !onlyUid || r.uid === onlyUid)
+        .filter((r) => filter === 'all' || r.status === filter)
         .sort((a, b) => (b.submittedAt || '').localeCompare(a.submittedAt || '')),
-    [rows, filter],
+    [rows, filter, onlyUid],
   );
   const counts = useMemo(() => {
-    const c: Record<Filter, number> = { pending: 0, verified: 0, rejected: 0 };
+    const c: Record<Filter, number> = { pending: 0, verified: 0, rejected: 0, all: 0 };
     rows.forEach((r) => {
+      if (onlyUid && r.uid !== onlyUid) return;
+      c.all++;
       if (r.status in c) c[r.status as Filter]++;
     });
     return c;
-  }, [rows]);
+  }, [rows, onlyUid]);
 
   const reviewer = () => auth.currentUser?.email || 'admin';
 
@@ -112,16 +120,19 @@ export default function AdminVerifications() {
         rejectionReason: deleteField(),
       });
       batch.update(doc(db, 'users', row.uid), { services: arrayUnion(category) });
-      batch.set(
-        doc(db, PROVIDER_PROFILES, row.uid),
-        {
-          uid: row.uid,
-          name: String(user.displayName || 'Provider').slice(0, 100),
-          services: arrayUnion(category),
-          updatedAt: serverTimestamp(),
-        },
-        { merge: true },
-      );
+      // A suspended provider stays hidden from clients until reactivated (Accounts page).
+      if (!isBlockedAccount(user)) {
+        batch.set(
+          doc(db, PROVIDER_PROFILES, row.uid),
+          {
+            uid: row.uid,
+            name: String(user.displayName || 'Provider').slice(0, 100),
+            services: arrayUnion(category),
+            updatedAt: serverTimestamp(),
+          },
+          { merge: true },
+        );
+      }
       await batch.commit();
       toast.success(`Approved. ${row.providerName || 'The provider'} can now take ${category} jobs.`);
     } catch (err) {
@@ -180,8 +191,18 @@ export default function AdminVerifications() {
           Providers can only take jobs in a category after you approve their documents here.
         </p>
 
+        {onlyUid && (
+          <div className="flex flex-wrap items-center gap-2 mb-3 text-xs text-rich-black/70">
+            <span className="px-3 py-1.5 rounded-lg bg-accent-gold/15 border border-accent-gold font-semibold">
+              One provider: {rows.find((r) => r.uid === onlyUid)?.providerName || onlyUid}
+            </span>
+            <button onClick={() => setParams({})} className="underline font-semibold">Show every provider</button>
+            <Link to="/admin-accounts" className="underline font-semibold">Back to Accounts</Link>
+          </div>
+        )}
+
         <div className="flex flex-wrap gap-2 mb-5">
-          {FILTERS.map((f) => (
+          {FILTERS.filter((f) => f.id !== 'all' || onlyUid).map((f) => (
             <button
               key={f.id}
               onClick={() => setFilter(f.id)}
