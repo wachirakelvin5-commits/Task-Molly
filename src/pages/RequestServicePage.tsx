@@ -6,14 +6,15 @@ import {
   Calendar, 
   Send, 
   User, 
-  Phone, 
   ArrowRight,
   Clock
 } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { auth } from '../firebase';
-import { TIME_SLOTS, buildRequestPayload, localIsoDate, submitServiceRequest } from '../lib/requestForm';
+import { clockTime, type Meridiem } from '../lib/clockTime';
+import { buildRequestPayload, localIsoDate, submitServiceRequest } from '../lib/requestForm';
 import HandoverPicker from '../components/HandoverPicker';
+import TimeEntry from '../components/TimeEntry';
 import type { Handover } from '../lib/tailoring';
 import { toast } from 'sonner';
 import { savePendingRequest } from '../lib/pendingRequestService';
@@ -46,7 +47,6 @@ export default function RequestServicePage({ initialServiceId, isModal = false, 
 
   // Form Fields for Client Information (NO AMOUNT)
   const [clientName, setClientName] = useState('');
-  const [clientPhone, setClientPhone] = useState('');
   
   // Uber-like location autocomplete state
   const [locationData, setLocationData] = useState<LocationSelection>({
@@ -60,7 +60,8 @@ export default function RequestServicePage({ initialServiceId, isModal = false, 
 
   // Schedule Date (ASAP removed, schedule date kept)
   const [scheduledDate, setScheduledDate] = useState(() => localIsoDate());
-  const [scheduledTimeSlot, setScheduledTimeSlot] = useState<string>(TIME_SLOTS[0]);
+  const [time, setTime] = useState('');
+  const [meridiem, setMeridiem] = useState<Meridiem | null>(null);
   // Tailoring only: how the garments get to and from the tailor.
   const [handover, setHandover] = useState<Handover>('drop_off');
 
@@ -71,7 +72,6 @@ export default function RequestServicePage({ initialServiceId, isModal = false, 
     const currentUser = auth.currentUser;
     if (currentUser) {
       if (currentUser.displayName) setClientName(currentUser.displayName);
-      if (currentUser.phoneNumber) setClientPhone(currentUser.phoneNumber);
     }
   }, []);
 
@@ -121,11 +121,6 @@ export default function RequestServicePage({ initialServiceId, isModal = false, 
       return;
     }
 
-    if (!clientPhone.trim()) {
-      toast.error('Please enter your M-Pesa phone number');
-      return;
-    }
-
     if (!locationData.fullAddress.trim() && !locationData.specificAddress.trim()) {
       toast.error('Please search and select your location in Nairobi');
       return;
@@ -141,13 +136,19 @@ export default function RequestServicePage({ initialServiceId, isModal = false, 
       return;
     }
 
+    const scheduledTimeSlot = clockTime(time, meridiem);
+    if (!scheduledTimeSlot) {
+      toast.error(clockTime(time, 'AM') ? 'Please choose AM or PM' : 'Please type a time from 1:00 to 12:59, e.g. 9:30');
+      return;
+    }
+
     setIsSubmitting(true);
 
     const requestPayload = buildRequestPayload({
       service: selectedService,
       customTitle: customTaskTitle,
       clientName,
-      clientPhone,
+      clientPhone: auth.currentUser?.phoneNumber || undefined,
       location: locationData,
       unitOrApartment,
       description: taskDescription,
@@ -398,29 +399,7 @@ export default function RequestServicePage({ initialServiceId, isModal = false, 
                   />
                 </div>
 
-                {/* 2. MPESA PHONE NUMBER */}
-                <div>
-                  <label className="block text-xs font-black uppercase tracking-wider text-rich-black/80 mb-1 flex items-center justify-between">
-                    <span className="flex items-center gap-1.5">
-                      <Phone size={14} className="text-accent-gold" />
-                      <span>M-Pesa Phone Number</span>
-                      <span className="text-accent-gold">*</span>
-                    </span>
-                    <span className="text-[10px] font-bold text-accent-gold uppercase tracking-wider">
-                      For Provider Contact & Verification
-                    </span>
-                  </label>
-                  <input
-                    type="tel"
-                    required
-                    value={clientPhone}
-                    onChange={(e) => setClientPhone(e.target.value)}
-                    placeholder="0712 345 678 or +254 712 345 678"
-                    className="w-full p-3 bg-primary-bg/40 border border-warm-gray rounded-2xl text-xs sm:text-sm text-rich-black font-mono placeholder:text-rich-black/40 focus:outline-none focus:border-accent-gold focus:ring-2 focus:ring-accent-gold/20 transition-all font-medium"
-                  />
-                </div>
-
-                {/* 3. CLIENT LOCATION - UBER-LIKE AUTOCOMPLETE */}
+                {/* 2. CLIENT LOCATION - UBER-LIKE AUTOCOMPLETE */}
                 <div>
                   <label className="block text-xs font-black uppercase tracking-wider text-rich-black/80 mb-1">
                     Client Location in Nairobi <span className="text-accent-gold">*</span>
@@ -434,7 +413,7 @@ export default function RequestServicePage({ initialServiceId, isModal = false, 
                   />
                 </div>
 
-                {/* 4. DESCRIPTION BOX */}
+                {/* 3. DESCRIPTION BOX */}
                 <div>
                   <label className="block text-xs font-black uppercase tracking-wider text-rich-black/80 mb-1 flex items-center justify-between">
                     <span>Task Description & Requirements</span>
@@ -454,7 +433,7 @@ export default function RequestServicePage({ initialServiceId, isModal = false, 
                   <HandoverPicker value={handover} onChange={setHandover} />
                 )}
 
-                {/* 5. SCHEDULE DATE & TIME (ASAP removed, schedule date kept) */}
+                {/* 4. SCHEDULE DATE & TIME (ASAP removed, schedule date kept) */}
                 <div className="space-y-2.5">
                   <label className="block text-xs font-black uppercase tracking-wider text-rich-black/80 flex items-center gap-1.5">
                     <Calendar size={14} className="text-accent-gold" />
@@ -507,17 +486,11 @@ export default function RequestServicePage({ initialServiceId, isModal = false, 
                     <div>
                       <label className="block text-[10px] font-bold text-rich-black/60 uppercase mb-1 flex items-center gap-1">
                         <Clock size={11} className="text-accent-gold" />
-                        <span>Arrival Time Slot</span>
+                        <span>Arrival Time</span>
                       </label>
-                      <select
-                        value={scheduledTimeSlot}
-                        onChange={(e) => setScheduledTimeSlot(e.target.value)}
-                        className="w-full p-3 bg-primary-bg/40 border border-warm-gray rounded-2xl text-xs sm:text-sm text-rich-black focus:outline-none focus:border-accent-gold cursor-pointer font-medium"
-                      >
-                        {TIME_SLOTS.map(slot => (
-                          <option key={slot} value={slot}>{slot}</option>
-                        ))}
-                      </select>
+                      <div className="w-full px-3 py-2 min-h-[46px] flex items-center bg-primary-bg/40 border border-warm-gray rounded-2xl text-xs sm:text-sm focus-within:border-accent-gold">
+                        <TimeEntry time={time} onTimeChange={setTime} meridiem={meridiem} onMeridiemChange={setMeridiem} />
+                      </div>
                     </div>
                   </div>
                 </div>
