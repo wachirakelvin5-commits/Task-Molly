@@ -13,7 +13,6 @@ import { jsPDF } from 'jspdf';
 import 'jspdf-autotable';
 import { getPendingRequest, finalizePendingRequest as syncPendingRequestService } from '../lib/pendingRequestService';
 import {
-  REQUEST_EXPIRY_MS,
   cancelRequest,
   confirmCompletion,
   confirmHandover,
@@ -39,13 +38,6 @@ const EMPTY_MESSAGES: Record<TaskTab, string> = {
   ongoing: 'No ongoing tasks. Jobs move here once you confirm a pro.',
   history: 'No completed or cancelled tasks yet.',
 };
-
-function formatRemaining(ms: number): string {
-  const minutes = Math.max(1, Math.round(ms / 60000));
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  return h ? `${h}h ${m}m` : `${m}m`;
-}
 
 interface ClientTasksProps {
   user: UserProfile;
@@ -179,8 +171,7 @@ export default function ClientTasks({ user }: ClientTasksProps) {
       case 'pending': {
         if (isRequestExpired(request, now)) {
           return (
-            <RequestCard fill layout="new" key={request.id} request={request} priceField="clientPrice" badge="Expired"
-              ribbonDetail="Repost to show it to pros again">
+            <RequestCard fill layout="new" key={request.id} request={request} priceField="clientPrice" badge="Expired">
               <CardButton variant="primary" disabled={busy} onClick={() => runAction(request.id, () => repostRequest(request.id), 'Reposted – pros can see it again')}>
                 Repost
               </CardButton>
@@ -188,19 +179,15 @@ export default function ClientTasks({ user }: ClientTasksProps) {
             </RequestCard>
           );
         }
-        const posted = toDate(request.postedAt) || toDate(request.createdAt);
-        const remaining = posted ? formatRemaining(posted.getTime() + REQUEST_EXPIRY_MS - now) : null;
         return (
-          <RequestCard fill layout="new" key={request.id} request={request} priceField="clientPrice"
-            ribbonDetail={remaining ? `${remaining} left` : undefined}>
+          <RequestCard fill layout="new" key={request.id} request={request} priceField="clientPrice">
             <CardButton variant="danger" disabled={busy} onClick={() => handleCancel(request)}>Cancel request</CardButton>
           </RequestCard>
         );
       }
       case 'accepted':
         return (
-          <RequestCard fill layout="new" key={request.id} request={request} priceField="clientPrice"
-            ribbonDetail={request.clientPrice ? `${pro} · KES ${Number(request.clientPrice).toLocaleString()}` : pro}>
+          <RequestCard fill layout="new" key={request.id} request={request} priceField="clientPrice">
             <CardButton variant="primary" disabled={busy} onClick={() => runAction(request.id, () => confirmProvider(request.id), `${pro} confirmed – moved to Ongoing`)}>
               Confirm {pro}
             </CardButton>
