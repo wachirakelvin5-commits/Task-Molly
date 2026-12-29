@@ -167,7 +167,7 @@ export default function App() {
                 path="/my-services" 
                 element={user ? <ProviderMyServices user={user} /> : <Navigate to="/auth" />} 
               />
-              {/* task-molly premium: the concierge placard (opened from the pen icon) */}
+              {/* task-molly premium: the concierge placard (opened from "Premium" in the top bar) */}
               <Route path="/premium" element={<PremiumPage />} />
               <Route path="/providers" element={<Navigate to="/premium" replace />} />
               {/* The old Socket.IO chat page is gone; task chat lives on each task (src/lib/taskChat.ts). */}

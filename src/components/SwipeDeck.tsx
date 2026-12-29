@@ -2,7 +2,7 @@ import { ReactNode, useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 /**
- * One item per screen, swiped right to left like the Open Forum feed.
+ * One item per screen, swiped right to left.
  * The counter pill (1 / 3 with arrows) and the dots show there is more to swipe to.
  */
 export default function SwipeDeck({ items, resetKey }: { items: ReactNode[]; resetKey?: string }) {
