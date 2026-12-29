@@ -1,5 +1,5 @@
 import { ReactNode, useState } from 'react';
-import { Briefcase, Clock, Droplet, Hammer, MapPin, MessageSquare, Scissors, Shirt, Sparkles, Truck, Zap } from 'lucide-react';
+import { Briefcase, CalendarClock, Clock, Droplet, Hammer, MapPin, MessageSquare, Scissors, Shirt, Sparkles, Truck, Zap } from 'lucide-react';
 import { auth } from '../firebase';
 import { CLIENT_SERVICE_CHARGE_KES, RequestStatus, STATUS_LABELS, showsServiceCharge, getServiceCategory, providerTakeHome, quotedPrice, toDate } from '../lib/serviceRequests';
 import { chatRole } from '../lib/taskChat';
@@ -17,21 +17,23 @@ const CATEGORY_ICONS: Record<string, typeof Briefcase> = {
   'Tailoring & Alterations': Scissors,
 };
 
+// Ribbon and badge colours, all from the brand's gold, sand and black, warmed or cooled to tell stages apart.
 export const STATUS_STYLES: Record<RequestStatus, string> = {
-  pending: 'bg-amber-50 text-amber-700 border-amber-200',
-  accepted: 'bg-blue-50 text-blue-700 border-blue-200',
-  assigned: 'bg-indigo-50 text-indigo-700 border-indigo-200',
-  'in-progress': 'bg-emerald-50 text-emerald-700 border-emerald-200',
-  'awaiting-confirmation': 'bg-purple-50 text-purple-700 border-purple-200',
-  completed: 'bg-neutral-100 text-rich-black/70 border-warm-gray',
-  cancelled: 'bg-red-50 text-red-600 border-red-200',
+  pending: 'bg-[#F5EBDA] text-[#7A5F36] border-[#E3D2B4]', // honey sand
+  accepted: 'bg-[#E8D6B8] text-[#5E4521] border-[#D3BB93]', // deep sand
+  assigned: 'bg-[#7D6544] text-[#FFF9EF] border-[#7D6544]', // bronze
+  'in-progress': 'bg-[#1E1E1E] text-[#D9C29A] border-[#1E1E1E]', // black and gold
+  'awaiting-confirmation': 'bg-[#F3DCCB] text-[#87431F] border-[#E2BFA6]', // terracotta: needs the client
+  completed: 'bg-[#E6E9DA] text-[#4D5A35] border-[#CED4BA]', // olive
+  cancelled: 'bg-[#F2DEDA] text-[#8A3A30] border-[#E0BFB8]', // clay red
 };
+const BADGE_STYLE = 'bg-[#EFEAE1] text-[#665A47] border-warm-gray';
 
 interface RequestCardProps {
   request: any;
   /** Whose view this is: the client sees the job price, the provider also sees what they keep. */
   priceField: 'clientPrice' | 'providerPrice';
-  /** Overrides the status badge text, e.g. "Expired". */
+  /** Overrides the status badge text, e.g. "Issue reported". */
   badge?: string;
   /** One-line explanation of where the request stands and what happens next. */
   note?: ReactNode;
@@ -40,7 +42,7 @@ interface RequestCardProps {
   fill?: boolean;
   /**
    * 'new' is the New-tasks layout: the status runs as a ribbon across the top, the task name
-   * stays on one line, then location, a description box that takes the free space, and the
+   * stays on one line, then location, the scheduled time, a description box that takes the free space, and the
    * service charge just above the buttons. Once the job is under way, the buttons sit one per row
    * with the message button last.
    */
@@ -91,8 +93,9 @@ export default function RequestCard({ request, priceField, badge, note, children
   );
   const messageButton = (
     <CardButton onClick={() => setChatOpen(true)}>
-      <span className="inline-flex items-center gap-1.5">
-        <MessageSquare size={13} /> Message {role === 'client' ? 'provider' : 'client'}
+      <span className="inline-flex max-w-full items-center gap-1.5">
+        <MessageSquare size={13} className="shrink-0" />
+        <span className="truncate">Message {role === 'client' ? request.providerName || 'provider' : 'client'}</span>
       </span>
     </CardButton>
   );
@@ -108,7 +111,9 @@ export default function RequestCard({ request, priceField, badge, note, children
 
   if (layout === 'new') {
     const underWay = ['assigned', 'in-progress', 'awaiting-confirmation'].includes(status);
-    const statusText = badge || STATUS_LABELS[status] || status;
+    // New tasks only ever say "Waiting for a pro", also once a pro has accepted; the buttons then name them.
+    const ribbonStatus = status === 'accepted' ? 'pending' : status;
+    const statusText = badge || STATUS_LABELS[ribbonStatus] || status;
     return (
       <div
         data-testid="request-card"
@@ -119,13 +124,13 @@ export default function RequestCard({ request, priceField, badge, note, children
         {/* Status ribbon tied across the top of the card */}
         <div
           data-testid="status-ribbon"
-          className={`px-5 py-2 border-b text-[10px] font-black uppercase tracking-wider flex items-center gap-2 shrink-0 ${ribbonDetail ? 'justify-between' : 'justify-center'} ${badge ? 'bg-neutral-100 text-rich-black/50 border-warm-gray' : STATUS_STYLES[status]}`}
+          className={`px-5 py-2 border-b text-[10px] font-black uppercase tracking-wider flex items-center gap-2 shrink-0 ${ribbonDetail ? 'justify-between' : 'justify-center'} ${badge ? BADGE_STYLE : STATUS_STYLES[ribbonStatus]}`}
         >
           <span className="truncate">{statusText}</span>
           {ribbonDetail && <span className="shrink-0 normal-case tracking-normal font-bold opacity-80">{ribbonDetail}</span>}
         </div>
 
-        <div className={`p-5 flex flex-col gap-3 ${fill ? 'flex-1 min-h-0 overflow-y-auto no-scrollbar' : ''}`}>
+        <div className={`px-5 py-4 flex flex-col gap-2.5 ${fill ? 'flex-1 min-h-0 overflow-y-auto no-scrollbar' : ''}`}>
           <div className="flex items-center gap-3 shrink-0">
             <div className="w-10 h-10 rounded-2xl bg-primary-bg flex items-center justify-center text-accent-gold border border-warm-gray/60 shrink-0">
               <Icon size={18} />
@@ -139,9 +144,15 @@ export default function RequestCard({ request, priceField, badge, note, children
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 min-w-0 shrink-0 text-[12px] text-rich-black/70">
-            <MapPin size={14} className="text-accent-gold shrink-0" />
-            <span className="truncate">{contact?.address || request.location || 'Nairobi'}</span>
+          <div className="flex flex-col gap-1.5 shrink-0 text-[12px] text-rich-black/70">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <MapPin size={14} className="text-accent-gold shrink-0" />
+              <span className="truncate">{contact?.address || request.location || 'Nairobi'}</span>
+            </div>
+            <div className="flex items-center gap-1.5 min-w-0" data-testid="scheduled-time">
+              <CalendarClock size={14} className="text-accent-gold shrink-0" aria-label="Scheduled for" />
+              <span className="truncate">{request.scheduledTime || request.urgency || 'Time not set'}</span>
+            </div>
           </div>
 
           {underWay && tailoringChips}
@@ -195,7 +206,7 @@ export default function RequestCard({ request, priceField, badge, note, children
           </span>
           <h3 className="text-sm font-bold text-rich-black leading-snug break-words">{request.serviceType || 'Service request'}</h3>
         </div>
-        <span className={`shrink-0 px-2.5 py-1 rounded-full border text-[9px] font-black uppercase tracking-wider ${badge ? 'bg-neutral-100 text-rich-black/50 border-warm-gray' : STATUS_STYLES[status]}`}>
+        <span className={`shrink-0 px-2.5 py-1 rounded-full border text-[9px] font-black uppercase tracking-wider ${badge ? BADGE_STYLE : STATUS_STYLES[status]}`}>
           {badge || STATUS_LABELS[status] || status}
         </span>
       </div>

@@ -5,6 +5,8 @@ import { useNavigate } from 'react-router-dom';
 import { auth } from '../firebase';
 import { clockTime, type Meridiem } from '../lib/clockTime';
 import { buildRequestPayload, localIsoDate, submitServiceRequest } from '../lib/requestForm';
+import { requestToForm } from '../lib/editRequest';
+import type { RequestContact } from '../lib/requestContact';
 import HandoverPicker from './HandoverPicker';
 import TimeEntry from './TimeEntry';
 import type { Handover } from '../lib/tailoring';
@@ -29,6 +31,8 @@ interface TaskRequestModalProps {
   premium?: boolean;
   /** 'modal' (default): a pop-up over the page. 'page': fills the page it's on (the Premium page). */
   layout?: 'modal' | 'page';
+  /** Re-edit: an open request to change. The form opens filled in, on the details step. */
+  editing?: { request: Record<string, any>; contact: RequestContact | null };
 }
 
 // The request journey: choose a service → make it yours (tailored services) →
@@ -56,52 +60,55 @@ function startLabel(isoDate: string): string {
 }
 
 export default function TaskRequestModal({
-  onClose, initialService, initialDescription = '', premium = false, layout = 'modal',
+  onClose, initialService, initialDescription = '', premium: premiumRequest = false, layout = 'modal', editing,
 }: TaskRequestModalProps) {
   const navigate = useNavigate();
 
+  const [saved] = useState(() => (editing ? requestToForm(editing.request, editing.contact, localIsoDate()) : null));
+  const premium = premiumRequest || !!saved?.premiumMonths;
+
   // Find initial service if provided
-  const initialMatch = initialService
+  const initialMatch = saved ? saved.service : initialService
     ? findService(initialService)
       || REQUEST_SERVICES.find(s => s.name.toLowerCase().includes(initialService.toLowerCase()))
       || null
     : null;
 
-  const [step, setStep] = useState<Step>(() => (initialMatch ? stepsFor(initialMatch.id, premium)[1] : 'selection'));
+  const [step, setStep] = useState<Step>(() => (saved ? 'client-info' : initialMatch ? stepsFor(initialMatch.id, premium)[1] : 'selection'));
   const [selectedService, setSelectedService] = useState<ServiceItem | null>(initialMatch);
   // "Make it yours" choices and notes; premium plan length.
-  const [preferences, setPreferences] = useState<Preferences>({});
-  const [tailorNotes, setTailorNotes] = useState('');
-  const [premiumMonths, setPremiumMonths] = useState<PremiumMonths>(3);
-  const [customTaskTitle, setCustomTaskTitle] = useState('');
+  const [preferences, setPreferences] = useState<Preferences>(saved?.preferences ?? {});
+  const [tailorNotes, setTailorNotes] = useState(saved?.notes ?? '');
+  const [premiumMonths, setPremiumMonths] = useState<PremiumMonths>(saved?.premiumMonths ?? 3);
+  const [customTaskTitle, setCustomTaskTitle] = useState(saved?.customTitle ?? '');
   const [searchQuery, setSearchQuery] = useState('');
 
   // Form Fields for Client Information (NO AMOUNT)
-  const [clientName, setClientName] = useState('');
+  const [clientName, setClientName] = useState(saved?.clientName ?? '');
   
   // Uber-like location autocomplete state
-  const [locationData, setLocationData] = useState<LocationSelection>({
+  const [locationData, setLocationData] = useState<LocationSelection>(saved?.location ?? {
     fullAddress: '',
     neighborhood: 'Kilimani',
     specificAddress: ''
   });
-  const [unitOrApartment, setUnitOrApartment] = useState('');
+  const [unitOrApartment, setUnitOrApartment] = useState(saved?.unitOrApartment ?? '');
 
-  const [taskDescription, setTaskDescription] = useState(initialDescription);
+  const [taskDescription, setTaskDescription] = useState(saved?.description ?? initialDescription);
 
   // Scheduling (ASAP removed, schedule date kept)
-  const [scheduledDate, setScheduledDate] = useState(() => localIsoDate());
-  const [time, setTime] = useState('');
-  const [meridiem, setMeridiem] = useState<Meridiem | null>(null);
+  const [scheduledDate, setScheduledDate] = useState(() => saved?.scheduledDate ?? localIsoDate());
+  const [time, setTime] = useState(saved?.time ?? '');
+  const [meridiem, setMeridiem] = useState<Meridiem | null>(saved?.meridiem ?? null);
   // Tailoring only: how the garments get to and from the tailor.
-  const [handover, setHandover] = useState<Handover>('drop_off');
+  const [handover, setHandover] = useState<Handover>(saved?.handover ?? 'drop_off');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Autofill client info if logged in
   useEffect(() => {
     const currentUser = auth.currentUser;
     if (currentUser) {
-      if (currentUser.displayName) setClientName(currentUser.displayName);
+      if (currentUser.displayName && !saved?.clientName) setClientName(currentUser.displayName);
     }
   }, []);
 
@@ -173,7 +180,7 @@ export default function TaskRequestModal({
         service: selectedService,
         customTitle: customTaskTitle,
         clientName,
-        clientPhone: auth.currentUser?.phoneNumber || undefined,
+        clientPhone: auth.currentUser?.phoneNumber || saved?.clientPhone,
         location: locationData,
         unitOrApartment,
         description: composeDescription({
@@ -189,7 +196,29 @@ export default function TaskRequestModal({
         handover,
       }),
       ...journeyFields(selectedService.id, preferences, premium ? premiumMonths : null),
+      // Re-edit keeps what the form doesn't ask for: a guide budget, and the request's own name
+      // (e.g. a concierge request) unless they changed the task.
+      ...(editing && Number(editing.request.budget) > 0 ? { budget: Number(editing.request.budget) } : {}),
+      ...(editing && selectedService.id !== 'other' && selectedService.id === saved?.service.id
+        ? { title: editing.request.serviceType, serviceType: editing.request.serviceType }
+        : {}),
     };
+
+    if (editing) {
+      try {
+        const { id, taskNumber, rejectedProviderIds } = editing.request;
+        await submitServiceRequest(requestPayload, { location: locationData, unit: unitOrApartment }, { id, taskNumber, rejectedProviderIds });
+        toast.success('Changes saved. Pros can see your updated request.');
+        onClose();
+      } catch (error) {
+        // Nothing was changed, so keep the form open with what they typed.
+        console.error('Error saving the edited request:', error);
+        toast.error('Your changes were not saved. A pro may have just accepted this task; check it and try again.');
+      } finally {
+        setIsSubmitting(false);
+      }
+      return;
+    }
 
     try {
       const outcome = await submitServiceRequest(requestPayload, { location: locationData, unit: unitOrApartment });
@@ -614,7 +643,7 @@ export default function TaskRequestModal({
                       ) : (
                         <>
                           <Send size={14} className="text-accent-gold" />
-                          <span>Ask Molly</span>
+                          <span>{editing ? 'Save changes' : 'Ask Molly'}</span>
                           <ArrowRight size={14} className="text-accent-gold" />
                         </>
                       )}

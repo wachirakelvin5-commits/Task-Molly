@@ -38,8 +38,16 @@ function toNumber(value: any): number {
  * Creates a pending request owned by `clientId`. Returns the new document id.
  * Every provider can read the request, so the phone number and exact address are saved beside it in
  * a private record (see requestContact.ts). Both are saved, or neither.
+ *
+ * `replaces` is the open request this one is an edited copy of. It is removed in the same save, so
+ * the edit fails as a whole if a provider accepted it meanwhile. (A copy, because the rules only
+ * let a client change the description of a posted request.)
  */
-export async function createServiceRequest(clientId: string, request: NewServiceRequest): Promise<string> {
+export async function createServiceRequest(
+  clientId: string,
+  request: NewServiceRequest,
+  replaces?: { id: string; taskNumber?: unknown; rejectedProviderIds?: unknown }
+): Promise<string> {
   const { contact, publicFields } = splitContact(request);
   const { budget, clientPrice, providerPrice, location, description, ...rest } = publicFields;
   const budgetNum = toNumber(budget) || toNumber(clientPrice);
@@ -76,12 +84,16 @@ export async function createServiceRequest(clientId: string, request: NewService
     createdAt: serverTimestamp(),
     postedAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
+    // An edited request keeps its number, and isn't offered again to pros the client turned down.
+    ...(typeof replaces?.taskNumber === 'number' ? { taskNumber: replaces.taskNumber } : {}),
+    ...(Array.isArray(replaces?.rejectedProviderIds) ? { rejectedProviderIds: replaces.rejectedProviderIds } : {}),
   };
   const save = async (privateDetails: RequestContact | null) => {
     const batch = writeBatch(db);
     const ref = doc(collection(db, 'serviceRequests'));
     batch.set(ref, record);
     if (privateDetails) batch.set(doc(db, 'serviceRequests', ref.id, ...CONTACT_PATH), privateDetails);
+    if (replaces) batch.delete(doc(db, 'serviceRequests', replaces.id));
     await batch.commit();
     return ref.id;
   };
@@ -185,9 +197,4 @@ export function reportIssue(requestId: string) {
 
 export function cancelRequest(requestId: string) {
   return update(requestId, { status: 'cancelled', cancelledAt: serverTimestamp() });
-}
-
-/** Re-offers an expired pending request to providers for another expiry window. */
-export function repostRequest(requestId: string) {
-  return update(requestId, { postedAt: serverTimestamp() });
 }

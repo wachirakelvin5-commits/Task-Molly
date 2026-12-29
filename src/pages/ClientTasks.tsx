@@ -5,6 +5,9 @@ import { auth, db, handleFirestoreError, OperationType } from '../firebase';
 import { useNavigate } from 'react-router-dom';
 import ComplaintModal from '../components/ComplaintModal';
 import CreateRequestModal from '../components/CreateRequestModal';
+import TaskRequestModal from '../components/TaskRequestModal';
+import { fetchOwnContact } from '../hooks/useRequestContact';
+import type { RequestContact } from '../lib/requestContact';
 import RequestCard, { CardButton } from '../components/RequestCard';
 import HistoryCard from '../components/HistoryCard';
 import SwipeDeck from '../components/SwipeDeck';
@@ -19,9 +22,7 @@ import {
   confirmCompletion,
   confirmHandover,
   confirmProvider,
-  isRequestExpired,
   rejectProvider,
-  repostRequest,
   reportIssue,
   toDate,
 } from '../lib/serviceRequests';
@@ -54,13 +55,7 @@ export default function ClientTasks({ user }: ClientTasksProps) {
   const [complaintJob, setComplaintJob] = useState<any>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [isSyncing, setIsSyncing] = useState(false);
-  const [now, setNow] = useState(Date.now());
-
-  // Re-evaluate expiry countdowns every minute.
-  useEffect(() => {
-    const interval = setInterval(() => setNow(Date.now()), 60000);
-    return () => clearInterval(interval);
-  }, []);
+  const [editing, setEditing] = useState<{ request: any; contact: RequestContact | null } | null>(null);
 
   // A request filled in before login is posted once the user lands here signed in.
   useEffect(() => {
@@ -121,6 +116,19 @@ export default function ClientTasks({ user }: ClientTasksProps) {
     }
   };
 
+  // Opens the request form filled in with this request. Saving also puts it back in front of pros.
+  const handleEdit = async (request: any) => {
+    setBusyId(request.id);
+    try {
+      setEditing({ request, contact: await fetchOwnContact(request) });
+    } catch (err) {
+      console.error('Could not load the request to edit:', err);
+      toast.error('Could not open this request. Please check your connection and try again.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const handleCancel = (request: any) => {
     if (!window.confirm(`Cancel your ${request.serviceType} request?`)) return;
     runAction(request.id, () => cancelRequest(request.id), 'Request cancelled');
@@ -170,23 +178,13 @@ export default function ClientTasks({ user }: ClientTasksProps) {
     const pro = request.providerName || 'Your pro';
 
     switch (request.status) {
-      case 'pending': {
-        if (isRequestExpired(request, now)) {
-          return (
-            <RequestCard fill layout="new" key={request.id} request={request} priceField="clientPrice" badge="Expired">
-              <CardButton variant="primary" disabled={busy} onClick={() => runAction(request.id, () => repostRequest(request.id), 'Reposted – pros can see it again')}>
-                Repost
-              </CardButton>
-              <CardButton variant="danger" disabled={busy} onClick={() => handleCancel(request)}>Cancel</CardButton>
-            </RequestCard>
-          );
-        }
+      case 'pending':
         return (
           <RequestCard fill layout="new" key={request.id} request={request} priceField="clientPrice">
+            <CardButton variant="primary" disabled={busy} onClick={() => handleEdit(request)}>Re-edit</CardButton>
             <CardButton variant="danger" disabled={busy} onClick={() => handleCancel(request)}>Cancel request</CardButton>
           </RequestCard>
         );
-      }
       case 'accepted':
         return (
           <RequestCard fill layout="new" key={request.id} request={request} priceField="clientPrice">
@@ -198,7 +196,7 @@ export default function ClientTasks({ user }: ClientTasksProps) {
             </CardButton>
           </RequestCard>
         );
-      // Ongoing: the same card as New tasks, with each button on its own row above "Message provider".
+      // Ongoing: the same card as New tasks, with each button on its own row above "Message <pro's name>".
       case 'assigned':
         return (
           <RequestCard fill layout="new" key={request.id} request={request} priceField="clientPrice">
@@ -341,6 +339,8 @@ export default function ClientTasks({ user }: ClientTasksProps) {
         reporterRole="client"
         targetId={complaintJob?.providerId || ''}
       />
+
+      {editing && <TaskRequestModal editing={editing} onClose={() => setEditing(null)} />}
 
       <CreateRequestModal
         isOpen={showCreateModal}
