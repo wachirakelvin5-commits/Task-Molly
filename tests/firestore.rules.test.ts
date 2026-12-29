@@ -1041,3 +1041,81 @@ describe('tailoring & alterations', () => {
     await assertSucceeds(updateDoc(doc(db('alice'), REQ), stamp({ status: 'completed', completedAt: serverTimestamp() })));
   });
 });
+
+describe('suspended and closed accounts (admin site → Accounts)', () => {
+  const admin = () => env.authenticatedContext('admin1', { email: 'wachirakelvin5@gmail.com', email_verified: true }).firestore();
+  const suspend = (uid: string, extra: Record<string, any> = {}) =>
+    env.withSecurityRulesDisabled(async (ctx) => {
+      await updateDoc(doc(ctx.firestore(), `users/${uid}`), { suspended: true, suspendReason: 'test', ...extra });
+    });
+
+  test('an admin can suspend, reactivate and close an account', async () => {
+    await assertSucceeds(updateDoc(doc(admin(), 'users/bob'), { suspended: true, suspendedAt: 'x', suspendedBy: 'a', suspendReason: 'r' }));
+    await assertSucceeds(updateDoc(doc(admin(), 'users/bob'), { suspended: deleteField(), suspendedAt: deleteField() }));
+    await assertSucceeds(setDoc(doc(admin(), 'users/alice'), { uid: 'alice', email: '', role: 'client', deleted: true, suspended: true }));
+    await assertSucceeds(deleteDoc(doc(admin(), 'providerProfiles/bob')));
+  });
+
+  test('an admin still cannot change an account role', async () => {
+    await assertFails(setDoc(doc(admin(), 'users/alice'), { uid: 'alice', email: '', role: 'tasker', deleted: true }));
+  });
+
+  test('people cannot suspend, unsuspend or close their own account', async () => {
+    await assertFails(updateDoc(doc(db('bob'), 'users/bob'), { suspended: true }));
+    await assertFails(updateDoc(doc(db('bob'), 'users/bob'), { deleted: true }));
+    await suspend('bob');
+    await assertFails(updateDoc(doc(db('bob'), 'users/bob'), { suspended: false }));
+    await assertFails(updateDoc(doc(db('bob'), 'users/bob'), { suspended: deleteField() }));
+  });
+
+  test('new accounts cannot start with admin-only fields', async () => {
+    await assertFails(setDoc(doc(db('newpro'), 'users/newpro'), { uid: 'newpro', email: 'n@x.com', role: 'tasker', suspended: false }));
+  });
+
+  test('a suspended person cannot edit their own record but can still read it', async () => {
+    await suspend('bob');
+    await assertSucceeds(getDoc(doc(db('bob'), 'users/bob')));
+    await assertFails(updateDoc(doc(db('bob'), 'users/bob'), { displayName: 'Bob K' }));
+  });
+
+  test('a suspended client cannot post a request', async () => {
+    await suspend('alice');
+    await assertFails(setDoc(doc(db('alice'), REQ), newRequest()));
+  });
+
+  test('a closed account cannot post a request', async () => {
+    await suspend('alice', { deleted: true });
+    await assertFails(setDoc(doc(db('alice'), REQ), newRequest()));
+  });
+
+  test('a suspended provider cannot browse or take open requests', async () => {
+    await seed({ status: 'pending' });
+    await assertSucceeds(getDoc(doc(db('dave'), REQ)));
+    await suspend('bob');
+    await assertFails(getDoc(doc(db('bob'), REQ)));
+    await assertFails(accept('bob'));
+    await assertSucceeds(accept('dave'));
+  });
+
+  test('a suspended provider cannot republish their public profile', async () => {
+    await suspend('bob');
+    await assertFails(setDoc(doc(db('bob'), 'providerProfiles/bob'), {
+      uid: 'bob', name: 'Bob', photo: '', services: ['Plumbing & Water'], isOnline: true, updatedAt: serverTimestamp(),
+    }));
+  });
+
+  test('a suspended person cannot send task messages or file complaints', async () => {
+    await seed({ status: 'assigned', providerId: 'bob', providerName: 'Bob' });
+    const message = (uid: string, role: string) => addDoc(collection(db(uid), `${REQ}/messages`), {
+      senderId: uid, senderRole: role, senderName: uid, text: 'hi', timestamp: serverTimestamp(),
+    });
+    await assertSucceeds(message('alice', 'client'));
+    await suspend('alice');
+    await assertFails(message('alice', 'client'));
+    await assertSucceeds(message('bob', 'provider'));
+    await assertFails(addDoc(collection(db('alice'), 'complaints'), {
+      taskId: 'req1', reporterId: 'alice', reporterRole: 'client', targetId: 'bob', reason: 'x', comment: 'y',
+      status: 'new', timestamp: serverTimestamp(),
+    }));
+  });
+});

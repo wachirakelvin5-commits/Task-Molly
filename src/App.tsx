@@ -11,6 +11,8 @@ import { syncProviderProfile } from './lib/providerProfile';
 import { doc, getDoc, getDocFromServer } from 'firebase/firestore';
 import { UserProfile } from './types';
 import { isInstalledApp, homeRouteFor } from './lib/appMode';
+import { isBlockedAccount, type AccountRecord } from './lib/accountStatus';
+import AccountBlockedScreen from './components/AccountBlockedScreen';
 
 // Pages
 import LandingPage from './pages/LandingPage';
@@ -45,6 +47,8 @@ const queryClient = new QueryClient();
 export default function App() {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
+  // Suspended or closed by an admin (src/lib/accountStatus.ts): shown a notice instead of the app.
+  const [blocked, setBlocked] = useState<AccountRecord | null>(null);
 
   const [hideNavbar, setHideNavbar] = useState(false);
 
@@ -73,6 +77,12 @@ export default function App() {
           const userDoc = await getDoc(doc(db, 'users', firebaseUser.uid));
           if (userDoc.exists()) {
             const profile = userDoc.data() as UserProfile;
+            if (isBlockedAccount(profile as AccountRecord)) {
+              setBlocked({ ...(profile as AccountRecord), uid: firebaseUser.uid });
+              setUser(null);
+              return;
+            }
+            setBlocked(null);
             setUser(profile);
             // Keep the public provider profile (what clients can see) in step.
             if (profile.role === 'tasker') {
@@ -83,6 +93,7 @@ export default function App() {
             setUser(null);
           }
         } else {
+          setBlocked(null);
           setUser(null);
         }
       } catch (err) {
@@ -103,6 +114,8 @@ export default function App() {
       </div>
     );
   }
+
+  if (blocked) return <AccountBlockedScreen account={blocked} />;
 
   return (
     <QueryClientProvider client={queryClient}>

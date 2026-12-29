@@ -1,6 +1,7 @@
 # Task Molly Admin (separate website)
 
-The admin dashboard: Today, Live operations, Performance, Money, Complaints and Site analytics.
+The admin dashboard: Today, Live operations, Performance, Money, Complaints, Site analytics,
+Provider verifications and Accounts.
 It's a separate website from the customer/provider app, and the admin screens are only included here.
 
 - Screens: shared from `src/pages/Admin*.tsx` and `src/lib/adminMetrics.ts`.
@@ -27,3 +28,20 @@ npm run build:admin    # output in admin/dist
 
 Every domain the site is served on (the `.pages.dev` address and any custom domain) must be added in
 Firebase console → Authentication → Settings → Authorized domains, or Google sign-in is blocked.
+
+## Accounts page (`/admin-accounts`)
+
+Every service provider and customer, with search and filters. Actions:
+
+- **Review & approve** (providers): opens Provider verifications for that person. Approval is per
+  service, so a provider gains each category when its documents are approved.
+- **Suspend / Reactivate**: sets `suspended` on their user record. They see a "suspended" screen
+  in the app, and `firestore.rules` refuses their new requests, offers, messages, complaints and
+  profile edits. A suspended provider is also taken out of what clients see.
+- **Delete**: refused while they have a task in progress. Otherwise their record is cut down to a
+  stub with no personal details (`deleted: true`, so the same sign-in can't make a new account),
+  their public profile and verification documents are deleted and their open requests cancelled.
+
+The sign-in record itself is in Firebase Authentication, which the browser can't remove for
+someone else. Remove it in Firebase console → Authentication → Users (free on Spark) if the
+person should be able to sign up again from scratch. Helpers: `src/lib/accountStatus.ts`.
