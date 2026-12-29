@@ -5,8 +5,7 @@ import { db } from '../firebase';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { collection, query, where, onSnapshot, doc } from 'firebase/firestore';
-import { jsPDF } from 'jspdf';
-import 'jspdf-autotable';
+import { buildHistoryPdf } from '../lib/historyPdf';
 import ClientContactLine from '../components/ClientContactLine';
 import RequestCard, { CardButton } from '../components/RequestCard';
 import SwipeDeck from '../components/SwipeDeck';
@@ -147,15 +146,11 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
       return;
     }
     try {
-      const pdf = new jsPDF() as any;
-      pdf.setFontSize(16);
-      pdf.text('Task Molly – Provider Task History', 14, 18);
-      pdf.setFontSize(9);
-      pdf.text(`${user.displayName || 'Service Provider'} • Generated ${new Date().toLocaleString()}`, 14, 25);
-      pdf.autoTable({
-        startY: 32,
-        head: [['Date', 'Service', 'Client', 'Location', 'Earnings (KES)', 'Status']],
-        body: historyJobs.map(j => [
+      const pdf = buildHistoryPdf({
+        title: 'Task Molly – Provider Task History',
+        name: user.displayName || 'Service Provider',
+        columns: ['Date', 'Service', 'Client', 'Location', 'Earnings (KES)', 'Status'],
+        rows: historyJobs.map(j => [
           toDate(j.completedAt || j.cancelledAt || j.createdAt)?.toLocaleDateString() || '',
           j.serviceType,
           j.clientName || 'Client',
@@ -163,10 +158,8 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
           j.status === 'completed' ? (providerTakeHome(j) ?? 0).toLocaleString() : '—',
           j.status === 'completed' ? 'Completed' : 'Cancelled',
         ]),
-        headStyles: { fillColor: [26, 29, 32] },
-        styles: { fontSize: 8 },
+        total: `Total earnings: KES ${totalEarnings.toLocaleString()}`,
       });
-      pdf.text(`Total earnings: KES ${totalEarnings.toLocaleString()}`, 14, (pdf.lastAutoTable?.finalY || 40) + 10);
       pdf.save('Task-Molly_Provider_History.pdf');
     } catch (err) {
       console.error('Statement PDF error:', err);

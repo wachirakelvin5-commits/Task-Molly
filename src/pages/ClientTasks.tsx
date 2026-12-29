@@ -13,8 +13,7 @@ import HistoryCard from '../components/HistoryCard';
 import SwipeDeck from '../components/SwipeDeck';
 import { collection, query, where, onSnapshot } from 'firebase/firestore';
 import { toast } from 'sonner';
-import { jsPDF } from 'jspdf';
-import 'jspdf-autotable';
+import { buildHistoryPdf } from '../lib/historyPdf';
 import { getPendingRequest, finalizePendingRequest as syncPendingRequestService } from '../lib/pendingRequestService';
 import {
   cancelRequest,
@@ -164,15 +163,12 @@ export default function ClientTasks({ user }: ClientTasksProps) {
       return;
     }
     try {
-      const pdf = new jsPDF() as any;
-      pdf.setFontSize(16);
-      pdf.text('Task Molly – Task History', 14, 18);
-      pdf.setFontSize(9);
-      pdf.text(`${user.displayName || 'Client'} • Generated ${new Date().toLocaleString()}`, 14, 25);
-      pdf.autoTable({
-        startY: 32,
-        head: [['Date', 'Service', 'Pro', 'Location', 'Amount (KES)', 'Status']],
-        body: rows.map(r => [
+      const total = completedRequests.reduce((sum, r) => sum + (clientCost(r) ?? 0), 0);
+      const pdf = buildHistoryPdf({
+        title: 'Task Molly – Task History',
+        name: user.displayName || 'Client',
+        columns: ['Date', 'Service', 'Pro', 'Location', 'Amount (KES)', 'Status'],
+        rows: rows.map(r => [
           toDate(r.completedAt || r.cancelledAt || r.createdAt)?.toLocaleDateString() || '',
           r.serviceType,
           r.providerName || '—',
@@ -180,11 +176,8 @@ export default function ClientTasks({ user }: ClientTasksProps) {
           clientCost(r)?.toLocaleString() ?? '—',
           r.status === 'completed' ? 'Completed' : 'Cancelled',
         ]),
-        headStyles: { fillColor: [26, 29, 32] },
-        styles: { fontSize: 8 },
+        total: `Completed jobs total: KES ${total.toLocaleString()}`,
       });
-      const total = completedRequests.reduce((sum, r) => sum + (clientCost(r) ?? 0), 0);
-      pdf.text(`Completed jobs total: KES ${total.toLocaleString()}`, 14, (pdf.lastAutoTable?.finalY || 40) + 10);
       pdf.save('Task-Molly_Task_History.pdf');
     } catch (err) {
       console.error('History PDF generation error:', err);

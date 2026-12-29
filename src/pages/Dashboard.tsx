@@ -511,7 +511,7 @@ export default function Dashboard({ user }: DashboardProps) {
             Habari, <span className="text-accent-gold">{user.displayName?.split(' ')[0]}!</span>
           </h1>
           <p className="text-[11px] md:text-xs text-rich-black/40 font-semibold tracking-tight mt-0.5">
-            How can we help you today?
+            You relax. Nitakupanga!
           </p>
         </motion.div>
 
