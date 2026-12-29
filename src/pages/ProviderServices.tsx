@@ -12,7 +12,7 @@ import SwipeDeck from '../components/SwipeDeck';
 import {
   MAX_QUOTE_KES,
   PROVIDER_FEE_RATE,
-  ServiceCategory,
+  SERVICE_CATEGORIES,
   acceptRequest,
   bookFitting,
   isRequestExpired,
@@ -20,7 +20,6 @@ import {
   providerTakeHome,
   takeHomeFor,
   markJobComplete,
-  normalizeProviderCategories,
   startJob,
   toDate,
   withdrawAcceptance,
@@ -42,7 +41,6 @@ interface ProviderServicesProps {
 
 export default function ProviderServices({ user }: ProviderServicesProps) {
   const navigate = useNavigate();
-  const [categories, setCategories] = useState<ServiceCategory[]>(() => normalizeProviderCategories(user.services));
   const [savedServices, setSavedServices] = useState<string[]>(() => user.services || []);
   const [activeTab, setActiveTab] = useState<ProviderTab>('available');
   const [openRequests, setOpenRequests] = useState<any[]>([]);
@@ -69,17 +67,19 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
     return onSnapshot(doc(db, 'users', user.uid), (snapshot) => {
       const services: string[] = snapshot.data()?.services || [];
       setSavedServices(services);
-      setCategories(normalizeProviderCategories(services));
     }, (err) => console.warn('Could not load provider profile:', err));
   }, [user.uid]);
 
   // Open requests in this provider's categories. The rules only show a provider requests in a
   // category saved on their record exactly as an admin granted it (an old service name doesn't
   // count), and refuse the whole query if it asks for any other.
-  const openRequestCategories = categories.filter(c => savedServices.includes(c));
+  const openRequestCategories = SERVICE_CATEGORIES.filter(c => savedServices.includes(c));
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (!user.uid || openRequestCategories.length === 0) {
       setOpenRequests([]);
+      setLoadFailed(false);
       return;
     }
     const q = query(
@@ -88,11 +88,13 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
       where('serviceCategory', 'in', openRequestCategories)
     );
     return onSnapshot(q, (snapshot) => {
+      setLoadFailed(false);
       setOpenRequests(snapshot.docs.map(d => ({ id: d.id, ...d.data() })).sort(byNewest));
     }, (err) => {
       console.warn('Could not list open requests:', err);
+      setLoadFailed(true);
     });
-  }, [user.uid, openRequestCategories.join('|')]);
+  }, [user.uid, openRequestCategories.join('|'), attempt]);
 
   // Everything this provider has accepted, is working on, or has finished.
   useEffect(() => {
@@ -265,36 +267,17 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
           </h1>
         </div>
 
-        <div className="flex items-center justify-start sm:justify-center gap-1 overflow-x-auto no-scrollbar shrink-0 px-3 pt-3 pb-2">
-          {tabs.map(tab => (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={`px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition-all whitespace-nowrap flex items-center gap-1 shrink-0 cursor-pointer ${
-                activeTab === tab.id
-                  ? 'bg-rich-black text-white shadow-md'
-                  : 'bg-white text-rich-black/60 border border-warm-gray hover:border-accent-gold'
-              }`}
-            >
-              <span>{tab.label}</span>
-              <span className={`px-1.5 rounded-full text-[10px] ${activeTab === tab.id ? 'bg-accent-gold text-white font-bold' : 'bg-warm-gray text-rich-black/60'}`}>
-                {tab.count}
-              </span>
-            </button>
-          ))}
-        </div>
-
-        <div className="flex-1 min-h-0 px-3 sm:px-4 pb-3 flex flex-col">
+        <div className="flex-1 min-h-0 px-3 sm:px-4 py-3 flex flex-col">
           {activeTab === 'available' && (
-            categories.length === 0
+            openRequestCategories.length === 0
               ? (
                 <div className="h-full flex flex-col items-center justify-center text-center gap-3 px-6 py-6">
                   <div className="w-14 h-14 rounded-full bg-accent-gold/10 border border-accent-gold/20 flex items-center justify-center text-accent-gold">
                     <Sparkles size={24} />
                   </div>
-                  <h3 className="text-sm font-bold text-rich-black">No Active Categories Yet</h3>
+                  <h3 className="text-sm font-bold text-rich-black">No Approved Categories Yet</h3>
                   <p className="text-xs text-rich-black/60 max-w-xs">
-                    Choose and activate your service categories under My Services to start receiving client job requests.
+                    Send your documents for each service you offer under My Services. Client requests show up here once Task Molly approves them.
                   </p>
                   <button
                     onClick={() => navigate('/provider-my-services')}
@@ -304,8 +287,15 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
                   </button>
                 </div>
               )
+              : loadFailed
+                ? (
+                  <div className="h-full flex flex-col items-center justify-center text-center gap-3 px-6">
+                    <p className="text-sm text-rich-black/60 max-w-xs">We couldn't load the available tasks. Check your connection and try again.</p>
+                    <CardButton onClick={() => setAttempt(a => a + 1)}>Try again</CardButton>
+                  </div>
+                )
               : availableTasks.length === 0
-                ? emptyState(`No open requests in ${categories.join(', ')} right now. New ones appear here automatically.`)
+                ? emptyState(`No open requests in ${openRequestCategories.join(', ')} right now. New ones appear here automatically.`)
                 : (
                   <SwipeDeck resetKey="available" items={availableTasks.map(task => (
                       <RequestCard fill key={task.id} request={task} priceField="providerPrice" badge="Open request"
@@ -345,8 +335,28 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
           )}
         </div>
 
+        {/* Tabs, within thumb's reach just above the footer */}
+        <div className="flex items-center gap-1 overflow-x-auto no-scrollbar shrink-0 px-3 py-2 bg-white border-t border-warm-gray/60">
+          {tabs.map(tab => (
+            <button
+              key={tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              className={`flex-auto justify-center px-2 py-2 rounded-xl text-[11px] sm:text-xs font-bold transition-all whitespace-nowrap flex items-center gap-1 shrink-0 cursor-pointer ${
+                activeTab === tab.id
+                  ? 'bg-rich-black text-white shadow-md'
+                  : 'bg-white text-rich-black/60 border border-warm-gray hover:border-accent-gold'
+              }`}
+            >
+              <span>{tab.label}</span>
+              <span className={`px-1.5 rounded-full text-[10px] ${activeTab === tab.id ? 'bg-accent-gold text-white font-bold' : 'bg-warm-gray text-rich-black/60'}`}>
+                {tab.count}
+              </span>
+            </button>
+          ))}
+        </div>
+
         {/* Footer: Back bottom left, My Services bottom right (Download History between them on the History tab) */}
-        <div className="flex items-center justify-between gap-2 px-4 sm:px-5 py-3 bg-white border-t border-warm-gray/60 shrink-0">
+        <div className="flex items-center justify-between gap-2 px-4 sm:px-5 pt-1 pb-3 bg-white shrink-0">
           <button
             onClick={() => navigate('/provider-dashboard')}
             className="inline-flex items-center gap-1.5 text-xs font-bold text-rich-black/70 hover:text-accent-gold transition-colors py-1.5 px-3 rounded-xl bg-neutral-100 hover:bg-neutral-200 cursor-pointer shrink-0"

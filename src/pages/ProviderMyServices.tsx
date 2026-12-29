@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { motion } from 'motion/react';
 import { 
   ArrowLeft, 
@@ -9,7 +9,10 @@ import {
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { UserProfile, ServiceVerification } from '../types';
-import { ALL_SERVICES_CATALOG, REQUEST_SERVICES, ServiceItem, getCatalogServiceCategory } from '../data/serviceCatalog';
+import { doc, onSnapshot } from 'firebase/firestore';
+import { db } from '../firebase';
+import { ALL_SERVICES_CATALOG, PROVIDER_LIST_SERVICES, ServiceItem, getCatalogServiceCategory } from '../data/serviceCatalog';
+import { serviceStanding } from '../lib/providerServices';
 import { getProviderVerifications, subscribeProviderVerifications } from '../lib/verificationService';
 import ServiceActivationModal from '../components/ServiceActivationModal';
 
@@ -47,11 +50,28 @@ export default function ProviderMyServices({ user }: ProviderMyServicesProps) {
     return subscribeProviderVerifications(user.uid, setVerifications);
   }, [user.uid]);
 
-  // Current services in order, plus any retired service this provider already applied for.
+  // The categories an admin approved, which decide whose requests reach this provider.
+  const [granted, setGranted] = useState<string[]>(() => user.services || []);
+  useEffect(() => {
+    if (!user.uid) return;
+    return onSnapshot(doc(db, 'users', user.uid), (snap) => setGranted(snap.data()?.services || []),
+      (err) => console.warn('Could not load provider profile:', err));
+  }, [user.uid]);
+
+  // Current services in order, plus any other service this provider already applied for. "Other" isn't
+  // offered: it has no category to approve. Clients' "Other" requests go to the category they fit best.
   const shownServices = [
-    ...REQUEST_SERVICES,
-    ...ALL_SERVICES_CATALOG.filter((s) => !REQUEST_SERVICES.includes(s) && verifications[s.id]),
+    ...PROVIDER_LIST_SERVICES,
+    ...ALL_SERVICES_CATALOG.filter((s) => !PROVIDER_LIST_SERVICES.includes(s) && verifications[s.id]),
   ];
+
+  // An old approval that was never granted opens the form, filled in, instead of the "approved" view.
+  const activeVerification = useMemo(() => {
+    const v = activeServiceForModal ? verifications[activeServiceForModal.id] : undefined;
+    if (!v || !activeServiceForModal) return v;
+    const standing = serviceStanding(v, getCatalogServiceCategory(activeServiceForModal), granted);
+    return standing === 'resend' ? { ...v, status: 'rejected' as const } : v;
+  }, [activeServiceForModal, verifications, granted]);
 
   // The X goes back to where the provider came from (profile page or Tasks & Requests).
   const closePage = () => {
@@ -84,8 +104,10 @@ export default function ProviderMyServices({ user }: ProviderMyServicesProps) {
           {shownServices.map((service, index) => {
             const Icon = service.IconComponent;
             const verification = verifications[service.id];
-            const isVerified = verification?.status === 'verified';
-            const isPending = verification?.status === 'pending';
+            const standing = serviceStanding(verification, getCatalogServiceCategory(service), granted);
+            const isVerified = standing === 'active';
+            const isPending = standing === 'review';
+            const needsResend = standing === 'resend';
             const categoryName = getCatalogServiceCategory(service) || 'General';
 
             return (
@@ -122,7 +144,7 @@ export default function ProviderMyServices({ user }: ProviderMyServicesProps) {
                     </span>
                   ) : (
                     <span className="inline-flex items-center gap-0.5 text-[9px] font-bold text-accent-gold bg-accent-gold/10 px-1.5 py-0.5 rounded-full shrink-0">
-                      <Plus size={10} /> Activate
+                      <Plus size={10} /> {needsResend ? 'Send again' : 'Activate'}
                     </span>
                   )}
                 </div>
@@ -140,7 +162,7 @@ export default function ProviderMyServices({ user }: ProviderMyServicesProps) {
                   <p className={`text-[9px] mt-1 font-bold uppercase tracking-wider ${
                     isVerified ? 'text-emerald-600' : isPending ? 'text-amber-600' : 'text-rich-black/40'
                   }`}>
-                    {isVerified ? 'Verified Pro' : isPending ? 'Documents in review' : 'Tap to upload docs'}
+                    {isVerified ? 'Verified Pro' : isPending ? 'Documents in review' : needsResend ? 'Not approved yet. Tap to resend' : 'Tap to upload docs'}
                   </p>
                 </div>
               </motion.button>
@@ -167,7 +189,7 @@ export default function ProviderMyServices({ user }: ProviderMyServicesProps) {
           isOpen={Boolean(activeServiceForModal)}
           onClose={() => setActiveServiceForModal(null)}
           service={activeServiceForModal}
-          currentVerification={verifications[activeServiceForModal.id]}
+          currentVerification={activeVerification}
           allVerifications={verifications}
           user={user}
           onVerificationSaved={() => {
