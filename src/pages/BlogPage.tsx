@@ -32,6 +32,11 @@ interface ForumComment {
   isLiked?: boolean;
 }
 
+interface ForumVideo {
+  videoUrl: string;
+  posterUrl: string;
+}
+
 interface ForumVideoPost {
   id: string;
   title: string;
@@ -41,8 +46,8 @@ interface ForumVideoPost {
   proRole: string;
   proProfileTag: string;
   verified: boolean;
-  videoUrl: string;
-  posterUrl: string;
+  /** Swiped right to left within the post. Most posts have one. */
+  videos: ForumVideo[];
   likesCount: number;
   initialCommentsCount: number;
   commentary: {
@@ -63,8 +68,9 @@ const FORUM_VIDEOS: ForumVideoPost[] = [
     proRole: 'Licensed Master Plumber',
     proProfileTag: 'Fundi Juma • Licensed Plumber',
     verified: true,
-    videoUrl: 'https://assets.mixkit.co/videos/preview/mixkit-plumber-working-under-a-sink-41487-large.mp4',
-    posterUrl: 'https://images.unsplash.com/photo-1585704032915-c3400ca199e7?q=80&w=1200&auto=format&fit=crop',
+    videos: [
+      { videoUrl: 'https://assets.mixkit.co/videos/preview/mixkit-plumber-working-under-a-sink-41487-large.mp4', posterUrl: 'https://images.unsplash.com/photo-1585704032915-c3400ca199e7?q=80&w=1200&auto=format&fit=crop' },
+    ],
     likesCount: 1420,
     initialCommentsCount: 48,
     commentary: {
@@ -131,8 +137,9 @@ To permanently resolve this:
     proRole: '5★ Verified Mama Fua Specialist',
     proProfileTag: 'Mama Grace • 5★ Mama Fua',
     verified: true,
-    videoUrl: 'https://assets.mixkit.co/videos/preview/mixkit-cleaning-the-kitchen-counter-with-a-sponge-41484-large.mp4',
-    posterUrl: 'https://images.unsplash.com/photo-1584622650111-993a426fbf0a?q=80&w=1200&auto=format&fit=crop',
+    videos: [
+      { videoUrl: 'https://assets.mixkit.co/videos/preview/mixkit-cleaning-the-kitchen-counter-with-a-sponge-41484-large.mp4', posterUrl: 'https://images.unsplash.com/photo-1584622650111-993a426fbf0a?q=80&w=1200&auto=format&fit=crop' },
+    ],
     likesCount: 2310,
     initialCommentsCount: 65,
     commentary: {
@@ -189,8 +196,9 @@ Here is the professional laundry method developed by experienced Mama Fuas:
     proRole: 'Certified Master Electrician',
     proProfileTag: 'Eng. Paul • Solar Electrician',
     verified: true,
-    videoUrl: 'https://assets.mixkit.co/videos/preview/mixkit-hands-of-a-carpenter-measuring-a-piece-of-wood-41485-large.mp4',
-    posterUrl: 'https://images.unsplash.com/photo-1621905251189-08b45d6a269e?q=80&w=1200&auto=format&fit=crop',
+    videos: [
+      { videoUrl: 'https://assets.mixkit.co/videos/preview/mixkit-hands-of-a-carpenter-measuring-a-piece-of-wood-41485-large.mp4', posterUrl: 'https://images.unsplash.com/photo-1621905251189-08b45d6a269e?q=80&w=1200&auto=format&fit=crop' },
+    ],
     likesCount: 1890,
     initialCommentsCount: 52,
     commentary: {
@@ -238,8 +246,9 @@ Common hazards identified by licensed Kenyan electricians:
     proRole: 'Compound Landscaping Pro',
     proProfileTag: 'Sammy Kamau • Landscaping Pro',
     verified: true,
-    videoUrl: 'https://assets.mixkit.co/videos/preview/mixkit-gardener-pruning-plants-in-a-greenhouse-41486-large.mp4',
-    posterUrl: 'https://images.unsplash.com/photo-1558904541-efa8c4a08931?q=80&w=1200&auto=format&fit=crop',
+    videos: [
+      { videoUrl: 'https://assets.mixkit.co/videos/preview/mixkit-gardener-pruning-plants-in-a-greenhouse-41486-large.mp4', posterUrl: 'https://images.unsplash.com/photo-1558904541-efa8c4a08931?q=80&w=1200&auto=format&fit=crop' },
+    ],
     likesCount: 980,
     initialCommentsCount: 34,
     commentary: {
@@ -278,14 +287,18 @@ export default function BlogPage() {
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   const [isCommentaryExpanded, setIsCommentaryExpanded] = useState(false);
   const [isMuted, setIsMuted] = useState(true);
-  const [playingMap, setPlayingMap] = useState<Record<number, boolean>>({ 0: true });
+  // Which of a post's videos is showing (0 = first), by post number.
+  const [clipIndexes, setClipIndexes] = useState<Record<number, number>>({});
+  const activeClip = clipIndexes[currentVideoIndex] ?? 0;
+  const [playingMap, setPlayingMap] = useState<Record<string, boolean>>({ '0-0': true });
   const [newCommentText, setNewCommentText] = useState('');
   const [replyingTo, setReplyingTo] = useState<{ id: string; author: string } | null>(null);
   const [likedPosts, setLikedPosts] = useState<Record<string, boolean>>({});
   const [postLikesCount, setPostLikesCount] = useState<Record<string, number>>({});
   const [postComments, setPostComments] = useState<Record<string, ForumComment[]>>({});
   
-  const videoRefs = useRef<(HTMLVideoElement | null)[]>([]);
+  // Keyed "<post>-<video>".
+  const videoRefs = useRef<Record<string, HTMLVideoElement | null>>({});
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const blogInputRef = useRef<HTMLInputElement>(null);
 
@@ -303,36 +316,38 @@ export default function BlogPage() {
     setPostLikesCount(initialLikes);
   }, []);
 
-  // Control video play/pause on active video index change
+  // Only the video on screen plays.
   useEffect(() => {
-    videoRefs.current.forEach((videoEl, index) => {
-      if (videoEl) {
-        if (index === currentVideoIndex) {
-          videoEl.currentTime = 0;
-          videoEl.play().then(() => {
-            setPlayingMap(prev => ({ ...prev, [index]: true }));
-          }).catch(() => {
-            setPlayingMap(prev => ({ ...prev, [index]: false }));
-          });
-        } else {
-          videoEl.pause();
-          setPlayingMap(prev => ({ ...prev, [index]: false }));
-        }
+    const activeKey = `${currentVideoIndex}-${activeClip}`;
+    let stale = false;
+    Object.entries(videoRefs.current as Record<string, HTMLVideoElement | null>).forEach(([key, videoEl]) => {
+      if (!videoEl) return;
+      if (key === activeKey) {
+        videoEl.currentTime = 0;
+        videoEl.play()
+          .then(() => !stale && setPlayingMap({ [key]: true }))
+          .catch(() => !stale && setPlayingMap({ [key]: false }));
+      } else {
+        videoEl.pause();
       }
     });
+    return () => { stale = true; };
+  }, [currentVideoIndex, activeClip]);
+
+  useEffect(() => {
     setIsSheetOpen(false);
     setIsCommentaryExpanded(false);
   }, [currentVideoIndex]);
 
-  const togglePlay = (index: number) => {
-    const videoEl = videoRefs.current[index];
+  const togglePlay = (key: string) => {
+    const videoEl = videoRefs.current[key];
     if (!videoEl) return;
     if (videoEl.paused) {
-      videoEl.play();
-      setPlayingMap(prev => ({ ...prev, [index]: true }));
+      videoEl.play().catch(() => setPlayingMap({ [key]: false }));
+      setPlayingMap({ [key]: true });
     } else {
       videoEl.pause();
-      setPlayingMap(prev => ({ ...prev, [index]: false }));
+      setPlayingMap({ [key]: false });
     }
   };
 
@@ -340,7 +355,7 @@ export default function BlogPage() {
     e.stopPropagation();
     const nextMuted = !isMuted;
     setIsMuted(nextMuted);
-    videoRefs.current.forEach(videoEl => {
+    Object.values(videoRefs.current as Record<string, HTMLVideoElement | null>).forEach(videoEl => {
       if (videoEl) videoEl.muted = nextMuted;
     });
     toast.info(nextMuted ? "Audio muted" : "Audio unmuted", { duration: 1500 });
@@ -437,42 +452,27 @@ export default function BlogPage() {
     });
   };
 
+  // Swiping up or down changes the post; right to left changes the video inside a post.
+  // The scroll handlers below notice the change, however it was made.
   const scrollToVideo = (index: number) => {
-    if (scrollContainerRef.current) {
-      const container = scrollContainerRef.current;
-      const targetCard = container.children[index] as HTMLElement;
-      if (targetCard) {
-        container.scrollTo({
-          left: targetCard.offsetLeft,
-          behavior: 'smooth'
-        });
-      }
-    }
-    setCurrentVideoIndex(index);
+    const container = scrollContainerRef.current;
+    container?.scrollTo({ top: index * container.clientHeight, behavior: 'smooth' });
   };
 
-  const nextVideo = () => {
-    const nextIdx = (currentVideoIndex + 1) % FORUM_VIDEOS.length;
-    scrollToVideo(nextIdx);
-  };
-
-  const prevVideo = () => {
-    const prevIdx = (currentVideoIndex - 1 + FORUM_VIDEOS.length) % FORUM_VIDEOS.length;
-    scrollToVideo(prevIdx);
-  };
+  const nextVideo = () => scrollToVideo((currentVideoIndex + 1) % FORUM_VIDEOS.length);
+  const prevVideo = () => scrollToVideo((currentVideoIndex - 1 + FORUM_VIDEOS.length) % FORUM_VIDEOS.length);
 
   const handleScroll = () => {
-    if (scrollContainerRef.current) {
-      const container = scrollContainerRef.current;
-      const scrollPos = container.scrollLeft;
-      const cardWidth = container.clientWidth;
-      if (cardWidth > 0) {
-        const newIndex = Math.round(scrollPos / cardWidth);
-        if (newIndex >= 0 && newIndex < FORUM_VIDEOS.length && newIndex !== currentVideoIndex) {
-          setCurrentVideoIndex(newIndex);
-        }
-      }
-    }
+    const container = scrollContainerRef.current;
+    if (!container || container.clientHeight === 0) return;
+    const index = Math.round(container.scrollTop / container.clientHeight);
+    if (index >= 0 && index < FORUM_VIDEOS.length && index !== currentVideoIndex) setCurrentVideoIndex(index);
+  };
+
+  const handleClipScroll = (postIndex: number, el: HTMLElement) => {
+    if (el.clientWidth === 0) return;
+    const clip = Math.round(el.scrollLeft / el.clientWidth);
+    setClipIndexes(prev => ((prev[postIndex] ?? 0) === clip ? prev : { ...prev, [postIndex]: clip }));
   };
 
   const handleBack = () => {
@@ -520,68 +520,100 @@ export default function BlogPage() {
             <button
               onClick={prevVideo}
               className="w-5 h-5 rounded-full hover:bg-white flex items-center justify-center text-rich-black/60 hover:text-rich-black transition-colors cursor-pointer"
-              title="Previous Video"
+              title="Previous post"
             >
-              <ChevronLeft size={14} />
+              <ChevronUp size={14} />
             </button>
             <button
               onClick={nextVideo}
               className="w-5 h-5 rounded-full hover:bg-white flex items-center justify-center text-rich-black/60 hover:text-rich-black transition-colors cursor-pointer"
-              title="Next Video"
+              title="Next post"
             >
-              <ChevronRight size={14} />
+              <ChevronDown size={14} />
             </button>
           </div>
         </div>
       </header>
 
-      {/* Main Video Carousel: Horizontally Scrollable Right to Left */}
-      <main 
-        ref={scrollContainerRef}
-        onScroll={handleScroll}
-        className="w-full max-w-md flex-1 relative flex overflow-x-auto snap-x snap-mandatory scroll-smooth no-scrollbar my-1 items-stretch"
-        style={{ scrollSnapType: 'x mandatory' }}
-      >
+      {/* The feed: swipe up for the next post, right to left for more videos in the same post */}
+      <main className="w-full max-w-md flex-1 min-h-0 relative my-1">
+        <div
+          ref={scrollContainerRef}
+          onScroll={handleScroll}
+          data-testid="forum-feed"
+          className="h-full overflow-y-auto overscroll-y-contain snap-y snap-mandatory no-scrollbar"
+        >
         {FORUM_VIDEOS.map((post, index) => {
           const isPostLiked = likedPosts[post.id] || false;
           const likesCount = postLikesCount[post.id] ?? post.likesCount;
           const commentsCount = (postComments[post.id] || post.comments).length;
-          const isPlaying = playingMap[index] ?? (index === currentVideoIndex);
+          const clip = clipIndexes[index] ?? 0;
 
           return (
             <div
               key={post.id}
-              className="w-full min-w-full max-w-full h-full snap-center shrink-0 relative rounded-[2.5rem] overflow-hidden bg-black shadow-[0_20px_50px_rgba(0,0,0,0.15)] border-2 border-warm-gray/60 flex flex-col justify-end"
+              className="w-full h-full snap-start snap-always relative rounded-[2.5rem] overflow-hidden bg-black shadow-[0_20px_50px_rgba(0,0,0,0.15)] border-2 border-warm-gray/60 flex flex-col justify-end"
             >
-              {/* Background Video */}
-              <div 
-                onClick={() => togglePlay(index)}
-                className="absolute inset-0 w-full h-full cursor-pointer z-0 overflow-hidden bg-black flex items-center justify-center"
+              {/* The post's videos, side by side */}
+              <div
+                onScroll={(e) => handleClipScroll(index, e.currentTarget)}
+                className="absolute inset-0 z-0 flex overflow-x-auto overscroll-x-contain snap-x snap-mandatory no-scrollbar bg-black"
               >
-                <video
-                  ref={(el) => { videoRefs.current[index] = el; }}
-                  src={post.videoUrl}
-                  poster={post.posterUrl}
-                  loop
-                  muted={isMuted}
-                  playsInline
-                  className="w-full h-full object-cover scale-[1.02]"
-                />
+                {post.videos.map((video, v) => {
+                  const key = `${index}-${v}`;
+                  const isActive = index === currentVideoIndex && v === clip;
+                  return (
+                    <div
+                      key={key}
+                      onClick={() => togglePlay(key)}
+                      className="relative w-full h-full shrink-0 snap-start snap-always cursor-pointer overflow-hidden flex items-center justify-center"
+                    >
+                      <video
+                        ref={(el) => { videoRefs.current[key] = el; }}
+                        src={video.videoUrl}
+                        poster={video.posterUrl}
+                        preload={isActive ? 'auto' : 'none'}
+                        loop
+                        muted={isMuted}
+                        playsInline
+                        className="w-full h-full object-cover scale-[1.02]"
+                      />
 
-                {/* Pause icon overlay */}
-                {!isPlaying && (
-                  <motion.div 
-                    initial={{ scale: 0.5, opacity: 0 }}
-                    animate={{ scale: 1, opacity: 1 }}
-                    className="absolute w-16 h-16 rounded-full bg-black/50 backdrop-blur-md text-white flex items-center justify-center z-10"
-                  >
-                    <Play size={28} className="translate-x-0.5" />
-                  </motion.div>
-                )}
-
-                {/* Vignette gradients */}
-                <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-transparent to-black/85 pointer-events-none" />
+                      {/* Pause icon overlay */}
+                      {isActive && playingMap[key] === false && (
+                        <motion.div 
+                          initial={{ scale: 0.5, opacity: 0 }}
+                          animate={{ scale: 1, opacity: 1 }}
+                          className="absolute w-16 h-16 rounded-full bg-black/50 backdrop-blur-md text-white flex items-center justify-center z-10"
+                        >
+                          <Play size={28} className="translate-x-0.5" />
+                        </motion.div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
+
+              {/* Vignette gradients */}
+              <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-transparent to-black/85 pointer-events-none" />
+
+              {/* Arrows for people using a mouse */}
+              {post.videos.length > 1 && [-1, 1].map((step) => (
+                clip + step >= 0 && clip + step < post.videos.length && (
+                  <button
+                    key={step}
+                    type="button"
+                    aria-label={step < 0 ? 'Previous video in this post' : 'Next video in this post'}
+                    onClick={(e) => {
+                      const strip = e.currentTarget.parentElement?.firstElementChild;
+                      strip?.scrollTo({ left: (clip + step) * strip.clientWidth, behavior: 'smooth' });
+                    }}
+                    className={`hidden md:flex absolute top-1/3 z-20 w-9 h-9 rounded-full bg-black/40 border border-white/20 text-white items-center justify-center hover:bg-black/60 cursor-pointer ${step < 0 ? 'left-3' : 'right-3'}`}
+                  >
+                    {step < 0 ? <ChevronLeft size={18} /> : <ChevronRight size={18} />}
+                  </button>
+                )
+              ))}
 
               {/* Top Pro Profile Badge and Mute Controls */}
               <div className="absolute top-4 left-4 right-4 z-10 flex items-center justify-between text-white pointer-events-none">
@@ -674,7 +706,7 @@ export default function BlogPage() {
               </div>
 
               {/* Video Metadata */}
-              <div className="relative z-10 p-4 md:p-5 w-full pr-16 text-white space-y-2">
+              <div className="relative z-10 p-4 md:p-5 w-full pr-16 text-white space-y-2 pointer-events-none">
                 {/* Creator Profile */}
                 <div className="flex items-center gap-2.5">
                   <img 
@@ -704,10 +736,21 @@ export default function BlogPage() {
                     {post.title}
                   </h2>
                 </div>
+
+                {/* How many videos this post has, and which one is showing */}
+                {post.videos.length > 1 && (
+                  <div className="flex items-center gap-1.5" data-testid="clip-dots">
+                    {post.videos.map((_, v) => (
+                      <span key={v} className={`h-1.5 rounded-full transition-all ${v === clip ? 'w-5 bg-accent-gold' : 'w-1.5 bg-white/60'}`} />
+                    ))}
+                    <span className="ml-1 text-[10px] font-bold text-white/85">{clip + 1}/{post.videos.length}</span>
+                  </div>
+                )}
               </div>
             </div>
           );
         })}
+        </div>
 
         {/* Half-Page Sliding Drawer for Commentary & Comments */}
         <AnimatePresence>
@@ -952,20 +995,6 @@ export default function BlogPage() {
           <ArrowLeft size={16} className="text-accent-gold group-hover:-translate-x-1 transition-transform" />
           <span>Back</span>
         </button>
-
-        {/* Carousel indicators */}
-        <div className="flex items-center gap-1.5 bg-neutral-100 px-3 py-1.5 rounded-full border border-warm-gray/60">
-          {FORUM_VIDEOS.map((_, idx) => (
-            <button
-              key={idx}
-              onClick={() => scrollToVideo(idx)}
-              className={`h-1.5 rounded-full transition-all cursor-pointer ${
-                idx === currentVideoIndex ? 'w-5 bg-accent-gold' : 'w-1.5 bg-warm-gray hover:bg-rich-black/40'
-              }`}
-              title={`Go to video ${idx + 1}`}
-            />
-          ))}
-        </div>
       </footer>
 
     </div>

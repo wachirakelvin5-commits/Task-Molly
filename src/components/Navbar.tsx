@@ -1,8 +1,5 @@
 import { Link } from 'react-router-dom';
-import { PenLine, LogIn, LayoutDashboard } from 'lucide-react';
-
-// How far right "Premium" starts so its P lines up under the pen's tip (measured in a browser).
-const PREMIUM_TEXT_OFFSET = { phone: '1px', desktop: '1.5px' };
+import { LayoutDashboard } from 'lucide-react';
 import { UserProfile } from '../types';
 
 
@@ -21,18 +18,14 @@ export default function Navbar({ user }: NavbarProps) {
       isPhone ? 'flex justify-between px-4 py-3' : 'grid grid-cols-3 px-6 py-4'
     }`}>
       <div className="flex items-center">
-        {/* The pen, with "Premium" in gold script a little below it and slightly left of the
-            pen's tip. One link to the premium page. */}
+        {/* "Premium" in gold script, right at the edge of the screen: the negative margin
+            cancels the bar's own side padding. */}
         <Link
           to="/premium"
-          className="flex flex-col items-start pl-1 pr-2 py-0.5 rounded-lg hover:bg-warm-gray/10 transition-colors group text-accent-gold"
+          className={`${isPhone ? '-ml-4' : '-ml-6'} pl-0.5 pr-2 py-2.5 rounded-r-lg hover:bg-warm-gray/10 transition-colors`}
           aria-label="task-molly premium"
         >
-          <PenLine size={isPhone ? 20 : 22} className="transform rotate-[-15deg] shrink-0" />
-          <span
-            className={`premium-script ${isPhone ? 'text-[20px]' : 'text-[24px]'} leading-none mt-1`}
-            style={{ marginLeft: PREMIUM_TEXT_OFFSET[isPhone ? 'phone' : 'desktop'] }}
-          >
+          <span className={`premium-script block ${isPhone ? 'text-[24px]' : 'text-[28px]'} leading-tight`}>
             Premium
           </span>
         </Link>
