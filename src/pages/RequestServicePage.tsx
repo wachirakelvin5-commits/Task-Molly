@@ -19,7 +19,7 @@ import type { Handover } from '../lib/tailoring';
 import { toast } from 'sonner';
 import { savePendingRequest } from '../lib/pendingRequestService';
 import { ALL_SERVICES_CATALOG, REQUEST_SERVICES, ServiceItem } from '../data/serviceCatalog';
-import LocationAutocomplete, { LocationSelection } from '../components/LocationAutocomplete';
+import LocationPicker, { LocationSelection } from '../components/LocationPicker';
 
 interface RequestServicePageProps {
   initialServiceId?: string;
@@ -122,7 +122,7 @@ export default function RequestServicePage({ initialServiceId, isModal = false, 
     }
 
     if (!locationData.fullAddress.trim() && !locationData.specificAddress.trim()) {
-      toast.error('Please search and select your location in Nairobi');
+      toast.error('Please tap "Use my current location" to add where the job is');
       return;
     }
 
@@ -402,14 +402,13 @@ export default function RequestServicePage({ initialServiceId, isModal = false, 
                 {/* 2. CLIENT LOCATION - UBER-LIKE AUTOCOMPLETE */}
                 <div>
                   <label className="block text-xs font-black uppercase tracking-wider text-rich-black/80 mb-1">
-                    Client Location in Nairobi <span className="text-accent-gold">*</span>
+                    Client Location <span className="text-accent-gold">*</span>
                   </label>
-                  <LocationAutocomplete
+                  <LocationPicker
                     value={locationData.fullAddress}
                     onChange={(selection) => setLocationData(selection)}
                     unitOrApartment={unitOrApartment}
                     onUnitChange={(unit) => setUnitOrApartment(unit)}
-                    placeholder="Search address, estate, building, or road (e.g. Sarit Centre, Kilimani, Karen...)"
                   />
                 </div>
 

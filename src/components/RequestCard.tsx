@@ -33,7 +33,7 @@ interface RequestCardProps {
   request: any;
   /** Whose view this is: the client sees the job price, the provider also sees what they keep. */
   priceField: 'clientPrice' | 'providerPrice';
-  /** Overrides the status badge text, e.g. "Issue reported". */
+  /** Overrides the status badge text, e.g. "No pro found". */
   badge?: string;
   /** One-line explanation of where the request stands and what happens next. */
   note?: ReactNode;
@@ -111,7 +111,7 @@ export default function RequestCard({ request, priceField, badge, note, children
 
   if (layout === 'new') {
     const underWay = ['assigned', 'in-progress', 'awaiting-confirmation'].includes(status);
-    // New tasks only ever say "Waiting for a pro", also once a pro has accepted; the buttons then name them.
+    // New tasks say "Waiting for a pro" also once a pro has accepted; the buttons then name them.
     const ribbonStatus = status === 'accepted' ? 'pending' : status;
     const statusText = badge || STATUS_LABELS[ribbonStatus] || status;
     return (

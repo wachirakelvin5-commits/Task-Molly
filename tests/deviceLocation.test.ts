@@ -1,6 +1,6 @@
 import { afterEach, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addressAt, addressFromPhoton, getDevicePosition, LocationError, searchUrl } from '../src/lib/deviceLocation';
+import { addressAt, addressFromPhoton, getDevicePosition, LocationError } from '../src/lib/deviceLocation';
 import { directionsUrl, toGpsPoint } from '../src/lib/gpsPoint';
 import { publicArea } from '../src/lib/requestContact';
 
@@ -84,9 +84,4 @@ test('only an exact point in Kenya is kept, with a plain directions link', () =>
   assert.equal(directionsUrl(point!), 'https://www.google.com/maps/dir/?api=1&destination=-1.21854,36.88819');
   assert.equal(toGpsPoint({ lat: -1.2, lon: 36.8, accuracy: 900 }), null);
   assert.equal(toGpsPoint({ lat: 51.5, lon: -0.1, accuracy: 10 }), null);
-});
-
-test('search is ranked from the client, and from Nairobi when unknown', () => {
-  assert.match(searchUrl('Moi Road', { lat: -0.30312, lon: 36.08012 }), /q=Moi%20Road&lat=-0\.30&lon=36\.08&bbox=/);
-  assert.match(searchUrl('Moi Road', null), /lat=-1\.29&lon=36\.82/);
 });

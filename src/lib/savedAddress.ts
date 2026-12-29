@@ -1,6 +1,6 @@
 // The address on the client's last request, kept only in this browser so the next request is one
 // tap. Cleared on sign-out, because phones are shared.
-import type { LocationSelection } from '../components/LocationAutocomplete';
+import type { LocationSelection } from '../components/LocationPicker';
 import { isGpsPoint } from './gpsPoint';
 
 export interface SavedAddress {

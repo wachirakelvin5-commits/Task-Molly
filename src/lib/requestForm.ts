@@ -1,6 +1,6 @@
 import { auth } from '../firebase';
 import { getCatalogServiceCategory, ServiceItem } from '../data/serviceCatalog';
-import type { LocationSelection } from '../components/LocationAutocomplete';
+import type { LocationSelection } from '../components/LocationPicker';
 import { saveAddress, type SavedAddress } from './savedAddress';
 import { savePendingRequest } from './pendingRequestService';
 import { createServiceRequest } from './serviceRequests';
