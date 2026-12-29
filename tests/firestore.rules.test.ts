@@ -31,6 +31,8 @@ import {
 } from 'firebase/firestore';
 import { buildRandomComment, buildRandomPost, generateRandomId } from '../src/lib/randomPosts';
 import { buildConciergeRequest } from '../src/lib/conciergeRequest';
+import { REQUEST_SERVICES, getCatalogServiceCategory } from '../src/data/serviceCatalog';
+import { SERVICE_CATEGORIES, getServiceCategory } from '../src/lib/requestModel';
 import { journeyFields } from '../src/lib/requestJourney';
 import { CONTACT_FIELDS, splitContact } from '../src/lib/requestContact';
 
@@ -307,6 +309,24 @@ describe('reading requests', () => {
     // A provider approved for plumbing still can.
     const snap = await assertSucceeds(getDoc(doc(db('bob'), REQ)));
     assert.equal(snap.data()?.clientName, 'Alice Wanjiku');
+  });
+
+  test('a provider sees every open request in all the categories they were approved for, and no others', async () => {
+    const categoryOf = (s: (typeof REQUEST_SERVICES)[number]) => getCatalogServiceCategory(s) ?? getServiceCategory(s.name);
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const fs = ctx.firestore();
+      for (const s of REQUEST_SERVICES) {
+        await setDoc(doc(fs, 'serviceRequests', s.id), { ...newRequest(), serviceType: s.name, serviceCategory: categoryOf(s) });
+      }
+      await setDoc(doc(fs, 'users/allpro'), { uid: 'allpro', email: 'a@x.com', role: 'tasker', services: [...SERVICE_CATEGORIES] });
+      await setDoc(doc(fs, 'users/twopro'), { uid: 'twopro', email: 't@x.com', role: 'tasker', services: ['Cleaning & Domestic', 'Tailoring & Alterations'] });
+    });
+    const listed = async (uid: string, categories: readonly string[]) => (await assertSucceeds(getDocs(query(
+      collection(db(uid), 'serviceRequests'), where('status', '==', 'pending'), where('serviceCategory', 'in', [...categories]),
+    )))).docs.map((d) => d.id).filter((id) => id !== 'req1').sort();
+    assert.deepEqual(await listed('allpro', SERVICE_CATEGORIES), REQUEST_SERVICES.map((s) => s.id).sort());
+    const two = ['Cleaning & Domestic', 'Tailoring & Alterations'];
+    assert.deepEqual(await listed('twopro', two), REQUEST_SERVICES.filter((s) => two.includes(categoryOf(s))).map((s) => s.id).sort());
   });
 
   test("once accepted, only the client and that provider can see it", async () => {
