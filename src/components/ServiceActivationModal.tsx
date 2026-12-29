@@ -475,12 +475,12 @@ export default function ServiceActivationModal({
                   <ShieldCheck size={22} className="text-emerald-600 shrink-0 mt-0.5" />
                   <div>
                     <h4 className="text-xs font-bold text-emerald-950 uppercase tracking-wide">
-                      {currentVerification.status === 'verified' ? 'Service Verified & Active' : 'Documents Under Review'}
+                      {currentVerification.status === 'verified' ? 'Service Approved & Active' : 'Documents Under Review'}
                     </h4>
                     <p className="text-xs text-emerald-800 mt-1 leading-relaxed">
                       {currentVerification.status === 'verified'
-                        ? 'Your credentials have been validated. You are eligible to receive instant job requests for this service.'
-                        : 'Your documents have been submitted to Task Molly compliance. You will receive an alert once verified.'}
+                        ? 'Task Molly approved your documents. You are eligible to receive instant job requests for this service.'
+                        : 'Your documents have been submitted to Task Molly compliance. You can take jobs for this service once they are approved.'}
                     </p>
                     {currentVerification.submittedAt && (
                       <p className="text-[10px] text-emerald-700/70 font-semibold mt-1">
@@ -489,6 +489,12 @@ export default function ServiceActivationModal({
                     )}
                   </div>
                 </div>
+
+                {currentVerification.lockedAt && (
+                  <p className="text-xs text-rich-black/70 bg-primary-bg border border-warm-gray rounded-2xl p-3">
+                    Your documents are checked and locked for your safety, so they no longer show here.
+                  </p>
+                )}
 
                 {/* 3 Categories Review */}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -533,7 +539,7 @@ export default function ServiceActivationModal({
                     ) : (
                       <div className="h-24 bg-white rounded-xl border border-warm-gray flex flex-col items-center justify-center p-2 text-center">
                         <CreditCard size={20} className="text-accent-gold mb-1" />
-                        <span className="text-[11px] font-bold text-rich-black">ID Verified</span>
+                        <span className="text-[11px] font-bold text-rich-black">ID on file</span>
                       </div>
                     )}
                     <p className="text-[10px] font-bold text-rich-black truncate">
@@ -605,17 +611,17 @@ export default function ServiceActivationModal({
                         <div>
                           <div className="flex items-center gap-2">
                             <span className="text-[10px] font-black uppercase tracking-wider text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-md">
-                              Identity Verified
+                              Identity on File
                             </span>
                             <span className="text-[10px] font-bold text-emerald-700 flex items-center gap-1">
                               <CheckCircle2 size={12} /> Steps 1 & 2 on File
                             </span>
                           </div>
                           <h4 className="text-sm font-black text-emerald-950 mt-1">
-                            Selfie & Government ID Already Verified
+                            Selfie & Government ID Already Sent
                           </h4>
                           <p className="text-xs text-emerald-800/80 mt-0.5 leading-relaxed">
-                            Your identity credentials from your existing service are active and verified. No need to retake a selfie or re-upload your ID.
+                            We have your identity documents from another service. No need to retake a selfie or re-upload your ID.
                           </p>
 
                           {/* Quick credentials chip */}

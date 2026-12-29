@@ -29,6 +29,19 @@ npm run build:admin    # output in admin/dist
 Every domain the site is served on (the `.pages.dev` address and any custom domain) must be added in
 Firebase console → Authentication → Settings → Authorized domains, or Google sign-in is blocked.
 
+## Mark as verified and the document lock (`/admin-verifications`)
+
+Approving a service lets a provider take jobs. **Mark as verified** is a separate step, once per
+provider: it records what was checked, the reference and the fee (`providerChecks/<uid>`, admins
+only), sets `docsVerifiedAt` on their user record, and locks their documents.
+
+- Locking encrypts the files and ID number in the admin's browser (AES-256-GCM, key from the
+  passphrase). The passphrase is never saved. **If it is lost, locked documents can't be opened.**
+- All admins share one passphrase. It's set the first time and can't be replaced from the site.
+- Needs the current `firestore.rules` published in the Firebase console. Without them the prompt
+  says the lock couldn't load, and nothing changes.
+- Don't use the old `isVerified` field: every new account starts with it set to true.
+
 ## Task checker (`/admin-task-check`)
 
 Shows, for each provider, the categories saved on their record, how many open tasks they should see

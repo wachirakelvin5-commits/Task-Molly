@@ -812,6 +812,47 @@ describe('providers cannot verify themselves', () => {
   });
 });
 
+describe('marking a provider verified, and the document lock', () => {
+  const admin = () => env.authenticatedContext('admin1', { email: 'wachirakelvin5@gmail.com', email_verified: true }).firestore();
+
+  test('only an admin can mark a provider verified', async () => {
+    await assertFails(updateDoc(doc(db('bob'), 'users/bob'), { docsVerifiedAt: 'now' }));
+    await assertFails(setDoc(doc(db('newpro'), 'users/newpro'), { uid: 'newpro', email: 'n@x.com', role: 'tasker', docsVerifiedAt: 'now' }));
+    await assertSucceeds(updateDoc(doc(admin(), 'users/bob'), { docsVerifiedAt: 'now' }));
+    await assertFails(updateDoc(doc(db('bob'), 'users/bob'), { docsVerifiedAt: deleteField() }));
+    await assertSucceeds(updateDoc(doc(db('bob'), 'users/bob'), { displayName: 'Bob K' }));
+  });
+
+  test('what was checked is for admins only', async () => {
+    for (const path of ['providerChecks/bob', 'providerChecks/bob/files/older']) {
+      await assertSucceeds(setDoc(doc(admin(), path), { uid: 'bob' }));
+      await assertSucceeds(getDoc(doc(admin(), path)));
+      for (const other of [db('bob'), db('alice'), db()]) {
+        await assertFails(getDoc(doc(other, path)));
+        await assertFails(setDoc(doc(other, path), { uid: 'bob' }));
+      }
+      await assertSucceeds(deleteDoc(doc(admin(), path)));
+    }
+    await assertSucceeds(getDocs(collection(admin(), 'providerChecks')));
+  });
+
+  test('the passphrase check is set once, by an admin, and never replaced', async () => {
+    const path = 'adminSettings/documentLock';
+    await assertFails(setDoc(doc(db('bob'), path), { v: 1 }));
+    await assertSucceeds(setDoc(doc(admin(), path), { v: 1 }));
+    await assertSucceeds(getDoc(doc(admin(), path)));
+    await assertFails(getDoc(doc(db('bob'), path)));
+    await assertFails(setDoc(doc(admin(), path), { v: 2 }));
+    await assertFails(deleteDoc(doc(admin(), path)));
+  });
+
+  test('a provider cannot write locked documents themselves', async () => {
+    await assertFails(setDoc(doc(db('bob'), 'providerVerifications/bob_plumber'), {
+      uid: 'bob', serviceId: 'plumber', serviceName: 'Plumber', status: 'pending', submittedAt: 'now', locked: { v: 1 },
+    }));
+  });
+});
+
 describe('public provider profiles', () => {
   const profile = (uid: string, overrides: Record<string, any> = {}) => ({
     uid, name: uid, photo: '', services: ['Plumbing & Water'], isOnline: true, updatedAt: serverTimestamp(), ...overrides,

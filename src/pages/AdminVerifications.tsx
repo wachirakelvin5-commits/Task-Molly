@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ChevronLeft, CheckCircle2, XCircle, FileText, ShieldCheck } from 'lucide-react';
+import { BadgeCheck, ChevronLeft, CheckCircle2, XCircle, FileText, Lock, LockOpen, ShieldCheck } from 'lucide-react';
 import { arrayRemove, arrayUnion, collection, doc, getDoc, onSnapshot, serverTimestamp, writeBatch, deleteField } from 'firebase/firestore';
 import { toast } from 'sonner';
 import { auth, db } from '../firebase';
@@ -8,14 +8,22 @@ import { ServiceVerification, ServiceVerificationDoc } from '../types';
 import { VERIFICATIONS, categoryForService } from '../lib/verificationService';
 import { PROVIDER_PROFILES } from '../lib/providerProfile';
 import { isBlockedAccount } from '../lib/accountStatus';
+import {
+  PROVIDER_CHECKS, needsLocking, removeVerified, unlockDocuments, unlockOlderDocuments, type Documents, type ProviderCheckRecord,
+} from '../lib/providerCheck';
+import type { OpenLock } from '../lib/documentLock';
+import MarkVerifiedDialog from '../components/MarkVerifiedDialog';
 
 /**
  * Admin review of provider verification documents (admin site only).
  * Approving is the only way a provider gains a service category, which is what lets them
  * accept jobs in it (firestore.rules → providerTransition).
+ *
+ * "Mark as verified" is a second, separate step per provider: it records what was checked and
+ * locks their documents behind the admins' passphrase (src/lib/providerCheck.ts).
  */
 
-type Row = ServiceVerification & { id: string; uid: string; providerName?: string };
+type Row = ServiceVerification & { id: string; uid: string; providerName?: string; locked?: any };
 type Filter = 'pending' | 'verified' | 'rejected' | 'all';
 
 const FILTERS: { id: Filter; label: string }[] = [
@@ -64,6 +72,48 @@ export default function AdminVerifications() {
   const onlyUid = params.get('uid');
   const [filter, setFilter] = useState<Filter>(params.get('show') === 'all' ? 'all' : 'pending');
   const [busyId, setBusyId] = useState<string | null>(null);
+
+  const [checks, setChecks] = useState<Record<string, ProviderCheckRecord>>({});
+  // The key and anything opened with it live only on this page: leaving it locks them again.
+  const [lock, setLock] = useState<OpenLock | null>(null);
+  const [opened, setOpened] = useState<Record<string, Documents>>({});
+  const [older, setOlder] = useState<Record<string, ServiceVerification[]>>({});
+  const [dialog, setDialog] = useState<{ mode: 'verify' | 'lock' | 'unlock'; row: Row } | null>(null);
+
+  useEffect(
+    () =>
+      onSnapshot(
+        collection(db, PROVIDER_CHECKS),
+        (snap) => setChecks(Object.fromEntries(snap.docs.map((d) => [d.id, d.data() as ProviderCheckRecord]))),
+        (err) => console.warn('Could not load verified marks (are the latest database rules published?):', err),
+      ),
+    [],
+  );
+
+  const openDocuments = async (row: Row, key: OpenLock) => {
+    try {
+      const [docs, old] = await Promise.all([unlockDocuments(key, row.id, row.locked), unlockOlderDocuments(key, row.uid)]);
+      setOpened((o) => ({ ...o, [row.id]: docs }));
+      if (old) setOlder((o) => ({ ...o, [row.uid]: Object.values(old) }));
+    } catch (err) {
+      console.error('Could not open documents:', err);
+      toast.error('Could not open these documents');
+    }
+  };
+
+  const unmark = async (row: Row) => {
+    if (!window.confirm(`Remove the Verified mark from ${row.providerName || 'this provider'}? Their approved services and locked documents stay as they are.`)) return;
+    setBusyId(row.id);
+    try {
+      await removeVerified(row.uid, reviewer());
+      toast.success('Verified mark removed');
+    } catch (err) {
+      console.error('Could not remove the mark:', err);
+      toast.error('Could not remove the mark');
+    } finally {
+      setBusyId(null);
+    }
+  };
 
   useEffect(
     () =>
@@ -223,6 +273,9 @@ export default function AdminVerifications() {
           <div className="space-y-4">
             {shown.map((row) => {
               const busy = busyId === row.id;
+              const check = checks[row.uid]?.removedAt ? undefined : checks[row.uid];
+              const files: Documents = row.locked ? opened[row.id] || { selfie: null, idDocument: null, credential: null } : row;
+              const hidden = !!row.locked && !opened[row.id];
               return (
                 <div key={row.id} className="bg-white rounded-2xl border border-warm-gray p-4 md:p-5 min-w-0">
                   <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
@@ -240,8 +293,24 @@ export default function AdminVerifications() {
                           {row.rejectionReason ? ` – ${row.rejectionReason}` : ''}
                         </p>
                       )}
+                      {check && (
+                        <p className="text-xs text-emerald-700 mt-1">
+                          <BadgeCheck size={13} className="inline -mt-0.5 mr-1" />
+                          <b>Verified</b> {when(check.at)} by {check.by} · ref {check.reference} · fee {check.fee === 'paid' ? `paid (${check.feeCode})` : 'not paid'}{' '}
+                          <button disabled={busy} onClick={() => unmark(row)} className="underline text-rich-black/60 ml-1">Remove mark</button>
+                        </p>
+                      )}
                     </div>
-                    <div className="flex gap-2 shrink-0">
+                    <div className="flex flex-wrap gap-2">
+                      {row.status === 'verified' && (!check || needsLocking(row)) && (
+                        <button
+                          disabled={busy}
+                          onClick={() => setDialog({ mode: check ? 'lock' : 'verify', row })}
+                          className="px-3 py-2 rounded-xl text-xs font-semibold bg-rich-black text-white disabled:opacity-50 flex items-center gap-1"
+                        >
+                          {check ? <Lock size={14} /> : <BadgeCheck size={14} />} {check ? 'Lock documents' : 'Mark as verified'}
+                        </button>
+                      )}
                       {row.status !== 'verified' && (
                         <button
                           disabled={busy}
@@ -263,25 +332,74 @@ export default function AdminVerifications() {
                     </div>
                   </div>
 
+                  {hidden ? (
+                    <div className="rounded-xl border border-dashed border-warm-gray p-3 flex flex-wrap items-center justify-between gap-2 text-xs text-rich-black/60">
+                      <span className="flex items-center gap-1.5"><Lock size={13} /> Documents locked {when(row.lockedAt)}</span>
+                      <button
+                        onClick={() => (lock ? void openDocuments(row, lock) : setDialog({ mode: 'unlock', row }))}
+                        className="underline font-semibold text-rich-black flex items-center gap-1"
+                      >
+                        <LockOpen size={13} /> Open documents
+                      </button>
+                    </div>
+                  ) : (
+                  <>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
-                    <DocPreview label="Selfie" file={row.selfie} />
-                    <DocPreview label="ID document" file={row.idDocument} />
-                    <DocPreview label="Permit / certificate" file={row.credential} />
+                    <DocPreview label="Selfie" file={files.selfie} />
+                    <DocPreview label="ID document" file={files.idDocument} />
+                    <DocPreview label="Permit / certificate" file={files.credential} />
                   </div>
 
                   <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1 text-xs text-rich-black/70">
-                    <div><dt className="inline font-semibold">ID: </dt><dd className="inline">{row.idDocument?.idType?.replace('_', ' ') || '—'} {row.idDocument?.idNumber || ''}</dd></div>
-                    <div><dt className="inline font-semibold">Credential: </dt><dd className="inline">{row.credential?.credentialType?.replace('_', ' ') || '—'} {row.credential?.documentNumber || ''}</dd></div>
-                    {row.credential?.issuingAuthority && (
-                      <div><dt className="inline font-semibold">Issued by: </dt><dd className="inline">{row.credential.issuingAuthority}</dd></div>
+                    <div><dt className="inline font-semibold">ID: </dt><dd className="inline">{files.idDocument?.idType?.replace('_', ' ') || '—'} {files.idDocument?.idNumber || ''}</dd></div>
+                    <div><dt className="inline font-semibold">Credential: </dt><dd className="inline">{files.credential?.credentialType?.replace('_', ' ') || '—'} {files.credential?.documentNumber || ''}</dd></div>
+                    {files.credential?.issuingAuthority && (
+                      <div><dt className="inline font-semibold">Issued by: </dt><dd className="inline">{files.credential.issuingAuthority}</dd></div>
                     )}
                   </dl>
+                  {row.locked && (
+                    <>
+                      {(older[row.uid] || []).map((v) => (
+                        <div key={v.serviceId} className="mt-3">
+                          <p className="text-xs font-semibold text-rich-black/70 mb-1">Older copy: {v.serviceName || v.serviceId}</p>
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <DocPreview label="Selfie" file={v.selfie} />
+                            <DocPreview label="ID document" file={v.idDocument} />
+                            <DocPreview label="Permit / certificate" file={v.credential} />
+                          </div>
+                        </div>
+                      ))}
+                      <button
+                        onClick={() => setOpened(({ [row.id]: _, ...rest }) => rest)}
+                        className="mt-2 text-xs underline font-semibold text-rich-black"
+                      >
+                        Hide documents
+                      </button>
+                    </>
+                  )}
+                  </>
+                  )}
                 </div>
               );
             })}
           </div>
         )}
       </div>
+      {dialog && (
+        <MarkVerifiedDialog
+          mode={dialog.mode}
+          uid={dialog.row.uid}
+          name={dialog.row.providerName || 'this provider'}
+          admin={reviewer()}
+          lock={lock}
+          onLock={(key) => {
+            setLock(key);
+            if (dialog.mode === 'unlock') void openDocuments(dialog.row, key);
+          }}
+          onDone={() => setDialog(null)}
+          onClose={() => setDialog(null)}
+        />
+      )}
     </div>
   );
 }
