@@ -19,6 +19,7 @@ import {
 import { ServiceItem, getCatalogServiceCategory } from '../data/serviceCatalog';
 import { ServiceVerification, ServiceVerificationDoc, UserProfile } from '../types';
 import { compressImageFile, saveServiceVerification, deactivateService } from '../lib/verificationService';
+import { uploadProblem } from '../lib/verificationLimits';
 import { toast } from 'sonner';
 
 interface ServiceActivationModalProps {
@@ -229,8 +230,10 @@ export default function ServiceActivationModal({
     if (!videoRef.current) return;
     const video = videoRef.current;
     const canvas = document.createElement('canvas');
-    canvas.width = video.videoWidth || 640;
-    canvas.height = video.videoHeight || 480;
+    // At most 640 px across, like an uploaded selfie, so it stays within the upload limit.
+    const scale = Math.min(1, 640 / Math.max(video.videoWidth || 640, video.videoHeight || 480));
+    canvas.width = Math.round((video.videoWidth || 640) * scale);
+    canvas.height = Math.round((video.videoHeight || 480) * scale);
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
@@ -256,6 +259,11 @@ export default function ServiceActivationModal({
 
     try {
       const dataUrl = await compressImageFile(file, 640, 640, 0.82);
+      const problem = uploadProblem('selfie', dataUrl);
+      if (problem) {
+        toast.error(problem);
+        return;
+      }
       setSelfieDoc({
         name: file.name,
         type: file.type || 'image/jpeg',
@@ -276,6 +284,11 @@ export default function ServiceActivationModal({
 
     try {
       const dataUrl = await compressImageFile(file, 900, 900, 0.85);
+      const problem = uploadProblem('idDocument', dataUrl);
+      if (problem) {
+        toast.error(problem);
+        return;
+      }
       setIdDoc({
         name: file.name,
         type: file.type || 'image/jpeg',
@@ -296,6 +309,11 @@ export default function ServiceActivationModal({
 
     try {
       const dataUrl = await compressImageFile(file, 1000, 1000, 0.85);
+      const problem = uploadProblem('credential', dataUrl);
+      if (problem) {
+        toast.error(problem);
+        return;
+      }
       setCredentialDoc({
         name: file.name,
         type: file.type || 'image/jpeg',
