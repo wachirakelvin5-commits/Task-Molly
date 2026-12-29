@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router-dom';
 import ComplaintModal from '../components/ComplaintModal';
 import CreateRequestModal from '../components/CreateRequestModal';
 import RequestCard, { CardButton } from '../components/RequestCard';
+import HistoryCard from '../components/HistoryCard';
 import SwipeDeck from '../components/SwipeDeck';
 import { collection, query, where, onSnapshot } from 'firebase/firestore';
 import { toast } from 'sonner';
@@ -14,6 +15,7 @@ import 'jspdf-autotable';
 import { getPendingRequest, finalizePendingRequest as syncPendingRequestService } from '../lib/pendingRequestService';
 import {
   cancelRequest,
+  clientCost,
   confirmCompletion,
   confirmHandover,
   confirmProvider,
@@ -23,7 +25,7 @@ import {
   reportIssue,
   toDate,
 } from '../lib/serviceRequests';
-import { HANDOVER_LABELS, formatDay, isHandover, isTailoring } from '../lib/tailoring';
+import { isTailoring } from '../lib/tailoring';
 
 type TaskTab = 'new' | 'ongoing' | 'history';
 
@@ -148,13 +150,13 @@ export default function ClientTasks({ user }: ClientTasksProps) {
           r.serviceType,
           r.providerName || '—',
           r.location || '',
-          Number(r.clientPrice ?? r.budget ?? 0).toLocaleString(),
+          clientCost(r)?.toLocaleString() ?? '—',
           r.status === 'completed' ? 'Completed' : 'Cancelled',
         ]),
         headStyles: { fillColor: [26, 29, 32] },
         styles: { fontSize: 8 },
       });
-      const total = completedRequests.reduce((sum, r) => sum + Number(r.clientPrice ?? r.budget ?? 0), 0);
+      const total = completedRequests.reduce((sum, r) => sum + (clientCost(r) ?? 0), 0);
       pdf.text(`Completed jobs total: KES ${total.toLocaleString()}`, 14, (pdf.lastAutoTable?.finalY || 40) + 10);
       pdf.save('Task-Molly_Task_History.pdf');
     } catch (err) {
@@ -196,42 +198,27 @@ export default function ClientTasks({ user }: ClientTasksProps) {
             </CardButton>
           </RequestCard>
         );
+      // Ongoing: the same card as New tasks, with each button on its own row above "Message provider".
       case 'assigned':
         return (
-          <RequestCard fill key={request.id} request={request} priceField="clientPrice"
-            note={isTailoring(request)
-              ? <><b>{pro}</b> is confirmed. {isHandover(request.handover) ? HANDOVER_LABELS[request.handover] : 'Arrange the handover'} at the date and time on this request. They'll mark the garments received when they have them.</>
-              : <><b>{pro}</b> is confirmed for this job and will mark it started when they begin.</>}>
-            <CardButton variant="danger" disabled={busy} onClick={() => handleCancel(request)}>Cancel job</CardButton>
+          <RequestCard fill layout="new" key={request.id} request={request} priceField="clientPrice">
+            <CardButton variant="danger" disabled={busy} onClick={() => handleCancel(request)}>Cancel request</CardButton>
           </RequestCard>
         );
       case 'in-progress':
-        if (isTailoring(request)) {
-          return (
-            <RequestCard fill key={request.id} request={request} priceField="clientPrice"
-              note={request.handoverConfirmedAt
-                ? <><b>{pro}</b> has your garments and is working on them. Any fitting appears above. You'll be asked to sign off once they're ready.</>
-                : <><b>{pro}</b> says they've received your garments. Please confirm you handed them over, so there's a record of who has them.</>}>
-              {!request.handoverConfirmedAt && (
-                <CardButton variant="primary" disabled={busy} onClick={() => runAction(request.id, () => confirmHandover(request.id), 'Thanks – handover confirmed')}>
-                  I handed them over
-                </CardButton>
-              )}
-            </RequestCard>
-          );
-        }
         return (
-          <RequestCard fill key={request.id} request={request} priceField="clientPrice"
-            note={<><b>{pro}</b> is working on this. You'll be asked to sign off once they mark it done.</>} />
+          <RequestCard fill layout="new" key={request.id} request={request} priceField="clientPrice">
+            {isTailoring(request) && !request.handoverConfirmedAt && (
+              <CardButton variant="primary" disabled={busy} onClick={() => runAction(request.id, () => confirmHandover(request.id), 'Thanks – handover confirmed')}>
+                I handed the garments over
+              </CardButton>
+            )}
+          </RequestCard>
         );
       case 'awaiting-confirmation':
         return (
-          <RequestCard fill key={request.id} request={request} priceField="clientPrice"
-            note={request.issueReportedAt
-              ? <>You reported an issue and our team will follow up. Sign off once it's resolved.</>
-              : isTailoring(request)
-                ? <><b>{pro}</b> says your garments are ready. Sign off once you have them back and you're happy with the work, or report an issue.</>
-                : <><b>{pro}</b> marked this job as done. Please confirm the work is complete, or report an issue.</>}>
+          <RequestCard fill layout="new" key={request.id} request={request} priceField="clientPrice"
+            badge={request.issueReportedAt ? 'Issue reported' : undefined}>
             <CardButton variant="primary" disabled={busy} onClick={() => runAction(request.id, () => confirmCompletion(request.id), 'Job signed off – thank you!')}>
               {isTailoring(request) ? "I have them back – sign off" : 'Confirm completion'}
             </CardButton>
@@ -241,10 +228,7 @@ export default function ClientTasks({ user }: ClientTasksProps) {
           </RequestCard>
         );
       default:
-        return (
-          <RequestCard fill key={request.id} request={request} priceField="clientPrice"
-            note={request.status === 'completed' && request.providerName ? <>Completed by <b>{request.providerName}</b>.</> : undefined} />
-        );
+        return <HistoryCard key={request.id} request={request} />;
     }
   };
 
@@ -286,6 +270,10 @@ export default function ClientTasks({ user }: ClientTasksProps) {
             <div className="h-full flex flex-col items-center justify-center text-center gap-3 px-6">
               <Inbox size={32} className="text-accent-gold/60" />
               <p className="text-sm text-rich-black/60 max-w-xs">{EMPTY_MESSAGES[taskViewTab]}</p>
+            </div>
+          ) : taskViewTab === 'history' ? (
+            <div data-testid="history-list" className="h-full overflow-y-auto overscroll-contain flex flex-col gap-2.5 pb-1">
+              {visibleRequests.map(renderClientCard)}
             </div>
           ) : (
             <SwipeDeck resetKey={taskViewTab} items={visibleRequests.map(renderClientCard)} />
