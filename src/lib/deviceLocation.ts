@@ -1,5 +1,5 @@
 // Finds where the client is, for "Use my current location" on the request forms, and builds
-// readable addresses from Photon (OpenStreetMap), the free address lookup the forms already use.
+// readable addresses from Photon (OpenStreetMap), a free address lookup.
 
 import { ROUGH_ACCURACY_M } from './gpsPoint';
 
@@ -32,9 +32,6 @@ export class LocationError extends Error {
   }
 }
 
-const NAIROBI: Point = { lat: -1.286389, lon: 36.817223 };
-const KENYA_BBOX = '33.9,-4.9,41.95,5.5';
-
 const clean = (value: unknown) => (typeof value === 'string' ? value.trim().replace(/\s+(county|division|ward)$/i, '') : '');
 
 /** The parts in order, without blanks or repeats. */
@@ -52,7 +49,7 @@ function joinParts(parts: string[]): string {
 
 /**
  * Turns one Photon result into an address, using the town it is really in. `detail` is how much to
- * name: the `place` itself (search results), only its `road` (GPS: the nearest place on the map is
+ * name: the `place` itself, only its `road` (GPS: the nearest place on the map is
  * often a neighbour's shop, not where the client is), or only the `area`. Null when it names nothing.
  */
 export function addressFromPhoton(props: Record<string, unknown>, detail: 'place' | 'road' | 'area' = 'place'): ResolvedAddress | null {
@@ -67,23 +64,6 @@ export function addressFromPhoton(props: Record<string, unknown>, detail: 'place
   const fullAddress = joinParts([...exact, district, city, county]);
   if (!fullAddress) return null;
   return { fullAddress, neighborhood, specificAddress: exact.find(Boolean) || neighborhood };
-}
-
-/** Address search in Kenya, nearest to `near` first (the client if known, otherwise central Nairobi). */
-export function searchUrl(query: string, near: Point | null): string {
-  const { lat, lon } = near ?? NAIROBI;
-  // Two decimals is about 1 km: enough to rank by distance without sending the exact spot.
-  return `https://photon.komoot.io/api/?q=${encodeURIComponent(query.trim())}&lat=${lat.toFixed(2)}&lon=${lon.toFixed(2)}&bbox=${KENYA_BBOX}&limit=6`;
-}
-
-/** True only when the client has already allowed location, so looking it up won't open a prompt. */
-export async function locationAlreadyAllowed(): Promise<boolean> {
-  try {
-    if (!navigator.geolocation || !navigator.permissions) return false;
-    return (await navigator.permissions.query({ name: 'geolocation' })).state === 'granted';
-  } catch {
-    return false; // Older Safari can't say; the client taps the button instead.
-  }
 }
 
 const readPosition = (options: PositionOptions) =>

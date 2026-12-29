@@ -17,7 +17,7 @@ export default function TimeEntry({ time, onTimeChange, meridiem, onMeridiemChan
         value={time}
         onChange={(e) => onTimeChange(e.target.value)}
         onBlur={() => onTimeChange(normalizeClock(time) ?? time)}
-        placeholder="e.g. 9:30"
+        placeholder="9:30"
         aria-label="Time"
         autoComplete="off"
         maxLength={7}

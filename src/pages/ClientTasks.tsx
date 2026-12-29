@@ -22,10 +22,13 @@ import {
   confirmCompletion,
   confirmHandover,
   confirmProvider,
+  isRequestExpired,
   rejectProvider,
   reportIssue,
+  repostRequest,
   toDate,
 } from '../lib/serviceRequests';
+import { isPastSchedule } from '../lib/clockTime';
 import { isTailoring } from '../lib/tailoring';
 
 type TaskTab = 'new' | 'ongoing' | 'history';
@@ -55,7 +58,14 @@ export default function ClientTasks({ user }: ClientTasksProps) {
   const [complaintJob, setComplaintJob] = useState<any>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [isSyncing, setIsSyncing] = useState(false);
+  const [now, setNow] = useState(Date.now());
   const [editing, setEditing] = useState<{ request: any; contact: RequestContact | null } | null>(null);
+
+  // Check every minute whether a request has gone 3 hours without a pro.
+  useEffect(() => {
+    const interval = setInterval(() => setNow(Date.now()), 60000);
+    return () => clearInterval(interval);
+  }, []);
 
   // A request filled in before login is posted once the user lands here signed in.
   useEffect(() => {
@@ -129,6 +139,15 @@ export default function ClientTasks({ user }: ClientTasksProps) {
     }
   };
 
+  // One tap puts the request back in front of pros, unless its time has passed: then they pick a new one.
+  const handleRepost = (request: any) => {
+    if (isPastSchedule(request)) {
+      toast.info('The time on this request has passed. Choose a new date and time, then save.');
+      return handleEdit(request);
+    }
+    return runAction(request.id, () => repostRequest(request.id), 'Reposted – pros can see it again');
+  };
+
   const handleCancel = (request: any) => {
     if (!window.confirm(`Cancel your ${request.serviceType} request?`)) return;
     runAction(request.id, () => cancelRequest(request.id), 'Request cancelled');
@@ -178,13 +197,18 @@ export default function ClientTasks({ user }: ClientTasksProps) {
     const pro = request.providerName || 'Your pro';
 
     switch (request.status) {
-      case 'pending':
+      case 'pending': {
+        // Pros stop seeing a request after 3 hours (REQUEST_EXPIRY_MS).
+        const noProFound = isRequestExpired(request, now);
         return (
-          <RequestCard fill layout="new" key={request.id} request={request} priceField="clientPrice">
-            <CardButton variant="primary" disabled={busy} onClick={() => handleEdit(request)}>Re-edit</CardButton>
+          <RequestCard fill layout="new" key={request.id} request={request} priceField="clientPrice" badge={noProFound ? 'No pro found' : undefined}>
+            {noProFound
+              ? <CardButton variant="primary" disabled={busy} onClick={() => handleRepost(request)}>Repost</CardButton>
+              : <CardButton variant="primary" disabled={busy} onClick={() => handleEdit(request)}>Re-edit</CardButton>}
             <CardButton variant="danger" disabled={busy} onClick={() => handleCancel(request)}>Cancel request</CardButton>
           </RequestCard>
         );
+      }
       case 'accepted':
         return (
           <RequestCard fill layout="new" key={request.id} request={request} priceField="clientPrice">

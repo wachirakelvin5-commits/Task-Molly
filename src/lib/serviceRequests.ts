@@ -198,3 +198,8 @@ export function reportIssue(requestId: string) {
 export function cancelRequest(requestId: string) {
   return update(requestId, { status: 'cancelled', cancelledAt: serverTimestamp() });
 }
+
+/** Offers a request no pro took to providers again, for another 3 hours. */
+export function repostRequest(requestId: string) {
+  return update(requestId, { postedAt: serverTimestamp() });
+}

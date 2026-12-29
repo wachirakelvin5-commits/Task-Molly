@@ -1,7 +1,7 @@
 // Re-edit: turns a saved request back into what the request form collects, so it opens filled in.
 import { ServiceItem, findService } from '../data/serviceCatalog';
 import { journeyFor } from '../data/serviceJourneys';
-import type { LocationSelection } from '../components/LocationAutocomplete';
+import type { LocationSelection } from '../components/LocationPicker';
 import type { Meridiem } from './clockTime';
 import type { RequestContact } from './requestContact';
 import { PREMIUM_MONTHS, type Preferences, type PremiumMonths, cleanPreferences } from './requestJourney';

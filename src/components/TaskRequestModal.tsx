@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { X, ArrowLeft, Search, Send, ArrowRight, Check, CalendarDays } from 'lucide-react';
+import { X, ArrowLeft, Search, Send, ArrowRight, Check } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { auth } from '../firebase';
 import { clockTime, type Meridiem } from '../lib/clockTime';
@@ -13,7 +13,7 @@ import type { Handover } from '../lib/tailoring';
 import { toast } from 'sonner';
 import { savePendingRequest } from '../lib/pendingRequestService';
 import { REQUEST_SERVICES, ServiceItem, findService } from '../data/serviceCatalog';
-import LocationAutocomplete, { LocationSelection } from './LocationAutocomplete';
+import LocationPicker, { LocationSelection } from './LocationPicker';
 import { journeyFor } from '../data/serviceJourneys';
 import {
   PREMIUM_MONTHS, PremiumMonths, Preferences, composeDescription, journeyFields, premiumLabel, togglePreference,
@@ -158,7 +158,7 @@ export default function TaskRequestModal({
     }
 
     if (!locationData.fullAddress.trim() && !locationData.specificAddress.trim()) {
-      toast.error('Please search and select your location in Nairobi');
+      toast.error('Please tap "Use my current location" to add where the job is');
       return;
     }
 
@@ -443,7 +443,7 @@ export default function TaskRequestModal({
               </motion.div>
             )}
 
-            {/* HOW LONG (premium only): plan length and start date */}
+            {/* HOW LONG (premium only): plan length */}
             {step === 'duration' && selectedService && (
               <motion.div
                 key="step-duration"
@@ -479,19 +479,6 @@ export default function TaskRequestModal({
                       );
                     })}
                   </div>
-
-                  <label className={`${BOX} flex items-center gap-3 cursor-pointer`}>
-                    <CalendarDays size={16} className="text-accent-gold shrink-0" />
-                    <span className="text-rich-black/45 shrink-0">Start date</span>
-                    <input
-                      type="date"
-                      min={localIsoDate()}
-                      value={scheduledDate}
-                      onChange={(e) => setScheduledDate(e.target.value)}
-                      aria-label="Start date"
-                      className="w-full min-w-0 bg-transparent text-rich-black focus:outline-none cursor-pointer"
-                    />
-                  </label>
 
                   <button
                     type="button"
@@ -602,31 +589,30 @@ export default function TaskRequestModal({
                   />
 
                   {/* 3. Location, then 4. Apartment & house number */}
-                  <LocationAutocomplete
+                  <LocationPicker
                     compact
                     value={locationData.fullAddress}
                     onChange={(selection) => setLocationData(selection)}
                     unitOrApartment={unitOrApartment}
                     onUnitChange={(unit) => setUnitOrApartment(unit)}
-                    placeholder="Location"
                   />
 
-                  {/* 5 & 6. Date and time, side by side (premium: start date was chosen in "How long") */}
-                  <div className={premium ? 'grid grid-cols-1 gap-3' : 'grid grid-cols-2 gap-3'}>
-                    {!premium && <label className={`${BOX} !py-2 sm:!py-3 flex flex-col items-start sm:flex-row sm:items-center gap-0 sm:gap-2 cursor-pointer text-left`}>
-                      <span className="text-[10px] sm:text-[inherit] text-rich-black/40 shrink-0 leading-tight">Date</span>
+                  {/* 5 & 6. Date and time, side by side (premium: when the plan starts) */}
+                  <div className="grid grid-cols-2 gap-3">
+                    <label className={`${BOX} !py-2 sm:!py-3 flex flex-col items-start sm:flex-row sm:items-center gap-0 sm:gap-2 cursor-pointer text-left`}>
+                      <span className="text-[10px] sm:text-[inherit] text-rich-black/40 shrink-0 leading-tight">{premium ? 'Start date' : 'Date'}</span>
                       <input
                         type="date"
                         required
                         min={localIsoDate()}
                         value={scheduledDate}
                         onChange={(e) => setScheduledDate(e.target.value)}
-                        aria-label="Date"
+                        aria-label={premium ? 'Start date' : 'Date'}
                         className="w-full min-w-0 bg-transparent text-rich-black focus:outline-none cursor-pointer"
                       />
-                    </label>}
+                    </label>
                     <div className={`${BOX} !py-2 sm:!py-3 flex flex-col items-start sm:flex-row sm:items-center gap-0 sm:gap-2 text-left`}>
-                      <span className="text-[10px] sm:text-[inherit] text-rich-black/40 shrink-0 leading-tight">Time</span>
+                      <span className="text-[10px] sm:text-[inherit] text-rich-black/40 shrink-0 leading-tight">{premium ? 'Start time' : 'Time'}</span>
                       <TimeEntry time={time} onTimeChange={setTime} meridiem={meridiem} onMeridiemChange={setMeridiem} />
                     </div>
                   </div>
