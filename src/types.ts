@@ -26,6 +26,8 @@ export interface ServiceVerification {
     issuingAuthority?: string;
   }) | null;
   rejectionReason?: string;
+  /** Set once an admin has locked the documents; the three files are then null. */
+  lockedAt?: string;
 }
 
 export interface UserProfile {
@@ -36,6 +38,8 @@ export interface UserProfile {
   displayName?: string;
   photoURL?: string;
   isVerified?: boolean;
+  /** Set by an admin after checking their documents. Use this, not isVerified, which every account starts with. */
+  docsVerifiedAt?: string;
   isOnline?: boolean;
   createdAt: string;
   walletBalance?: number;

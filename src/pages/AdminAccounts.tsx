@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import { auth, db } from '../firebase';
 import { VERIFICATIONS } from '../lib/verificationService';
 import { PROVIDER_PROFILES } from '../lib/providerProfile';
+import { deleteProviderCheck } from '../lib/providerCheck';
 import { ADMIN_EMAILS } from '../lib/admin';
 import {
   ACTIVE_TASK_STATUSES, AccountRecord, AccountState, accountState, closedAccountStub, matchesSearch,
@@ -191,6 +192,12 @@ export default function AdminAccounts() {
         .filter((t) => t.data().status === 'pending')
         .forEach((t) => batch.update(t.ref, { status: 'cancelled', cancelledAt: serverTimestamp(), updatedAt: serverTimestamp() }));
       await batch.commit();
+      if (user.role === 'tasker') {
+        await deleteProviderCheck(user.uid).catch((err) => {
+          console.warn('Could not remove the verification check record:', err);
+          if (user.docsVerifiedAt) toast.warning('The account is closed, but its verification check record is still saved.');
+        });
+      }
 
       patchLocal(user.uid, closedAccountStub(user, reviewer()) as AccountRecord);
       setVerifs((list) => list.filter((v) => v.uid !== user.uid));
@@ -287,6 +294,9 @@ export default function AdminAccounts() {
                       <div className="flex flex-wrap items-center gap-2">
                         <h2 className="font-bold text-rich-black truncate">{u.displayName || 'No name'}</h2>
                         <span className={`px-2 py-0.5 rounded-full border text-[10px] font-bold uppercase tracking-wide ${badge.cls}`}>{badge.label}</span>
+                        {u.docsVerifiedAt && (
+                          <span className="px-2 py-0.5 rounded-full border text-[10px] font-bold uppercase tracking-wide bg-emerald-600 text-white border-emerald-600">Verified</span>
+                        )}
                         {protectedAccount && (
                           <span className="px-2 py-0.5 rounded-full border text-[10px] font-bold uppercase tracking-wide bg-rich-black text-white border-rich-black">Admin</span>
                         )}

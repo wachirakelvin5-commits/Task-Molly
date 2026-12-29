@@ -41,7 +41,7 @@ service cloud.firestore {
     }
     // Fields on users/<uid> only an admin may set. Keep in step with ADMIN_ONLY_ACCOUNT_FIELDS.
     function adminOnlyAccountFields() {
-      return ['suspended', 'suspendedAt', 'suspendedBy', 'suspendReason', 'deleted', 'deletedAt', 'deletedBy'];
+      return ['suspended', 'suspendedAt', 'suspendedBy', 'suspendReason', 'deleted', 'deletedAt', 'deletedBy', 'docsVerifiedAt'];
     }
 
     function incoming() { return request.resource.data; }
@@ -147,6 +147,18 @@ service cloud.firestore {
         incoming().status == 'pending' &&
         isValidSubmission(incoming()));
       allow delete: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+    }
+
+    // What an admin checked before marking a provider verified, and any older locked documents
+    // (src/lib/providerCheck.ts). Admins only: not even the provider can read it.
+    match /providerChecks/{path=**} {
+      allow read, write: if isAdmin();
+    }
+
+    // How to tell a right document passphrase from a wrong one (src/lib/documentLock.ts). It can be
+    // set once and never replaced, or documents would end up locked with different passphrases.
+    match /adminSettings/documentLock {
+      allow get, create: if isAdmin();
     }
 
     match /taskerProfiles/{uid} {

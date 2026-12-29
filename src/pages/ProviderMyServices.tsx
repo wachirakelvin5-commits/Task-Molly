@@ -52,9 +52,13 @@ export default function ProviderMyServices({ user }: ProviderMyServicesProps) {
 
   // The categories an admin approved, which decide whose requests reach this provider.
   const [granted, setGranted] = useState<string[]>(() => user.services || []);
+  const [docsVerified, setDocsVerified] = useState(Boolean(user.docsVerifiedAt));
   useEffect(() => {
     if (!user.uid) return;
-    return onSnapshot(doc(db, 'users', user.uid), (snap) => setGranted(snap.data()?.services || []),
+    return onSnapshot(doc(db, 'users', user.uid), (snap) => {
+      setGranted(snap.data()?.services || []);
+      setDocsVerified(Boolean(snap.data()?.docsVerifiedAt));
+    },
       (err) => console.warn('Could not load provider profile:', err));
   }, [user.uid]);
 
@@ -88,6 +92,11 @@ export default function ProviderMyServices({ user }: ProviderMyServicesProps) {
         <div className="pb-3 border-b border-warm-gray/60 flex items-center justify-between gap-3">
           <h1 className="text-2xl sm:text-3xl font-black text-rich-black tracking-tight">
             Categories
+            {docsVerified && (
+              <span className="ml-3 align-middle inline-flex items-center gap-1 text-xs font-bold text-emerald-700 bg-emerald-100 px-2.5 py-1 rounded-full">
+                <CheckCircle2 size={13} /> Verified Pro
+              </span>
+            )}
           </h1>
           <button
             type="button"
@@ -162,7 +171,7 @@ export default function ProviderMyServices({ user }: ProviderMyServicesProps) {
                   <p className={`text-[9px] mt-1 font-bold uppercase tracking-wider ${
                     isVerified ? 'text-emerald-600' : isPending ? 'text-amber-600' : 'text-rich-black/40'
                   }`}>
-                    {isVerified ? 'Verified Pro' : isPending ? 'Documents in review' : needsResend ? 'Not approved yet. Tap to resend' : 'Tap to upload docs'}
+                    {isVerified ? 'Approved' : isPending ? 'Documents in review' : needsResend ? 'Not approved yet. Tap to resend' : 'Tap to upload docs'}
                   </p>
                 </div>
               </motion.button>

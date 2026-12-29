@@ -15,6 +15,7 @@ const AdminComplaints = lazy(() => import('../../src/pages/AdminComplaints'));
 const AdminAnalytics = lazy(() => import('../../src/pages/AdminAnalytics'));
 const AdminVerifications = lazy(() => import('../../src/pages/AdminVerifications'));
 const AdminAccounts = lazy(() => import('../../src/pages/AdminAccounts'));
+const AdminTaskCheck = lazy(() => import('../../src/pages/AdminTaskCheck'));
 
 /** Hands out task numbers while an admin is signed in (renders nothing). */
 function TaskNumbering() {
@@ -87,6 +88,7 @@ export default function AdminApp() {
               <Route path="/admin-analytics" element={<AdminAnalytics />} />
               <Route path="/admin-verifications" element={<AdminVerifications />} />
               <Route path="/admin-accounts" element={<AdminAccounts />} />
+              <Route path="/admin-task-check" element={<AdminTaskCheck />} />
               <Route path="*" element={<Navigate to="/admin-dashboard" replace />} />
             </Routes>
           </Suspense>

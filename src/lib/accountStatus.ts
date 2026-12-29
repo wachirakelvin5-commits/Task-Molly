@@ -22,6 +22,7 @@ export const ADMIN_ONLY_ACCOUNT_FIELDS = [
   'deleted',
   'deletedAt',
   'deletedBy',
+  'docsVerifiedAt',
 ] as const;
 
 export type AccountState = 'active' | 'suspended' | 'closed';
@@ -44,6 +45,8 @@ export interface AccountRecord {
   deleted?: boolean;
   deletedAt?: string;
   deletedBy?: string;
+  /** Set when an admin marks them verified (src/lib/providerCheck.ts). Not the old isVerified, which every account starts with. */
+  docsVerifiedAt?: string;
 }
 
 export function accountState(user: Pick<AccountRecord, 'suspended' | 'deleted'> | null | undefined): AccountState {
