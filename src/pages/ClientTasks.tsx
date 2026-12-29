@@ -179,8 +179,7 @@ export default function ClientTasks({ user }: ClientTasksProps) {
       case 'pending': {
         if (isRequestExpired(request, now)) {
           return (
-            <RequestCard fill layout="new" key={request.id} request={request} priceField="clientPrice" badge="Expired"
-              ribbonDetail="Repost to show it to pros again">
+            <RequestCard fill layout="new" key={request.id} request={request} priceField="clientPrice" badge="Expired">
               <CardButton variant="primary" disabled={busy} onClick={() => runAction(request.id, () => repostRequest(request.id), 'Reposted – pros can see it again')}>
                 Repost
               </CardButton>

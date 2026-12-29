@@ -11,6 +11,7 @@ import {
   type Point,
 } from '../lib/deviceLocation';
 import { toGpsPoint, type GpsPoint } from '../lib/gpsPoint';
+import { joinUnit, splitUnit, type UnitParts } from '../lib/unitAddress';
 import { loadAddress } from '../lib/savedAddress';
 
 export interface LocationSelection {
@@ -91,6 +92,25 @@ export default function LocationAutocomplete({
   const nearRef = useRef<Point | null>(null);
   const [savedAddress] = useState(loadAddress);
   /** Goes up on every edit or new lookup, so a slow GPS answer never replaces what was typed since. */
+  // The two address boxes. The form gets one line, and only once both boxes are filled.
+  const [unitParts, setUnitParts] = useState<UnitParts>(() => splitUnit(unitOrApartment));
+  const emittedUnit = useRef(unitOrApartment);
+  useEffect(() => {
+    // A unit set from outside (e.g. "Same as last time") fills the boxes.
+    if (unitOrApartment === emittedUnit.current) return;
+    const parts = splitUnit(unitOrApartment);
+    setUnitParts(parts);
+    const joined = joinUnit(parts);
+    emittedUnit.current = joined;
+    if (joined !== unitOrApartment) onUnitChange(joined);
+  }, [unitOrApartment]);
+  const updateUnit = (parts: UnitParts) => {
+    setUnitParts(parts);
+    const joined = joinUnit(parts);
+    emittedUnit.current = joined;
+    onUnitChange(joined);
+  };
+
   const editRef = useRef(0);
   /** Same for address searches: only the newest one may show its results. */
   const searchRef = useRef(0);
@@ -348,7 +368,7 @@ export default function LocationAutocomplete({
         </button>
       )}
 
-      {!isOpen && savedAddress && !unitOrApartment && (
+      {!isOpen && savedAddress && !unitOrApartment && !unitParts.apartment && !unitParts.house && (
         <button
           type="button"
           onClick={handleUseSaved}
@@ -432,33 +452,62 @@ export default function LocationAutocomplete({
         </div>
       )}
 
-      {/* Building and house number: what a map can't tell the provider */}
+      {/* Apartment name and house number: what a map can't tell the provider. Both required. */}
       {compact ? (
-        <input
-          type="text"
-          value={unitOrApartment}
-          onChange={(e) => onUnitChange(e.target.value)}
-          placeholder="Building or landmark & house number"
-          aria-label="Building or landmark and house number"
-          required
-          maxLength={100}
-          className="w-full px-3.5 py-3 bg-primary-bg/50 border border-warm-gray rounded-xl text-xs sm:text-sm text-rich-black placeholder:text-rich-black/40 focus:outline-none focus:border-accent-gold font-medium"
-        />
-      ) : (
-        <div className="pt-1">
-          <label className="block text-[10px] font-bold text-rich-black/60 uppercase mb-1">
-            Building or landmark & house number <span className="text-accent-gold">*</span>
-          </label>
+        <div className="grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-2">
           <input
             type="text"
-            value={unitOrApartment}
-            onChange={(e) => onUnitChange(e.target.value)}
-            placeholder="e.g. Greenwood Court, House 12, blue gate"
-            aria-label="Building or landmark and house number"
+            value={unitParts.apartment}
+            onChange={(e) => updateUnit({ ...unitParts, apartment: e.target.value })}
+            placeholder="Apartment / building name"
+            aria-label="Apartment or building name"
             required
-            maxLength={100}
-            className="w-full p-2.5 bg-primary-bg/40 border border-warm-gray rounded-xl text-xs sm:text-sm text-rich-black placeholder:text-rich-black/40 focus:outline-none focus:border-accent-gold"
+            maxLength={70}
+            className="w-full px-3.5 py-3 bg-primary-bg/50 border border-warm-gray rounded-xl text-xs sm:text-sm text-rich-black placeholder:text-rich-black/40 focus:outline-none focus:border-accent-gold font-medium"
           />
+          <input
+            type="text"
+            value={unitParts.house}
+            onChange={(e) => updateUnit({ ...unitParts, house: e.target.value })}
+            placeholder="House no."
+            aria-label="House number"
+            required
+            maxLength={25}
+            className="w-full px-3.5 py-3 bg-primary-bg/50 border border-warm-gray rounded-xl text-xs sm:text-sm text-rich-black placeholder:text-rich-black/40 focus:outline-none focus:border-accent-gold font-medium"
+          />
+        </div>
+      ) : (
+        <div className="pt-1 grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-2">
+          <div>
+            <label className="block text-[10px] font-bold text-rich-black/60 uppercase mb-1">
+              Apartment / building <span className="text-accent-gold">*</span>
+            </label>
+            <input
+              type="text"
+              value={unitParts.apartment}
+              onChange={(e) => updateUnit({ ...unitParts, apartment: e.target.value })}
+              placeholder="e.g. Greenwood Court"
+              aria-label="Apartment or building name"
+              required
+              maxLength={70}
+              className="w-full p-2.5 bg-primary-bg/40 border border-warm-gray rounded-xl text-xs sm:text-sm text-rich-black placeholder:text-rich-black/40 focus:outline-none focus:border-accent-gold"
+            />
+          </div>
+          <div>
+            <label className="block text-[10px] font-bold text-rich-black/60 uppercase mb-1">
+              House no. <span className="text-accent-gold">*</span>
+            </label>
+            <input
+              type="text"
+              value={unitParts.house}
+              onChange={(e) => updateUnit({ ...unitParts, house: e.target.value })}
+              placeholder="e.g. 12"
+              aria-label="House number"
+              required
+              maxLength={25}
+              className="w-full p-2.5 bg-primary-bg/40 border border-warm-gray rounded-xl text-xs sm:text-sm text-rich-black placeholder:text-rich-black/40 focus:outline-none focus:border-accent-gold"
+            />
+          </div>
         </div>
       )}
 

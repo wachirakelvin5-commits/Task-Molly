@@ -132,7 +132,7 @@ export default function RequestServicePage({ initialServiceId, isModal = false, 
     }
 
     if (!unitOrApartment.trim()) {
-      toast.error('Please add your building or landmark and house number');
+      toast.error('Please add your apartment or building name and your house number');
       return;
     }
 
