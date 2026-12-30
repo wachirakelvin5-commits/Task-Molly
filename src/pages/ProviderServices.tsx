@@ -22,7 +22,6 @@ import {
 } from '../lib/serviceRequests';
 import { localIsoDate } from '../lib/requestForm';
 import { formatFitting, isTailoring, isValidFittingAt, isValidReadyBy } from '../lib/tailoring';
-import { useGoBack } from '../lib/useGoBack';
 
 const ACTIVE_STATUSES = ['accepted', 'assigned', 'in-progress', 'awaiting-confirmation'];
 const HISTORY_STATUSES = ['completed', 'cancelled'];
@@ -38,7 +37,6 @@ interface ProviderServicesProps {
 
 export default function ProviderServices({ user }: ProviderServicesProps) {
   const navigate = useNavigate();
-  const goBack = useGoBack('/provider-dashboard');
   const [savedServices, setSavedServices] = useState<string[]>(() => user.services || []);
   const [activeTab, setActiveTab] = useState<ProviderTab>('available');
   const [openRequests, setOpenRequests] = useState<any[]>([]);
@@ -225,6 +223,13 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
     }
   };
 
+  // Back steps through the tabs: Task History → My Jobs → Available Tasks → the pro's profile page.
+  const handleBack = () => {
+    if (activeTab === 'history') setActiveTab('active');
+    else if (activeTab === 'active') setActiveTab('available');
+    else navigate('/provider-dashboard');
+  };
+
   const tabs: { id: ProviderTab; label: string; count: number }[] = [
     { id: 'available', label: 'Available Tasks', count: availableTasks.length },
     { id: 'active', label: 'My Jobs', count: activeJobs.length },
@@ -301,16 +306,8 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
             historyJobs.length === 0
               ? emptyState('Completed and cancelled jobs will appear here.')
               : (
-                <div className="h-full flex flex-col gap-2 min-h-0">
-                  <div className="bg-white border border-warm-gray rounded-2xl px-4 py-2.5 flex items-center justify-between shrink-0">
-                    <span className="text-xs font-bold uppercase tracking-wider text-rich-black/50">
-                      {completedJobs.length} completed job{completedJobs.length === 1 ? '' : 's'}
-                    </span>
-                    <span className="text-sm font-black text-rich-black">Platform fees KES {totalFees.toLocaleString()}</span>
-                  </div>
-                  <div data-testid="history-list" className="flex-1 min-h-0 overflow-y-auto overscroll-contain flex flex-col gap-2.5 pb-1">
-                    {historyJobs.map(renderJobCard)}
-                  </div>
+                <div data-testid="history-list" className="h-full overflow-y-auto overscroll-contain flex flex-col gap-2.5 pb-1">
+                  {historyJobs.map(renderJobCard)}
                 </div>
               )
           )}
@@ -343,7 +340,7 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
         {/* Footer: Back bottom left, My Services bottom right (download History between them on the History tab) */}
         <div className="flex items-center justify-between gap-2 max-[359px]:gap-1 px-4 max-[359px]:px-2 sm:px-5 pt-1 pb-3 bg-white shrink-0">
           <button
-            onClick={goBack}
+            onClick={handleBack}
             className="inline-flex items-center gap-1.5 text-xs font-bold text-rich-black/70 hover:text-accent-gold transition-colors py-1.5 px-3 rounded-xl bg-neutral-100 hover:bg-neutral-200 cursor-pointer shrink-0"
           >
             <ArrowLeft size={14} />
