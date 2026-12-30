@@ -118,53 +118,23 @@ export function whyNotOffered(
   return null;
 }
 
-// ---- Prices ----
-// The provider sets the job price when they accept a request (stored as clientPrice: what the
-// client pays the provider). Task Molly never handles that money: it only
-// charges its own flat fees, one to the client and one to the provider.
+// ---- Charges ----
+// The client and the provider agree the job price directly with each other, and the client pays the
+// provider directly. The app never asks for, stores or shows that price: Task Molly only tracks its
+// own flat charges, one to the client and one to the provider, for each completed job.
 
 /** Task Molly's flat platform fee to the provider for each completed job, in KES. */
 export const PROVIDER_FEE_KES = 50;
-/** Task Molly's flat service charge to the client for each task, in KES (shown on the client's task card). */
+/** Task Molly's flat service charge to the client for each completed job, in KES. */
 export const CLIENT_SERVICE_CHARGE_KES = 45;
-/** Whether a client's task card shows the service charge: every task except a cancelled one. */
+
+/** Whether a task card shows Task Molly's charge: every task except a cancelled one. */
 export function showsServiceCharge(request: { status?: string }): boolean {
   return request.status !== 'cancelled';
 }
-/** Highest price a provider can quote for one job. */
-export const MAX_QUOTE_KES = 1_000_000;
 
-/** True for a whole-shilling price a provider is allowed to quote. */
-export function isValidQuote(value: number): boolean {
-  return Number.isInteger(value) && value > 0 && value <= MAX_QUOTE_KES;
-}
-
-/** The price the provider quoted, once a provider has taken the request; null while it is open. */
-export function quotedPrice(request: { providerId?: string; clientPrice?: unknown }): number | null {
-  const price = Number(request.clientPrice);
-  return request.providerId && price > 0 ? price : null;
-}
-
-/**
- * What a finished task cost the client: the provider's price plus the service charge.
- * Nothing for a cancelled task; null when a completed task has no price saved.
- */
-export function clientCost(request: { status?: string; providerId?: string; clientPrice?: unknown }): number | null {
-  if (request.status === 'cancelled') return 0;
-  const price = quotedPrice(request);
-  return price === null ? null : price + CLIENT_SERVICE_CHARGE_KES;
-}
-
-/** What the provider keeps from a job price after Task Molly's platform fee. */
-export function takeHomeFor(price: number): number {
-  return Math.max(0, price - PROVIDER_FEE_KES);
-}
-
-/** What the provider keeps from this request, or null while it has no quoted price. */
-export function providerTakeHome(request: { providerId?: string; clientPrice?: unknown; providerPrice?: unknown }): number | null {
-  const price = quotedPrice(request);
-  if (price === null) return null;
-  // Requests accepted before providers set their own price stored the payout explicitly.
-  const explicit = Number(request.providerPrice);
-  return explicit > 0 ? explicit : takeHomeFor(price);
+/** What Task Molly charges one side for this task (KES): nothing until the job is completed. */
+export function chargeFor(request: { status?: string }, side: 'client' | 'provider'): number {
+  if (request.status !== 'completed') return 0;
+  return side === 'client' ? CLIENT_SERVICE_CHARGE_KES : PROVIDER_FEE_KES;
 }

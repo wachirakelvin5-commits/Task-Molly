@@ -5,8 +5,8 @@
  * admin screens show. Nothing here reads from Firestore, so it can be unit-tested
  * (tests/adminMetrics.test.ts) and later reused by a Cloud Function that pre-computes totals.
  *
- * Money note: payments are not processed yet, so every "value" here is the agreed price on
- * the request (clientPrice), not money actually collected.
+ * Money note: job prices are between the client and the provider and are never tracked. "Income" is
+ * Task Molly's own charges due on completed jobs, not money actually collected (M-Pesa is off).
  */
 import {
   REQUEST_EXPIRY_MS,
@@ -17,7 +17,7 @@ import {
   toDate,
 } from './requestModel';
 import { taskRef } from './taskRef';
-import { CLIENT_SERVICE_CHARGE_KES, takeHomeFor } from './requestModel';
+import { CLIENT_SERVICE_CHARGE_KES, PROVIDER_FEE_KES, chargeFor } from './requestModel';
 
 // Small date helpers (local time). Kept dependency-free so this module runs anywhere.
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -107,20 +107,18 @@ export interface AdminRequest {
   providerId: string | null;
   providerName: string | null;
   location: string;
-  /** Agreed price the client pays (KES). */
-  price: number;
-  /** What the provider keeps after the platform fee (KES). The client pays them directly. */
-  payout: number;
-  /** Task Molly's income from the job (KES): the provider's fee plus the client's service charge. */
-  commission: number;
-  /** M-Pesa fee Task Molly paid to collect from the client; null until recorded. */
+  /** Task Molly's service charge to the client (KES); 0 until the job is completed. */
+  clientCharge: number;
+  /** Task Molly's platform fee to the provider (KES); 0 until the job is completed. */
+  providerFee: number;
+  /** Both charges together (KES). */
+  income: number;
+  /** M-Pesa fee Task Molly paid to collect its charges; null until recorded. */
   collectionFee: number | null;
-  /** M-Pesa fee Task Molly paid to send the provider's payout; null until recorded. */
-  payoutFee: number | null;
   /** Fees recorded so far (KES). */
   mpesaFees: number;
-  /** Commission minus M-Pesa fees (KES). Negative = the job lost money. */
-  netCommission: number;
+  /** Income minus M-Pesa fees (KES). Negative = the job lost money. */
+  netIncome: number;
   createdAt: Date | null;
   postedAt: Date | null;
   acceptedAt: Date | null;
@@ -153,15 +151,13 @@ function num(value: unknown): number {
 
 /** Converts a raw Firestore document into the shape the dashboard works with. */
 export function normalizeRequest(id: string, data: Record<string, any>): AdminRequest {
-  const price = num(data.clientPrice) || num(data.budget);
-  const explicitPayout = num(data.providerPrice);
-  const payout = explicitPayout > 0 ? Math.min(explicitPayout, price || explicitPayout) : takeHomeFor(price);
-  const commission = price > 0 ? Math.max(0, price - payout) + CLIENT_SERVICE_CHARGE_KES : 0;
   const fee = (v: unknown) => (v === null || v === undefined || v === '' ? null : num(v));
   const collectionFee = fee(data.collectionFeeKes);
-  const payoutFee = fee(data.payoutFeeKes);
-  const mpesaFees = (collectionFee ?? 0) + (payoutFee ?? 0);
+  const mpesaFees = collectionFee ?? 0;
   const status = STATUSES.includes(data.status) ? (data.status as RequestStatus) : 'pending';
+  const clientCharge = chargeFor({ status }, 'client');
+  const providerFee = chargeFor({ status }, 'provider');
+  const income = clientCharge + providerFee;
   const category = (SERVICE_CATEGORIES as readonly string[]).includes(data.serviceCategory)
     ? (data.serviceCategory as ServiceCategory)
     : getServiceCategory(data.serviceType);
@@ -177,13 +173,12 @@ export function normalizeRequest(id: string, data: Record<string, any>): AdminRe
     providerId: data.providerId || null,
     providerName: data.providerName || null,
     location: data.location || '',
-    price,
-    payout,
-    commission,
+    clientCharge,
+    providerFee,
+    income,
     collectionFee,
-    payoutFee,
     mpesaFees,
-    netCommission: commission - mpesaFees,
+    netIncome: income - mpesaFees,
     createdAt: toDate(data.createdAt),
     postedAt: toDate(data.postedAt) || toDate(data.createdAt),
     acceptedAt: toDate(data.acceptedAt),
@@ -254,8 +249,8 @@ export interface LiveRow extends AdminRequest {
 export interface LiveSummary {
   counts: Record<LiveStage, number>;
   activeTotal: number;
-  /** Agreed value of confirmed jobs not yet signed off (KES). */
-  valueInFlight: number;
+  /** Task Molly's charges on confirmed jobs not yet signed off (KES). */
+  chargesInFlight: number;
   rows: LiveRow[];
   oldestOpenMs: number | null;
 }
@@ -280,7 +275,7 @@ export function liveSummary(requests: AdminRequest[], now = Date.now()): LiveSum
   ) as Record<LiveStage, number>;
 
   const rows: LiveRow[] = [];
-  let valueInFlight = 0;
+  let chargesInFlight = 0;
   let oldestOpenMs: number | null = null;
 
   for (const r of requests) {
@@ -292,7 +287,7 @@ export function liveSummary(requests: AdminRequest[], now = Date.now()): LiveSum
     const waitingMs = since ? Math.max(0, now - since.getTime()) : 0;
     rows.push({ ...r, stage, since, waitingMs, expiresAt: expiresAt(r) });
 
-    if (['assigned', 'in-progress', 'awaiting-confirmation', 'issue'].includes(stage)) valueInFlight += r.price;
+    if (['assigned', 'in-progress', 'awaiting-confirmation', 'issue'].includes(stage)) chargesInFlight += CLIENT_SERVICE_CHARGE_KES + PROVIDER_FEE_KES;
     if ((stage === 'open' || stage === 'expiring') && r.postedAt) {
       const age = now - r.postedAt.getTime();
       oldestOpenMs = oldestOpenMs === null ? age : Math.max(oldestOpenMs, age);
@@ -301,7 +296,7 @@ export function liveSummary(requests: AdminRequest[], now = Date.now()): LiveSum
 
   rows.sort((a, b) => STAGE_PRIORITY[a.stage] - STAGE_PRIORITY[b.stage] || b.waitingMs - a.waitingMs);
 
-  return { counts, activeTotal: rows.length, valueInFlight, rows, oldestOpenMs };
+  return { counts, activeTotal: rows.length, chargesInFlight, rows, oldestOpenMs };
 }
 
 /** Completed and cancelled requests for the live table's "show finished" option, newest first. */
@@ -511,32 +506,31 @@ export function performance(requests: AdminRequest[], p: Period): Performance {
 export interface CategoryMoney {
   category: ServiceCategory;
   jobs: number;
-  gross: number;
-  commission: number;
+  income: number;
   mpesaFees: number;
-  netCommission: number;
-  payouts: number;
-  average: number | null;
+  netIncome: number;
 }
 
 export interface Money {
   jobs: number;
-  gross: number;
-  commission: number;
+  /** Service charges to clients (KES). */
+  clientCharges: number;
+  /** Platform fees to providers (KES). */
+  providerFees: number;
+  /** Both together (KES). */
+  income: number;
   /** M-Pesa fees recorded on these jobs (KES). */
   mpesaFees: number;
-  /** Commission left after M-Pesa fees (KES). */
-  netCommission: number;
-  /** Jobs whose fees are more than FEE_TARGET_SHARE of their commission. */
+  /** Income left after M-Pesa fees (KES). */
+  netIncome: number;
+  /** Jobs whose fees are more than FEE_TARGET_SHARE of their income. */
   overFeeTarget: number;
-  /** Jobs whose fees are more than their commission. */
+  /** Jobs whose fees are more than their income. */
   lossMaking: number;
-  /** Jobs with no M-Pesa collection fee recorded yet, so the totals above are incomplete. */
+  /** Jobs with no M-Pesa fee recorded yet, so the totals above are incomplete. */
   missingFees: number;
-  payouts: number;
-  average: number | null;
   byCategory: CategoryMoney[];
-  trend: { label: string; gross: number; commission: number; jobs: number }[];
+  trend: { label: string; income: number; jobs: number }[];
 }
 
 export function money(requests: AdminRequest[], p: Period): Money {
@@ -545,42 +539,35 @@ export function money(requests: AdminRequest[], p: Period): Money {
 
   const byCategory: CategoryMoney[] = SERVICE_CATEGORIES.map((category) => {
     const rs = done.filter((r) => r.category === category);
-    const gross = sum(rs, (r) => r.price);
     return {
       category,
       jobs: rs.length,
-      gross,
-      commission: sum(rs, (r) => r.commission),
+      income: sum(rs, (r) => r.income),
       mpesaFees: sum(rs, (r) => r.mpesaFees),
-      netCommission: sum(rs, (r) => r.netCommission),
-      payouts: sum(rs, (r) => r.payout),
-      average: rs.length ? gross / rs.length : null,
+      netIncome: sum(rs, (r) => r.netIncome),
     };
-  }).sort((a, b) => b.gross - a.gross || b.jobs - a.jobs);
+  }).sort((a, b) => b.income - a.income);
 
   const { buckets, granularity } = buildBuckets(p, done.map((r) => r.completedAt!));
   const index = new Map(buckets.map((b, i) => [b.key, i]));
-  const trend = buckets.map((b) => ({ label: b.label, gross: 0, commission: 0, jobs: 0 }));
+  const trend = buckets.map((b) => ({ label: b.label, income: 0, jobs: 0 }));
   for (const r of done) {
     const i = index.get(bucketStart(r.completedAt!, granularity).toISOString());
     if (i === undefined) continue;
-    trend[i].gross += r.price;
-    trend[i].commission += r.commission;
+    trend[i].income += r.income;
     trend[i].jobs += 1;
   }
 
-  const gross = sum(done, (r) => r.price);
   return {
     jobs: done.length,
-    gross,
-    commission: sum(done, (r) => r.commission),
+    clientCharges: sum(done, (r) => r.clientCharge),
+    providerFees: sum(done, (r) => r.providerFee),
+    income: sum(done, (r) => r.income),
     mpesaFees: sum(done, (r) => r.mpesaFees),
-    netCommission: sum(done, (r) => r.netCommission),
-    overFeeTarget: done.filter((r) => r.mpesaFees > r.commission * FEE_TARGET_SHARE).length,
-    lossMaking: done.filter((r) => r.netCommission < 0).length,
+    netIncome: sum(done, (r) => r.netIncome),
+    overFeeTarget: done.filter((r) => r.mpesaFees > r.income * FEE_TARGET_SHARE).length,
+    lossMaking: done.filter((r) => r.netIncome < 0).length,
     missingFees: done.filter((r) => r.collectionFee === null).length,
-    payouts: sum(done, (r) => r.payout),
-    average: done.length ? gross / done.length : null,
     byCategory,
     trend,
   };
@@ -591,10 +578,8 @@ export function money(requests: AdminRequest[], p: Period): Money {
 // ---------------------------------------------------------------------------
 
 export interface TodaySummary {
-  /** Agreed value of jobs the client signed off today (KES). */
-  gross: number;
-  /** Task Molly's share of that value (KES). */
-  commission: number;
+  /** Task Molly's charges on jobs the client signed off today (KES). */
+  income: number;
   completed: number;
   cancelled: number;
   /** Jobs with a confirmed pro that haven't started yet (right now, not just today's). */
@@ -608,8 +593,7 @@ export function todaySummary(requests: AdminRequest[], now = Date.now()): TodayS
   const done = requests.filter((r) => r.status === 'completed' && inPeriod(r.completedAt, today));
   const stages = requests.map((r) => getStage(r, now));
   return {
-    gross: done.reduce((s, r) => s + r.price, 0),
-    commission: done.reduce((s, r) => s + r.commission, 0),
+    income: done.reduce((s, r) => s + r.income, 0),
     completed: done.length,
     cancelled: requests.filter((r) => r.status === 'cancelled' && inPeriod(r.cancelledAt, today)).length,
     assigned: stages.filter((s) => s === 'assigned').length,
@@ -658,12 +642,11 @@ export function exportRows(requests: AdminRequest[], now = Date.now()) {
     Client: r.clientName || r.clientId,
     Provider: r.providerName || '',
     Location: r.location,
-    'Agreed price (KES)': r.price,
-    'Provider keeps (KES)': r.payout,
-    'Task Molly income (KES)': r.commission,
+    'Client service charge (KES)': r.clientCharge,
+    'Provider platform fee (KES)': r.providerFee,
+    'Task Molly income (KES)': r.income,
     'M-Pesa collection fee (KES)': r.collectionFee ?? '',
-    'M-Pesa payout fee (KES)': r.payoutFee ?? '',
-    'Commission after fees (KES)': r.netCommission,
+    'Income after fees (KES)': r.netIncome,
     Posted: fmtDate(r.createdAt),
     Accepted: fmtDate(r.acceptedAt),
     Started: fmtDate(r.startedAt),

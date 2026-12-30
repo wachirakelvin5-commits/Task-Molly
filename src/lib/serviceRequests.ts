@@ -9,7 +9,7 @@ import {
 } from 'firebase/firestore';
 import { db } from '../firebase';
 import { CONTACT_PATH, splitContact, type RequestContact } from './requestContact';
-import { SERVICE_CATEGORIES, getServiceCategory, isValidQuote } from './requestModel';
+import { SERVICE_CATEGORIES, getServiceCategory } from './requestModel';
 import { TAILORING_CATEGORY, isHandover, isValidFittingAt } from './tailoring';
 
 export * from './requestModel';
@@ -17,21 +17,11 @@ export * from './requestModel';
 export interface NewServiceRequest {
   serviceType: string;
   description?: string;
-  budget?: number | string;
   location?: string;
   urgency?: string;
   clientName?: string;
   clientPhone?: string;
   [extra: string]: any;
-}
-
-function toNumber(value: any): number {
-  if (typeof value === 'number') return isNaN(value) ? 0 : value;
-  if (typeof value === 'string') {
-    const n = Number(value.replace(/[^0-9.]/g, ''));
-    return isNaN(n) ? 0 : n;
-  }
-  return 0;
 }
 
 /**
@@ -49,8 +39,8 @@ export async function createServiceRequest(
   replaces?: { id: string; taskNumber?: unknown; rejectedProviderIds?: unknown }
 ): Promise<string> {
   const { contact, publicFields } = splitContact(request);
-  const { budget, clientPrice, providerPrice, location, description, ...rest } = publicFields;
-  const budgetNum = toNumber(budget) || toNumber(clientPrice);
+  // Job prices are between the client and the provider: drop any that an older saved form still carries.
+  const { budget: _b, clientPrice: _c, providerPrice: _p, location, description, ...rest } = publicFields;
 
   // Drop undefined values (Firestore rejects them) and fields the rules reserve for later stages.
   const extras = Object.fromEntries(
@@ -78,8 +68,6 @@ export async function createServiceRequest(
     serviceCategory,
     description: (description || '').slice(0, 2000),
     location: (location || 'Nairobi').slice(0, 200),
-    // The client's budget is a guide only: the provider who accepts sets the price.
-    budget: budgetNum,
     status: 'pending',
     createdAt: serverTimestamp(),
     postedAt: serverTimestamp(),
@@ -115,23 +103,21 @@ function update(requestId: string, fields: Record<string, any>) {
 // ---- Provider actions ----
 
 /**
- * The provider takes an open request at their own price (whole shillings); the client then confirms them.
+ * The provider takes an open request; the client then confirms them. They agree the price between themselves.
  * Tailoring requests also need the date the garments will be ready (YYYY-MM-DD).
  */
 export function acceptRequest(
   requestId: string,
   provider: { uid: string; displayName?: string },
-  priceKes: number,
   readyBy?: string
 ) {
-  if (!isValidQuote(priceKes)) return Promise.reject(new Error('Enter a price in whole shillings'));
   return update(requestId, {
     status: 'accepted',
     providerId: provider.uid,
     providerName: (provider.displayName || 'Service Provider').slice(0, 100),
     acceptedAt: serverTimestamp(),
-    clientPrice: priceKes,
-    // The provider's take-home is worked out from the price (see providerTakeHome).
+    // Clears a price left by an older version of the app.
+    clientPrice: deleteField(),
     providerPrice: deleteField(),
     ...(readyBy ? { readyBy } : {}),
   });

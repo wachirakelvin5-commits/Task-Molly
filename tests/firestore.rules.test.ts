@@ -48,9 +48,6 @@ const newRequest = (clientId = 'alice', overrides: Record<string, any> = {}) => 
   serviceCategory: 'Plumbing & Water',
   description: 'Kitchen sink is blocked',
   location: 'Kilimani, Nairobi',
-  budget: 2800,
-  clientPrice: 2800,
-  providerPrice: 2380,
   status: 'pending',
   createdAt: serverTimestamp(),
   postedAt: serverTimestamp(),
@@ -60,8 +57,8 @@ const newRequest = (clientId = 'alice', overrides: Record<string, any> = {}) => 
 
 const stamp = (fields: Record<string, any>) => ({ ...fields, updatedAt: serverTimestamp() });
 
-/** The provider takes the request at their own price; any old payout figure is cleared. */
-const accept = (uid: string, price: any = 2500) =>
+/** The provider takes the request. The app sends no price; older versions still send one. */
+const accept = (uid: string, price: any = deleteField()) =>
   updateDoc(doc(db(uid), REQ), stamp({
     status: 'accepted', providerId: uid, providerName: uid, acceptedAt: serverTimestamp(),
     clientPrice: price, providerPrice: deleteField(),
@@ -389,12 +386,14 @@ describe('provider acceptance', () => {
     await assertSucceeds(accept('bob'));
   });
 
-  test('the provider must set a whole-shilling price when accepting', async () => {
+  test('the provider accepts without a price; one from an older app version must be whole shillings', async () => {
     await assertFails(accept('bob', 0));
     await assertFails(accept('bob', -500));
     await assertFails(accept('bob', 2500.5));
     await assertFails(accept('bob', 2_000_000));
     await assertFails(accept('bob', '2500'));
+    await assertSucceeds(accept('bob'));
+    await seed({});
     await assertSucceeds(accept('bob', 3200));
   });
 
@@ -405,8 +404,8 @@ describe('provider acceptance', () => {
     })));
   });
 
-  test("withdrawing clears the provider's price", async () => {
-    await assertSucceeds(accept('bob'));
+  test("withdrawing clears a price from an older app version", async () => {
+    await assertSucceeds(accept('bob', 2500));
     await assertFails(updateDoc(doc(db('bob'), REQ), stamp({
       status: 'pending', providerId: deleteField(), providerName: deleteField(), acceptedAt: deleteField(),
       clientPrice: 1,
@@ -1092,7 +1091,7 @@ describe('tailoring & alterations', () => {
   const acceptAs = (uid: string, extra: Record<string, any> = {}) =>
     updateDoc(doc(db(uid), REQ), stamp({
       status: 'accepted', providerId: uid, providerName: uid, acceptedAt: serverTimestamp(),
-      clientPrice: 1500, providerPrice: deleteField(), ...extra,
+      clientPrice: deleteField(), providerPrice: deleteField(), ...extra,
     }));
 
   test('a tailoring request must say how the garments travel; other services must not', async () => {

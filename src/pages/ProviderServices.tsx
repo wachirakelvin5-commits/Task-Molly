@@ -10,14 +10,10 @@ import ClientContactLine from '../components/ClientContactLine';
 import RequestCard, { CardButton } from '../components/RequestCard';
 import SwipeDeck from '../components/SwipeDeck';
 import {
-  MAX_QUOTE_KES,
-  PROVIDER_FEE_KES,
   SERVICE_CATEGORIES,
   acceptRequest,
   bookFitting,
-  isValidQuote,
-  providerTakeHome,
-  takeHomeFor,
+  chargeFor,
   markJobComplete,
   startJob,
   toDate,
@@ -119,7 +115,7 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
   const activeJobs = myJobs.filter(j => ACTIVE_STATUSES.includes(j.status));
   const historyJobs = myJobs.filter(j => HISTORY_STATUSES.includes(j.status));
   const completedJobs = historyJobs.filter(j => j.status === 'completed');
-  const totalEarnings = completedJobs.reduce((sum, j) => sum + (providerTakeHome(j) ?? 0), 0);
+  const totalFees = completedJobs.reduce((sum, j) => sum + chargeFor(j, 'provider'), 0);
 
   const runAction = async (requestId: string, action: () => Promise<void>, successMessage: string, nextTab?: ProviderTab) => {
     setBusyId(requestId);
@@ -150,16 +146,16 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
       const pdf = buildHistoryPdf({
         title: 'Task Molly – Provider Task History',
         name: user.displayName || 'Service Provider',
-        columns: ['Date', 'Service', 'Client', 'Location', 'Earnings (KES)', 'Status'],
+        columns: ['Date', 'Service', 'Client', 'Location', 'Platform fee (KES)', 'Status'],
         rows: historyJobs.map(j => [
           toDate(j.completedAt || j.cancelledAt || j.createdAt)?.toLocaleDateString() || '',
           j.serviceType,
           j.clientName || 'Client',
           j.location || '',
-          j.status === 'completed' ? (providerTakeHome(j) ?? 0).toLocaleString() : '—',
+          j.status === 'completed' ? String(chargeFor(j, 'provider')) : '—',
           j.status === 'completed' ? 'Completed' : 'Cancelled',
         ]),
-        total: `Total earnings: KES ${totalEarnings.toLocaleString()}`,
+        total: `Task Molly platform fees: KES ${totalFees.toLocaleString()}`,
       });
       pdf.save('Task-Molly_Provider_History.pdf');
     } catch (err) {
@@ -176,8 +172,8 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
     switch (job.status) {
       case 'accepted':
         return (
-          <RequestCard fill key={job.id} request={job} priceField="providerPrice"
-            note={<>Waiting for <b>{client}</b> to confirm you. You'll be notified here once they do.</>}>
+          <RequestCard fill key={job.id} request={job} side="provider"
+            note={<>Message <b>{client}</b> to agree your price. You'll be notified here once they do.</>}>
             <CardButton variant="danger" disabled={busy} onClick={() => runAction(job.id, () => withdrawAcceptance(job.id), 'You withdrew from this request')}>
               Withdraw
             </CardButton>
@@ -187,7 +183,7 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
         if (isTailoring(job)) {
           const how = isHandover(job.handover) ? HANDOVER_LABELS[job.handover] : 'Handover not set';
           return (
-            <RequestCard fill key={job.id} request={job} priceField="providerPrice"
+            <RequestCard fill key={job.id} request={job} side="provider"
               note={<><b>{client}</b> confirmed you. {how}.{contact} Tap Garments received once you have them; the client then confirms the handover.</>}>
               <CardButton variant="primary" disabled={busy} onClick={() => runAction(job.id, () => startJob(job.id), 'Garments received – the client will confirm the handover')}>
                 Garments received
@@ -196,7 +192,7 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
           );
         }
         return (
-          <RequestCard fill key={job.id} request={job} priceField="providerPrice"
+          <RequestCard fill key={job.id} request={job} side="provider"
             note={<><b>{client}</b> confirmed you for this job.{contact} Tap Start when you begin.</>}>
             <CardButton variant="primary" disabled={busy} onClick={() => runAction(job.id, () => startJob(job.id), 'Job started')}>
               Start job
@@ -206,7 +202,7 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
       case 'in-progress':
         if (isTailoring(job)) {
           return (
-            <RequestCard fill key={job.id} request={job} priceField="providerPrice"
+            <RequestCard fill key={job.id} request={job} side="provider"
               note={<>
                 Working on <b>{client}</b>'s garments.{contact}{' '}
                 {job.handoverConfirmedAt ? 'The client confirmed handing them over.' : 'Waiting for the client to confirm they handed them over.'}{' '}
@@ -224,7 +220,7 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
           );
         }
         return (
-          <RequestCard fill key={job.id} request={job} priceField="providerPrice"
+          <RequestCard fill key={job.id} request={job} side="provider"
             note={<>In progress for <b>{client}</b>.{contact} Mark it done when finished – the client then signs off.</>}>
             <CardButton variant="primary" disabled={busy} onClick={() => runAction(job.id, () => markJobComplete(job.id), 'Marked as done – waiting for client sign-off')}>
               Mark job complete
@@ -233,13 +229,13 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
         );
       case 'awaiting-confirmation':
         return (
-          <RequestCard fill key={job.id} request={job} priceField="providerPrice"
+          <RequestCard fill key={job.id} request={job} side="provider"
             note={job.issueReportedAt
               ? <><b>{client}</b> reported an issue with this job. Task Molly support will be in touch.</>
               : <>Waiting for <b>{client}</b> to sign off the completed work.</>} />
         );
       default:
-        return <RequestCard fill key={job.id} request={job} priceField="providerPrice" />;
+        return <RequestCard fill key={job.id} request={job} side="provider" />;
     }
   };
 
@@ -297,13 +293,12 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
                 ? emptyState(`No open requests in ${openRequestCategories.join(', ')} right now. New ones appear here automatically.`)
                 : (
                   <SwipeDeck resetKey="available" items={availableTasks.map(task => (
-                      <RequestCard fill key={task.id} request={task} priceField="providerPrice" badge="Open request"
-                        note={<>Posted by <b>{task.clientName || 'a client'}</b>. Set your price and accept; the client then confirms you before the job is yours.</>}>
-                        <QuoteAndAccept
-                          defaultPrice={Number(task.budget) > 0 ? Math.round(Number(task.budget)) : undefined}
+                      <RequestCard fill key={task.id} request={task} side="provider" badge="Open request"
+                        note={<>Posted by <b>{task.clientName || 'a client'}</b>. Once you accept, message them to agree your price. They then confirm you, and pay you directly.</>}>
+                        <AcceptTask
                           needsReadyBy={isTailoring(task)}
                           busy={busyId === task.id}
-                          onAccept={(price, readyBy) => runAction(task.id, () => acceptRequest(task.id, { uid: user.uid, displayName: user.displayName }, price, readyBy), 'Accepted – waiting for the client to confirm you', 'active')}
+                          onAccept={(readyBy) => runAction(task.id, () => acceptRequest(task.id, { uid: user.uid, displayName: user.displayName }, readyBy), 'Accepted – waiting for the client to confirm you', 'active')}
                           onSkip={() => hideRequest(task.id)}
                         />
                       </RequestCard>
@@ -326,7 +321,7 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
                     <span className="text-xs font-bold uppercase tracking-wider text-rich-black/50">
                       {completedJobs.length} completed job{completedJobs.length === 1 ? '' : 's'}
                     </span>
-                    <span className="text-sm font-black text-rich-black">KES {totalEarnings.toLocaleString()} earned</span>
+                    <span className="text-sm font-black text-rich-black">Platform fees KES {totalFees.toLocaleString()}</span>
                   </div>
                   <div className="flex-1 min-h-0"><SwipeDeck resetKey="history" items={historyJobs.map(renderJobCard)} /></div>
                 </div>
@@ -387,38 +382,19 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
   );
 }
 
-/** Price box and Accept button on an open request: the provider sets their own price for the job. */
-function QuoteAndAccept({ defaultPrice, needsReadyBy, busy, onAccept, onSkip }: {
-  defaultPrice?: number;
-  /** Tailoring: the tailor also says when the garments will be ready. */
+/** Accept button on an open request. Tailoring also asks when the garments will be ready. */
+function AcceptTask({ needsReadyBy, busy, onAccept, onSkip }: {
   needsReadyBy?: boolean;
   busy: boolean;
-  onAccept: (price: number, readyBy?: string) => void;
+  onAccept: (readyBy?: string) => void;
   onSkip: () => void;
 }) {
-  const [value, setValue] = useState(defaultPrice ? String(defaultPrice) : '');
   const [readyBy, setReadyBy] = useState('');
-  const price = Number(value);
   const today = localIsoDate();
-  const readyByOk = !needsReadyBy || isValidReadyBy(readyBy, today);
-  const valid = isValidQuote(price) && readyByOk;
+  const valid = !needsReadyBy || isValidReadyBy(readyBy, today);
 
   return (
     <div className="w-full flex flex-col gap-2">
-      <label className="flex flex-col gap-1 text-[11px] font-semibold text-rich-black/70">
-        Your price for this job (KES)
-        <input
-          type="number"
-          inputMode="numeric"
-          min={1}
-          max={MAX_QUOTE_KES}
-          step={1}
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          placeholder="e.g. 2000"
-          className="w-full px-3 py-2 rounded-xl border border-warm-gray focus:border-accent-gold outline-none text-sm font-bold text-rich-black bg-white"
-        />
-      </label>
       {needsReadyBy && (
         <label className="flex flex-col gap-1 text-[11px] font-semibold text-rich-black/70">
           Garments ready by
@@ -431,16 +407,10 @@ function QuoteAndAccept({ defaultPrice, needsReadyBy, busy, onAccept, onSkip }: 
           />
         </label>
       )}
-      <p className="text-[11px] text-rich-black/60">
-        {isValidQuote(price) && !readyByOk
-          ? 'Choose the date the garments will be ready.'
-          : valid
-          ? <>You keep <b>KES {takeHomeFor(price).toLocaleString()}</b> after Task Molly's KES {PROVIDER_FEE_KES} platform fee. The client pays you directly.</>
-          : 'Enter a price in whole shillings.'}
-      </p>
+      {!valid && <p className="text-[11px] text-rich-black/60">Choose the date the garments will be ready.</p>}
       <div className="flex flex-wrap gap-2">
-        <CardButton variant="primary" disabled={busy || !valid} onClick={() => onAccept(price, needsReadyBy ? readyBy : undefined)}>
-          {valid ? `Accept at KES ${price.toLocaleString()}` : 'Accept'}
+        <CardButton variant="primary" disabled={busy || !valid} onClick={() => onAccept(needsReadyBy ? readyBy : undefined)}>
+          Accept
         </CardButton>
         <CardButton disabled={busy} onClick={onSkip}>Not for me</CardButton>
       </div>

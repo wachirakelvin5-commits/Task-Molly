@@ -69,9 +69,6 @@ export interface ServiceRequest {
   description: string;
   urgency: string;
   location?: string;
-  budget: number;
-  clientPrice?: number;
-  providerPrice?: number;
   status: 'pending' | 'accepted' | 'assigned' | 'in-progress' | 'awaiting-confirmation' | 'completed' | 'cancelled';
   providerId?: string;
   providerName?: string;

@@ -47,7 +47,6 @@
         "description": { "type": "string" },
         "urgency": { "type": "string" },
         "location": { "type": "object" },
-        "budget": { "type": "number" },
         "status": { "type": "string", "enum": ["pending", "assigned", "in-progress", "completed", "cancelled"] },
         "estimatedCompletionAt": { "type": "string", "format": "date-time", "description": "Estimated time when the provider will be free" },
         "createdAt": { "type": "string", "format": "date-time" }

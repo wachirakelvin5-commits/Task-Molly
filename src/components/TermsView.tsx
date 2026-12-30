@@ -125,9 +125,9 @@ export default function TermsView() {
             </div>
             <div className={`space-y-4 ${isPhone ? 'pl-4' : 'pl-8 md:pl-14'}`}>
               <div className="p-5 bg-rich-black text-white rounded-3xl">
-                <h4 className="text-xs font-bold uppercase tracking-widest text-accent-gold mb-2">The Tasker Sets the Price</h4>
+                <h4 className="text-xs font-bold uppercase tracking-widest text-accent-gold mb-2">You Agree the Price Between You</h4>
                 <p className="text-sm text-white/70 leading-relaxed">
-                  Taskers choose which requests to accept and set their own price for each job when they accept it. The Client sees that price and decides whether to confirm the Tasker. Task-Molly does not set, change or guarantee a Tasker's price. A budget entered by the Client is a guide only.
+                  Taskers choose which requests to accept. The Tasker sets their own price and agrees it directly with the Client. Task-Molly does not set, ask for, track or guarantee the job price. The only amounts Task-Molly keeps track of are its own charges below.
                 </p>
               </div>
               {[

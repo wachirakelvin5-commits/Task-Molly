@@ -10,6 +10,7 @@ import {
   MessageCircle, 
   PhoneCall 
 } from 'lucide-react';
+import { CLIENT_SERVICE_CHARGE_KES } from '../lib/requestModel';
 import { useEffect, useState } from 'react';
 
 interface ServiceTrackingDetailProps {
@@ -102,8 +103,8 @@ export default function ServiceTrackingDetail({ job, onBack }: ServiceTrackingDe
           </div>
           <div className="bg-primary-bg/50 p-6 rounded-3xl border border-warm-gray flex flex-col items-center justify-center text-center">
             <DollarSign className="text-accent-gold mb-3" size={24} />
-            <span className="text-[10px] uppercase tracking-widest text-rich-black/40 mb-1">Total Cost</span>
-            <span className="text-xl font-medium">KES {job.price}</span>
+            <span className="text-[10px] uppercase tracking-widest text-rich-black/40 mb-1">Service charge</span>
+            <span className="text-xl font-medium">KES {CLIENT_SERVICE_CHARGE_KES}</span>
           </div>
         </div>
 
