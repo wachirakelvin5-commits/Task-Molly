@@ -35,7 +35,7 @@ interface RequestCardProps {
   request: any;
   /** Whose view this is: each side sees Task Molly's own charge to them, never the job price. */
   side: 'client' | 'provider';
-  /** Overrides the status badge text, e.g. "No pro found". */
+  /** Overrides the status badge text, e.g. "Provider not found". */
   badge?: string;
   /** One-line explanation of where the request stands and what happens next. */
   note?: ReactNode;
