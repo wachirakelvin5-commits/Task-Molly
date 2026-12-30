@@ -1,8 +1,8 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  readConfig, isCollectionReady, isPayoutReady, normalizePhone, darajaTimestamp, toAmount, feeFor,
-  stkPushBody, b2cBody, parseStkCallback, parseB2cResult,
+  readConfig, isCollectionReady, normalizePhone, darajaTimestamp, feeFor,
+  stkPushBody, parseStkCallback,
 } from '../server/mpesa';
 import { RATE_CARD } from '../server/mpesaRateCard';
 
@@ -19,8 +19,6 @@ describe('config', () => {
     assert.equal(isCollectionReady(readConfig({ ...env, MPESA_CALLBACK_TOKEN: 'short' })), false);
     assert.equal(isCollectionReady(readConfig({ ...env, MPESA_CALLBACK_BASE_URL: 'http://insecure' })), false);
     assert.equal(isCollectionReady(readConfig(env)), true);
-    assert.equal(isPayoutReady(readConfig(env)), false);
-    assert.equal(isPayoutReady(readConfig({ ...env, MPESA_B2C_INITIATOR_NAME: 'api', MPESA_B2C_SECURITY_CREDENTIAL: 'enc' })), true);
   });
   test('sandbox unless MPESA_ENV=production', () => {
     assert.equal(readConfig(env).baseUrl, 'https://sandbox.safaricom.co.ke');
@@ -46,15 +44,6 @@ test('timestamp is Kenya time', () => {
   assert.equal(darajaTimestamp(new Date('2026-11-02T21:30:05Z')), '20261103003005');
 });
 
-test('amounts are whole shillings within M-Pesa limits', () => {
-  assert.equal(toAmount(1999.6), 2000);
-  assert.equal(toAmount('KES 1,500'), 1500);
-  assert.equal(toAmount(0), null);
-  assert.equal(toAmount(-5), null);
-  assert.equal(toAmount(300000), null);
-  assert.equal(toAmount('abc'), null);
-});
-
 describe('feeFor', () => {
   test('percent rule: free band, percentage and cap', () => {
     const till = { kind: 'percent' as const, percent: 0.55, freeBelowKes: 500, capKes: 200 };
@@ -70,27 +59,19 @@ describe('feeFor', () => {
   });
   test('the rate card is not guessed: unknown fees stay null', () => {
     assert.equal(feeFor(RATE_CARD.collection, 2000), null);
-    assert.equal(feeFor(RATE_CARD.b2c, 2000), null);
   });
 });
 
 describe('request bodies', () => {
   const c = readConfig(env);
   test('STK push', () => {
-    const body = stkPushBody(c, { amount: 2000, phone: '254712345678', paymentId: 'pay1', reference: 'TM128 NRB!', now: new Date('2026-11-02T21:30:05Z') });
+    const body = stkPushBody(c, { amount: 45, phone: '254712345678', paymentId: 'req1_client', attempt: 2, reference: 'TM128 NRB!', now: new Date('2026-11-02T21:30:05Z') });
     assert.equal(body.Timestamp, '20261103003005');
     assert.equal(Buffer.from(body.Password, 'base64').toString(), '174379pass20261103003005');
+    assert.equal(body.Amount, 45);
     assert.equal(body.PartyB, '174379');
     assert.equal(body.AccountReference, 'TM128NRB');
-    assert.equal(body.CallBackURL, `https://task-molly.example.run.app/api/payment/stk-callback/${TOKEN}/pay1`);
-  });
-  test('B2C', () => {
-    const body = b2cBody(readConfig({ ...env, MPESA_B2C_INITIATOR_NAME: 'api', MPESA_B2C_SECURITY_CREDENTIAL: 'enc' }), { amount: 1700, phone: '254712345678', payoutId: 'po1', remarks: 'x' });
-    assert.equal(body.OriginatorConversationID, 'po1');
-    assert.equal(body.CommandID, 'BusinessPayment');
-    assert.equal(body.PartyA, '174379');
-    assert.match(body.ResultURL, /\/api\/payment\/b2c-result\/x+\/po1$/);
-    assert.match(body.QueueTimeOutURL, /\/api\/payment\/b2c-timeout\/x+\/po1$/);
+    assert.equal(body.CallBackURL, `https://task-molly.example.run.app/api/payment/stk-callback/${TOKEN}/req1_client/2`);
   });
 });
 
@@ -110,13 +91,5 @@ describe('callbacks', () => {
   });
   test('junk is ignored', () => {
     assert.equal(parseStkCallback({}), null);
-    assert.equal(parseB2cResult({ hello: 1 }), null);
-  });
-  test('B2C result', () => {
-    const r = parseB2cResult({ Result: {
-      ResultType: 0, ResultCode: 0, ResultDesc: 'done', OriginatorConversationID: 'po1', ConversationID: 'AG_1', TransactionID: 'QK34XYZ',
-      ResultParameters: { ResultParameter: [{ Key: 'TransactionAmount', Value: 1700 }, { Key: 'TransactionReceipt', Value: 'QK34XYZ' }] },
-    } });
-    assert.deepEqual(r, { conversationId: 'AG_1', originatorConversationId: 'po1', resultCode: 0, resultDesc: 'done', transactionId: 'QK34XYZ', amount: 1700 });
   });
 });

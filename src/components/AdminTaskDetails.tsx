@@ -73,10 +73,24 @@ function PersonCard({ role, name, uid, profile }: { role: string; name?: string;
   );
 }
 
+/** Where one side's charge stands, from its payment record: undefined while loading, null if there is none. */
+function paymentText(payment: Record<string, any> | null | undefined): string {
+  if (payment === undefined) return 'Loading…';
+  if (payment === null) return 'Not requested yet';
+  switch (payment.status) {
+    case 'paid': return `Paid${payment.mpesaReceipt ? ` (${payment.mpesaReceipt})` : ''}${payment.extraReceipts?.length ? `, paid again: refund ${payment.extraReceipts.join(', ')}` : ''}`;
+    case 'pending': return 'Prompt sent, not paid yet';
+    case 'failed': return `Not paid${payment.resultDesc ? `: ${payment.resultDesc}` : ''}`;
+    case 'amount-mismatch': return `Wrong amount paid: ${formatKES(payment.paidAmount ?? 0)}`;
+    default: return 'Could not be loaded';
+  }
+}
+
 /** Side panel with everything about one task, opened from the live requests table. */
 export default function AdminTaskDetails({ requestId, onClose }: { requestId: string; onClose: () => void }) {
   const [data, setData] = useState<Record<string, any> | null>(null);
   const [contact, setContact] = useState<RequestContact | null>(null);
+  const [charges, setCharges] = useState<Record<string, any>>({});
   const [missing, setMissing] = useState(false);
   const [client, setClient] = useState<Person | null>(null);
   const [provider, setProvider] = useState<Person | null>(null);
@@ -106,6 +120,23 @@ export default function AdminTaskDetails({ requestId, onClose }: { requestId: st
       (err) => handleFirestoreError(err, OperationType.GET, `serviceRequests/${requestId}/private/contact`),
     );
   }, [requestId]);
+
+  // Whether each side has paid its charge (written by server/paymentRoutes.ts; none until M-Pesa is on).
+  const isCompleted = data?.status === 'completed';
+  useEffect(() => {
+    setCharges({});
+    if (!isCompleted) return;
+    let active = true;
+    for (const side of ['client', 'provider']) {
+      getDoc(doc(db, 'payments', `${requestId}_${side}`))
+        .then((snap) => active && setCharges((c) => ({ ...c, [side]: snap.data() ?? null })))
+        .catch((err) => {
+          console.error('Payment record failed to load:', err);
+          if (active) setCharges((c) => ({ ...c, [side]: { status: 'unavailable' } }));
+        });
+    }
+    return () => { active = false; };
+  }, [requestId, isCompleted]);
 
   // Contact details from the two people's profiles.
   const clientId: string | undefined = data?.clientId;
@@ -224,7 +255,12 @@ export default function AdminTaskDetails({ requestId, onClose }: { requestId: st
                 <Row label="Client service charge" value={formatKES(r.clientCharge)} />
                 <Row label="Provider platform fee" value={formatKES(r.providerFee)} />
                 <Row label="Task Molly income" value={formatKES(r.income)} />
-                <Row label="Payment" value={data.paymentStatus} />
+                {data.status === 'completed' && (
+                  <>
+                    <Row label="Client payment" value={paymentText(charges.client)} />
+                    <Row label="Provider payment" value={paymentText(charges.provider)} />
+                  </>
+                )}
                 <Row label="M-Pesa fee to collect" value={r.collectionFee === null ? 'Not recorded' : formatKES(r.collectionFee)} />
                 <Row
                   label="Income after M-Pesa fees"

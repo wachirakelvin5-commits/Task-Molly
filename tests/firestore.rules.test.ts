@@ -655,32 +655,32 @@ describe('task chat', () => {
   });
 });
 
-describe('M-Pesa payments and payouts', () => {
+describe('M-Pesa charges', () => {
   const admin = () => env.authenticatedContext('admin1', { email: 'wachirakelvin5@gmail.com', email_verified: true }).firestore();
 
   beforeEach(async () => {
     await env.withSecurityRulesDisabled(async (ctx) => {
       const fs = ctx.firestore();
-      await setDoc(doc(fs, 'payments/pay1'), { requestId: 'req1', clientId: 'alice', providerId: 'bob', amount: 2800, status: 'paid' });
-      await setDoc(doc(fs, 'payouts/po1'), { requestId: 'req1', providerId: 'bob', amount: 2380, status: 'paid' });
+      await setDoc(doc(fs, 'payments/req1_client'), { requestId: 'req1', side: 'client', payerId: 'alice', amount: 45, status: 'paid' });
+      await setDoc(doc(fs, 'payments/req1_provider'), { requestId: 'req1', side: 'provider', payerId: 'bob', amount: 50, status: 'pending' });
     });
   });
 
   test('each side reads only their own record; admins read both', async () => {
-    await assertSucceeds(getDoc(doc(db('alice'), 'payments/pay1')));
-    await assertFails(getDoc(doc(db('eve'), 'payments/pay1')));
-    await assertFails(getDoc(doc(db('bob'), 'payments/pay1')));
-    await assertSucceeds(getDoc(doc(db('bob'), 'payouts/po1')));
-    await assertFails(getDoc(doc(db('alice'), 'payouts/po1')));
-    await assertSucceeds(getDoc(doc(admin(), 'payments/pay1')));
-    await assertSucceeds(getDoc(doc(admin(), 'payouts/po1')));
+    await assertSucceeds(getDoc(doc(db('alice'), 'payments/req1_client')));
+    await assertSucceeds(getDoc(doc(db('bob'), 'payments/req1_provider')));
+    await assertFails(getDoc(doc(db('bob'), 'payments/req1_client')));
+    await assertFails(getDoc(doc(db('alice'), 'payments/req1_provider')));
+    await assertFails(getDoc(doc(db('eve'), 'payments/req1_client')));
+    await assertSucceeds(getDoc(doc(admin(), 'payments/req1_client')));
+    await assertSucceeds(getDoc(doc(admin(), 'payments/req1_provider')));
   });
 
   test('nobody can create or change them from the app, not even admins', async () => {
-    await assertFails(setDoc(doc(db('alice'), 'payments/fake'), { clientId: 'alice', amount: 1, status: 'paid' }));
-    await assertFails(updateDoc(doc(db('alice'), 'payments/pay1'), { status: 'failed' }));
-    await assertFails(setDoc(doc(db('bob'), 'payouts/fake'), { providerId: 'bob', amount: 99999, status: 'paid' }));
-    await assertFails(updateDoc(doc(admin(), 'payouts/po1'), { amount: 1 }));
+    await assertFails(setDoc(doc(db('alice'), 'payments/fake'), { payerId: 'alice', amount: 1, status: 'paid' }));
+    await assertFails(updateDoc(doc(db('alice'), 'payments/req1_client'), { status: 'failed' }));
+    await assertFails(updateDoc(doc(db('bob'), 'payments/req1_provider'), { status: 'paid' }));
+    await assertFails(updateDoc(doc(admin(), 'payments/req1_provider'), { status: 'paid' }));
   });
 
   test('a client cannot mark their own task as paid', async () => {

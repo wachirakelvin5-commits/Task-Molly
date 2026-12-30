@@ -21,7 +21,6 @@ export function buildConciergeRequest(notes: string, now: Date = new Date()) {
     neighborhood: 'Nairobi',
     urgency: 'Premium (a month +)',
     date: now.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
-    paymentStatus: 'pending',
   };
 }
 

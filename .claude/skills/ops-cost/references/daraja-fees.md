@@ -9,23 +9,18 @@
 > - There are no B2C payouts, so payout fees no longer apply. The only M-Pesa cost is collecting
 >   the two fees.
 > - No VAT is charged until Task Molly is VAT-registered.
-> - `server/paymentRoutes.ts` still collects the full job price and pays out 85%. **Rewrite it
->   before setting the `MPESA_*` variables.**
 
-**Status (2026-11-02):** the Daraja code is written (`server/mpesa.ts`,
-`server/paymentRoutes.ts`) but **switched off**. It stays off until the `MPESA_*` variables are set
-on Cloud Run, so no money moves and fees are KES 0 today. Nothing in the app calls it yet.
+**Status (2026-12-30):** the code (`server/mpesa.ts`, `server/paymentRoutes.ts`) sends only these two
+prompts, and is **switched off**. It stays off until the `MPESA_*` variables are set on the server and
+`VITE_PAYMENTS_URL` is set for the website build, so no money moves and fees are KES 0 today.
 
 ## How the money works
 
 - **Daraja API itself is free.** Safaricom charges normal M-Pesa transaction fees on the
   Paybill/Till the API uses.
-- **Collections (client pays Task Molly)** — STK push ("Lipa na M-Pesa Online") into a Paybill
-  or Till. The business pays a merchant fee per payment (set per Paybill/Till; for some
-  Paybill setups the customer pays instead).
-- **Payouts (Task Molly pays a provider)** — B2C from the Paybill's utility account. The
-  business pays a fee per payout, by amount band. Rates are negotiated with Safaricom;
-  third-party guides quote roughly KES 20–108 per payout (unconfirmed).
+- **Collections (client and provider each pay Task Molly)** — STK push ("Lipa na M-Pesa Online")
+  into a Paybill or Till. The business pays a merchant fee per payment (set per Paybill/Till; for
+  some Paybill setups the customer pays instead).
 - **Moving money out** — withdrawing from the Paybill/Till to a bank or wallet has its own
   charge. Safaricom cut these by up to 50% from 7 Aug 2026.
 
@@ -34,8 +29,7 @@ on Cloud Run, so no money moves and fees are KES 0 today. Nothing in the app cal
 - **Consumer tariffs** (what *clients and providers* pay to send, withdraw, or pay a Paybill
   when the customer bears the fee): safaricom.co.ke → M-PESA → Tariffs & limits →
   Consumer tariffs. Matters when deciding whether Task Molly or the client pays the fee.
-- **Business tariffs** (what *Task Molly* pays for collections, B2C payouts and
-  withdrawals): the M-PESA for Business tariff page, or the rate in the Paybill/Till
+- **Business tariffs** (what *Task Molly* pays for collections and withdrawals): the M-PESA for Business tariff page, or the rate in the Paybill/Till
   contract from Safaricom. These are the numbers the budget needs.
 
 ## Rate card (fill in from the M-PESA for Business portal or the Safaricom account manager)
@@ -62,27 +56,10 @@ The user plans to collect payments through a **Till (Buy Goods)**. Until the Til
 - `MPESA_PARTY_B` = the Till number
 - `MPESA_PASSKEY` = the passkey Safaricom gives for that store number
 
-**Payouts are the open question.** As far as we know, a Till can only *receive* money. B2C
-payouts need a separate B2C (bulk payment) shortcode from Safaricom, usually tied to a
-Paybill-type business account. **Confirm this with Safaricom when applying for the Till.**
-The options:
-1. **Till for collections, plus a B2C shortcode for payouts.** The payout code in
-   `server/paymentRoutes.ts` works as written, and fees are recorded automatically.
-2. **Till only, and pay providers by hand** (move money to a phone, then send). There is a
-   fee on each step, and someone has to type each payout fee into the task record
-   (`payoutFeeKes`) so tracking stays complete.
-3. **A Paybill instead of a Till.** One number handles both, but Paybill rates are
-   negotiated rather than published.
-
 
 | Transaction | Amount band (KES) | Fee (KES) |
 |---|---|---|
 | Collection (STK push) | TBD | TBD |
-| B2C payout | 1–100 | TBD |
-| B2C payout | 101–1,500 | TBD |
-| B2C payout | 1,501–5,000 | TBD |
-| B2C payout | 5,001–20,000 | TBD |
-| B2C payout | 20,001–250,000 | TBD |
 | Withdraw to bank | — | TBD |
 
 ## Indicative rates from news and third-party guides (2026-11-02, NOT confirmed)
@@ -93,7 +70,7 @@ Use them only for rough planning. They do not replace the rate card above.
 - **Till (Buy Goods) collections:** about **0.55% of each payment, paid by the merchant**,
   free under KES 500, capped at KES 200 (from KES ~36,363 up).
   Source: paybillke.com, "M-Pesa Till charges for business 2026".
-- **Paybill collections and B2C payouts:** no public table. Guides say Safaricom
+- **Paybill collections:** no public table. Guides say Safaricom
   **negotiates these per merchant** through a Safaricom Business Account Manager, with lower
   rates at high volume (5,000+ transactions a month).
 - **Moving money out of a Till** (to a phone or a Paybill): cut by up to 50% from
@@ -102,127 +79,59 @@ Use them only for rough planning. They do not replace the rate card above.
   Sources: The Standard, "Safaricom halves M-Pesa merchant fees in CBK-led move";
   tech-ish.com, "M-Pesa Pochi / Buy Goods tariff cuts 2026" (1 Aug 2026).
 
-Rough example with the Till rate: a KES 2,000 task costs about **KES 11** to collect.
-Task Molly's commission is **15%** (`COMMISSION_RATE` in `src/lib/adminMetrics.ts`; the
-provider gets 85%), so KES 300. Collection alone is about 3.7% of that, inside the 10% target
-in `budget.md`. The payout fee comes on top and is the bigger cost (see the estimate below).
+At the Till rate, both charges are under KES 500, so collecting them would be **free**.
 
-## Estimate (2026-11-02, from the unconfirmed rates above)
+## Estimate (from the unconfirmed rates above)
 
-**Assumptions:**
-- Collections use the Till rate: 0.55%, no fee under KES 500, capped at KES 200.
-- Each task has one B2C payout costing **KES 20 (low) to KES 108 (high)**. This is the
-  third-party range; the real band rates are still TBD.
-- Commission is 15% of the price.
-- No withdrawal charges.
+Each completed job is two collections, KES 45 and KES 50, for KES 95 of income.
 
-Replace these with the rate card when it comes in.
+| Shortcode | Cost per job | Share of income |
+|---|---|---|
+| Till, free under KES 500 | KES 0 | 0% |
+| Paybill | TBD, negotiated with Safaricom | TBD |
 
-**Per task**
-
-| Task price | Commission (15%) | Collection fee | Payout fee | Total fees | Share of commission |
-|---|---|---|---|---|---|
-| KES 500 | KES 75 | ~KES 3 | KES 20–108 | KES 23–111 | **31%–148%** |
-| KES 1,000 | KES 150 | ~KES 6 | KES 20–108 | KES 26–114 | **17%–76%** |
-| KES 2,000 | KES 300 | KES 11 | KES 20–108 | KES 31–119 | **10%–40%** |
-| KES 5,000 | KES 750 | ~KES 28 | KES 20–108 | KES 48–136 | **6%–18%** |
-
-**Per month (average task KES 2,000, one payout per task)**
-
-| Tasks / month | Commission | M-Pesa fees | Left after fees |
-|---|---|---|---|
-| 50 | KES 15,000 | KES 1,550–5,950 | KES 9,050–13,450 |
-| 200 | KES 60,000 | KES 6,200–23,800 | KES 36,200–53,800 |
-| 1,000 | KES 300,000 | KES 31,000–119,000 | KES 181,000–269,000 |
-
-**What this shows:**
-- **The payout fee decides whether the 10% target holds.** The collection fee is small.
-  With one payout per task, the target is only met on tasks of about KES 2,000 or more, and
-  only if B2C is near the low end of the range.
-- **Small tasks can lose money.** At the high B2C rate, a KES 500 task costs more in fees
-  than its KES 75 commission.
-- **Ways to bring it down:**
-  - **Batch payouts:** one payout per provider per day or week, instead of one per task.
-    The trade-off is that providers wait longer for their money.
-  - **Minimum task price:** for example KES 1,000.
-  - **Pass the payout fee to the provider:** deduct it from their 85%.
-  - **Negotiate the B2C rate** with the Safaricom account manager.
-- Get the real B2C band rates (item 2) before choosing between these.
-
-## Tracking fees against commission (built 2026-11-02)
-
-If Task Molly keeps the commission model, each job's fees are tracked against its commission:
-
-- **Where the numbers come from:**
-  - When a client payment succeeds, the server copies its fee onto the task
-    (`serviceRequests.collectionFeeKes`).
-  - When a payout succeeds, it copies that fee too (`payoutFeeKes`).
-  - The full records are in `payments` and `payouts`.
-- **Admin dashboard → Money tab** shows, for the chosen period:
-  - total M-Pesa fees, and fees as a % of commission
-  - commission after fees
-  - **jobs over the 10% target**
-  - **jobs that lost money** (fees more than the commission)
-  - how many completed jobs still have no fee recorded, so you know when the totals are
-    incomplete
-- **Each task's details** show the collection fee, payout fee and commission after fees. They
-  mark a task "fees over target" or "lost money".
-- **Excel and CSV exports** include the same columns, per task and per category.
-- **A fee that isn't known stays blank, not 0**, so missing numbers are never mistaken for
-  free transactions. It stays blank until the rate card is filled in, or until a payout fee
-  is typed in by hand (option 2 above).
-- **In the monthly review:** if "jobs that lost money" is above 0, or "jobs over target" is
-  growing, act on it. Raise the minimum task price, batch payouts, or pass the payout fee
-  to the provider.
-
-The target (10%) is `FEE_TARGET_SHARE` in `src/lib/adminMetrics.ts`, next to `COMMISSION_RATE`.
-
-## Monthly estimate
+A Paybill fee of about KES 5 per payment would already pass the 10% target (`FEE_TARGET_SHARE` in
+`src/lib/adminMetrics.ts`), so confirm the rate before choosing one. Withdrawals to the bank are extra.
 
 ```
-M-Pesa fees = (number of client payments × collection fee for their band)
-            + (number of provider payouts × B2C fee for their band)
-            + withdrawal charges
+M-Pesa fees = (number of charges paid × collection fee) + withdrawal charges
 ```
 
-Report it as **KES per task** as well as a monthly total — it shows how much of Task Molly's
-commission goes to Safaricom. Batching payouts (one payout per provider per day instead of
-per task) cuts the B2C count; say what that does to provider payout speed.
+## Tracking fees against income
+
+- When a charge is paid, the server adds up the job's collection fees and copies the total onto the
+  task (`serviceRequests.collectionFeeKes`).
+- **Admin dashboard → Money tab** shows total fees, income after fees, jobs over the 10% target, jobs
+  that lost money, and completed jobs with no fee recorded. Exports include the same numbers.
+- A fee that isn't known stays blank, not 0. It stays blank until the rate card is filled in.
 
 ## When payments go live
 
 What the code already does:
-- **Records:** every STK payment is saved in `payments` and every provider payout in `payouts`.
-  Each record has `amount`, `feeKes`, `feeKnown` and `feeRateCardDate`. Fees come from
-  `server/mpesaRateCard.ts`. While the rate card is TBD, `feeKes` is null, so a review can
-  see which records still need the fee filled in.
-- **Who can pay what:** the client must be signed in to pay. The amount is taken from the
-  task, not from the app.
-- **Payouts:** only an admin can send one, and only for a completed task the client has paid.
-  The amount is the task's `providerPrice`, or 85% of the price if that is missing.
-- **No double payments:** a double tap can't send two prompts or two payouts. If Safaricom
-  times out on a payout, it is marked `unknown` and won't be retried until someone checks the
-  M-PESA portal.
-- **Callbacks:**
-  - Callback addresses carry a secret (`MPESA_CALLBACK_TOKEN`); requests without it get 403.
-  - A result only counts if its amount matches.
-  - Each callback is one extra Cloud Run request and about 2 Firestore writes, which is tiny.
-- **Access:** Firestore rules let the client read their payments and the provider read their
-  payouts. Nobody can write either from the app.
+- **When it charges:** the client's sign-off asks the server to send both prompts. The amounts come
+  from `src/lib/requestModel.ts`, never from the app, and only a completed job can be charged.
+- **Records:** one per charge, `payments/{requestId}_client` and `payments/{requestId}_provider`, with
+  `status` (pending, paid, failed, amount-mismatch), `amount`, `attempt`, `mpesaReceipt` and `feeKes`.
+  Task details on the admin site show whether each side has paid.
+- **Who can send a prompt:** each person for their own charge (at most 6 times), and an admin for
+  both. A client can trigger the provider's first prompt only, and isn't told how it went.
+- **No double payments:** one prompt at a time, two minutes apart. If Safaricom's reply was lost, the
+  server asks Safaricom what happened before sending another. If someone still pays twice, the extra
+  receipt is kept in `extraReceipts` so it can be refunded by hand.
+- **Callbacks:** addresses carry a secret (`MPESA_CALLBACK_TOKEN`); requests without it get 403. A
+  payment only counts if its amount matches.
+- **Cost per job:** 2 prompts, 2 callbacks and about 10 Firestore reads and 8 writes.
+- **Access:** each person can read only their own record, admins all. Nobody can write one from the app.
 
 Still to do before switching on:
-1. **Make Cloud Run reachable from the live site.** The site calls `/api/...` on
-   task-molly.com, which never reaches Cloud Run (see `inventory.md`). Until that's decided, a
-   Pay button on the live site would fail.
-2. **Fill in `server/mpesaRateCard.ts`** and the rate card above with the real Safaricom
-   numbers.
-3. **Test with the Daraja sandbox** (waiting on the user's keys, 2026-11-02):
-   - Get the sandbox keys from developer.safaricom.co.ke. Sign-up is free and doesn't need a
-     Till. The sandbox uses test shortcode `174379`.
-   - Set the `MPESA_*` variables on Cloud Run (names in `.env.example`). Make
-     `MPESA_CALLBACK_TOKEN` a random string of at least 24 characters.
-   - Set `MPESA_CALLBACK_BASE_URL` to the Cloud Run `https://...run.app` address.
-4. **Add the buttons:** a Pay button for clients and a Pay provider button on the admin site.
-   Both must send the Firebase ID token in an `Authorization: Bearer` header.
-5. **Go live:** change to `MPESA_ENV=production` with the real Paybill/Till keys, passkey and
-   B2C initiator credential. Keep these in Secret Manager.
+1. **Host the server where the live site can reach it, on the `task-molly` database.** The current
+   Cloud Run server runs old code on a different database (see `inventory.md`).
+2. **Add a "Pay" button** for someone who cancelled or missed the prompt, and one for admins. The
+   server already accepts both (`POST /api/payment/charge-job`).
+3. **Publish `firestore.rules`**, so a provider can read their own payment record.
+4. **Fill in `server/mpesaRateCard.ts`** and the rate card above with the real Safaricom numbers.
+5. **Test with the Daraja sandbox.** Keys are free from developer.safaricom.co.ke and need no Till; the
+   test shortcode is `174379`. Set the `MPESA_*` variables (names in `.env.example`), with
+   `MPESA_CALLBACK_TOKEN` a random string of at least 24 characters.
+6. **Go live:** `MPESA_ENV=production` with the real Till or Paybill keys, kept in Secret Manager, and
+   `VITE_PAYMENTS_URL` in the website build (`deploy.yml`).
