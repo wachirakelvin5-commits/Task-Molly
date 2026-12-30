@@ -3,12 +3,12 @@ import { taskRef } from '../lib/taskRef';
 import { STATUS_STYLES } from './RequestCard';
 
 /**
- * A slim card for a client's finished task: status ribbon, task name and number, then when it
- * ended and Task Molly's service charge for it.
+ * A slim card for a finished task: status ribbon, task name and number, then when it
+ * ended and what Task Molly charged this side for it.
  */
-export default function HistoryCard({ request }: { request: any; key?: string }) {
+export default function HistoryCard({ request, side }: { request: any; side: 'client' | 'provider'; key?: string }) {
   const status = request.status as RequestStatus;
-  const charge = chargeFor(request, 'client');
+  const charge = chargeFor(request, side);
   const ref = taskRef(request);
   const ended = toDate(status === 'completed' ? request.completedAt : request.cancelledAt) || toDate(request.updatedAt);
 
@@ -35,7 +35,7 @@ export default function HistoryCard({ request }: { request: any; key?: string })
           <p className="text-[11px] text-rich-black/60">
             {STATUS_LABELS[status]} {ended ? ended.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : ''}
           </p>
-          <p className="shrink-0 text-[11px] font-bold text-rich-black">{charge ? `Service charge KES ${charge}` : 'No charge'}</p>
+          <p className="shrink-0 text-[11px] font-bold text-rich-black">{charge ? `${side === 'client' ? 'Service charge' : 'Platform fee'} KES ${charge}` : 'No charge'}</p>
         </div>
       </div>
     </div>

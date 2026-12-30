@@ -1,27 +1,29 @@
-import { Navigation } from 'lucide-react';
-import { useRequestContact } from '../hooks/useRequestContact';
+import { Navigation, Phone } from 'lucide-react';
+import type { RequestContact } from '../lib/requestContact';
 import { directionsUrl, isGpsPoint } from '../lib/gpsPoint';
 
-/** For the confirmed provider: how to reach the client and where to go. */
-export default function ClientContactLine({ request }: { request: Record<string, any> }) {
-  const contact = useRequestContact(request);
-  if (!contact) return null;
+/** For the confirmed provider: one line to call the client and get directions to them. */
+export default function ClientContactLine({ contact }: { contact: RequestContact | null }) {
+  const hasPoint = isGpsPoint(contact?.gps);
+  if (!contact?.clientPhone && !hasPoint) return null;
   return (
-    <span className="block my-1.5">
-      {contact.clientPhone && (
-        <a href={`tel:${contact.clientPhone.replace(/[^+\d]/g, '')}`} className="font-bold text-rich-black underline underline-offset-2">{contact.clientPhone}</a>
+    <div className="flex items-center justify-between gap-2 min-w-0" data-testid="client-contact">
+      {contact?.clientPhone && (
+        <a href={`tel:${contact.clientPhone.replace(/[^+\d]/g, '')}`} className="inline-flex items-center gap-1.5 min-w-0 font-bold text-rich-black">
+          <Phone size={14} className="text-accent-gold shrink-0" />
+          <span className="truncate underline underline-offset-2">{contact.clientPhone}</span>
+        </a>
       )}
-      {contact.address && <span className="block break-words">{contact.address}</span>}
-      {isGpsPoint(contact.gps) && (
+      {isGpsPoint(contact?.gps) && (
         <a
           href={directionsUrl(contact.gps)}
           target="_blank"
           rel="noopener noreferrer"
-          className="mt-1.5 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rich-black text-white text-xs font-bold"
+          className="inline-flex items-center gap-1 shrink-0 px-2.5 py-1 rounded-full bg-rich-black text-white text-[10px] font-bold"
         >
-          <Navigation size={13} /> Open in Google Maps
+          <Navigation size={11} /> Open in Google Maps
         </a>
       )}
-    </span>
+    </div>
   );
 }

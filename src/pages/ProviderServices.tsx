@@ -6,8 +6,8 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { collection, query, where, onSnapshot, doc } from 'firebase/firestore';
 import { buildHistoryPdf } from '../lib/historyPdf';
-import ClientContactLine from '../components/ClientContactLine';
 import RequestCard, { CardButton } from '../components/RequestCard';
+import HistoryCard from '../components/HistoryCard';
 import SwipeDeck from '../components/SwipeDeck';
 import {
   SERVICE_CATEGORIES,
@@ -21,7 +21,7 @@ import {
   withdrawAcceptance,
 } from '../lib/serviceRequests';
 import { localIsoDate } from '../lib/requestForm';
-import { HANDOVER_LABELS, formatFitting, isHandover, isTailoring, isValidFittingAt, isValidReadyBy } from '../lib/tailoring';
+import { formatFitting, isTailoring, isValidFittingAt, isValidReadyBy } from '../lib/tailoring';
 import { useGoBack } from '../lib/useGoBack';
 
 const ACTIVE_STATUSES = ['accepted', 'assigned', 'in-progress', 'awaiting-confirmation'];
@@ -166,14 +166,11 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
 
   const renderJobCard = (job: any) => {
     const busy = busyId === job.id;
-    const client = job.clientName || 'The client';
-    const contact = <ClientContactLine request={job} />;
 
     switch (job.status) {
       case 'accepted':
         return (
-          <RequestCard fill key={job.id} request={job} side="provider"
-            note={<>Message <b>{client}</b> to agree your price. You'll be notified here once they do.</>}>
+          <RequestCard fill layout="new" key={job.id} request={job} side="provider">
             <CardButton variant="danger" disabled={busy} onClick={() => runAction(job.id, () => withdrawAcceptance(job.id), 'You withdrew from this request')}>
               Withdraw
             </CardButton>
@@ -181,10 +178,8 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
         );
       case 'assigned':
         if (isTailoring(job)) {
-          const how = isHandover(job.handover) ? HANDOVER_LABELS[job.handover] : 'Handover not set';
           return (
-            <RequestCard fill key={job.id} request={job} side="provider"
-              note={<><b>{client}</b> confirmed you. {how}.{contact} Tap Garments received once you have them; the client then confirms the handover.</>}>
+            <RequestCard fill layout="new" key={job.id} request={job} side="provider">
               <CardButton variant="primary" disabled={busy} onClick={() => runAction(job.id, () => startJob(job.id), 'Garments received – the client will confirm the handover')}>
                 Garments received
               </CardButton>
@@ -192,8 +187,7 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
           );
         }
         return (
-          <RequestCard fill key={job.id} request={job} side="provider"
-            note={<><b>{client}</b> confirmed you for this job.{contact} Tap Start when you begin.</>}>
+          <RequestCard fill layout="new" key={job.id} request={job} side="provider">
             <CardButton variant="primary" disabled={busy} onClick={() => runAction(job.id, () => startJob(job.id), 'Job started')}>
               Start job
             </CardButton>
@@ -202,12 +196,7 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
       case 'in-progress':
         if (isTailoring(job)) {
           return (
-            <RequestCard fill key={job.id} request={job} side="provider"
-              note={<>
-                Working on <b>{client}</b>'s garments.{contact}{' '}
-                {job.handoverConfirmedAt ? 'The client confirmed handing them over.' : 'Waiting for the client to confirm they handed them over.'}{' '}
-                Book a fitting if you need one, and tap Garments ready when they're done.
-              </>}>
+            <RequestCard fill layout="new" key={job.id} request={job} side="provider">
               <FittingBooker
                 current={typeof job.fittingAt === 'string' ? job.fittingAt : undefined}
                 busy={busy}
@@ -220,8 +209,7 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
           );
         }
         return (
-          <RequestCard fill key={job.id} request={job} side="provider"
-            note={<>In progress for <b>{client}</b>.{contact} Mark it done when finished – the client then signs off.</>}>
+          <RequestCard fill layout="new" key={job.id} request={job} side="provider">
             <CardButton variant="primary" disabled={busy} onClick={() => runAction(job.id, () => markJobComplete(job.id), 'Marked as done – waiting for client sign-off')}>
               Mark job complete
             </CardButton>
@@ -229,13 +217,11 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
         );
       case 'awaiting-confirmation':
         return (
-          <RequestCard fill key={job.id} request={job} side="provider"
-            note={job.issueReportedAt
-              ? <><b>{client}</b> reported an issue with this job. Task Molly support will be in touch.</>
-              : <>Waiting for <b>{client}</b> to sign off the completed work.</>} />
+          <RequestCard fill layout="new" key={job.id} request={job} side="provider"
+            badge={job.issueReportedAt ? 'Issue reported' : undefined} />
         );
       default:
-        return <RequestCard fill key={job.id} request={job} side="provider" />;
+        return <HistoryCard key={job.id} request={job} side="provider" />;
     }
   };
 
@@ -292,9 +278,8 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
               : availableTasks.length === 0
                 ? emptyState(`No open requests in ${openRequestCategories.join(', ')} right now. New ones appear here automatically.`)
                 : (
-                  <SwipeDeck resetKey="available" items={availableTasks.map(task => (
-                      <RequestCard fill key={task.id} request={task} side="provider" badge="Open request"
-                        note={<>Posted by <b>{task.clientName || 'a client'}</b>. Once you accept, message them to agree your price. They then confirm you, and pay you directly.</>}>
+                  <SwipeDeck alwaysShowPosition resetKey="available" items={availableTasks.map(task => (
+                      <RequestCard fill layout="new" key={task.id} request={task} side="provider" badge="Open request">
                         <AcceptTask
                           needsReadyBy={isTailoring(task)}
                           busy={busyId === task.id}
@@ -309,7 +294,7 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
           {activeTab === 'active' && (
             activeJobs.length === 0
               ? emptyState('No jobs yet. Requests you accept show up here.')
-              : <SwipeDeck resetKey="active" items={activeJobs.map(renderJobCard)} />
+              : <SwipeDeck alwaysShowPosition resetKey="active" items={activeJobs.map(renderJobCard)} />
           )}
 
           {activeTab === 'history' && (
@@ -323,7 +308,9 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
                     </span>
                     <span className="text-sm font-black text-rich-black">Platform fees KES {totalFees.toLocaleString()}</span>
                   </div>
-                  <div className="flex-1 min-h-0"><SwipeDeck resetKey="history" items={historyJobs.map(renderJobCard)} /></div>
+                  <div data-testid="history-list" className="flex-1 min-h-0 overflow-y-auto overscroll-contain flex flex-col gap-2.5 pb-1">
+                    {historyJobs.map(renderJobCard)}
+                  </div>
                 </div>
               )
           )}
@@ -335,7 +322,7 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
-              className={`flex-auto justify-center px-2 py-2 rounded-xl text-[11px] sm:text-xs font-bold transition-all whitespace-nowrap flex items-center gap-1 shrink-0 cursor-pointer ${
+              className={`relative flex-auto justify-center px-2 py-2 rounded-xl text-[11px] sm:text-xs font-bold transition-all whitespace-nowrap flex items-center gap-1 shrink-0 cursor-pointer ${
                 activeTab === tab.id
                   ? 'bg-rich-black text-white shadow-md'
                   : 'bg-white text-rich-black/60 border border-warm-gray hover:border-accent-gold'
@@ -345,6 +332,10 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
               <span className={`px-1.5 rounded-full text-[10px] ${activeTab === tab.id ? 'bg-accent-gold text-white font-bold' : 'bg-warm-gray text-rich-black/60'}`}>
                 {tab.count}
               </span>
+              {/* A confirmed job is waiting for the pro to start it */}
+              {tab.id === 'active' && activeJobs.some(j => j.status === 'assigned') && (
+                <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-red-500 border-2 border-white" title="Needs your action" />
+              )}
             </button>
           ))}
         </div>
