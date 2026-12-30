@@ -120,10 +120,11 @@ export function whyNotOffered(
 
 // ---- Prices ----
 // The provider sets the job price when they accept a request (stored as clientPrice: what the
-// client pays the provider). Task Molly's platform fee is a share of that price, paid by the provider.
+// client pays the provider). Task Molly never handles that money: it only
+// charges its own flat fees, one to the client and one to the provider.
 
-/** Task Molly's platform fee: this share of the job price, paid by the provider (VAT on top). */
-export const PROVIDER_FEE_RATE = 0.15;
+/** Task Molly's flat platform fee to the provider for each completed job, in KES. */
+export const PROVIDER_FEE_KES = 50;
 /** Task Molly's flat service charge to the client for each task, in KES (shown on the client's task card). */
 export const CLIENT_SERVICE_CHARGE_KES = 45;
 /** Whether a client's task card shows the service charge: every task except a cancelled one. */
@@ -156,7 +157,7 @@ export function clientCost(request: { status?: string; providerId?: string; clie
 
 /** What the provider keeps from a job price after Task Molly's platform fee. */
 export function takeHomeFor(price: number): number {
-  return Math.round(price * (1 - PROVIDER_FEE_RATE));
+  return Math.max(0, price - PROVIDER_FEE_KES);
 }
 
 /** What the provider keeps from this request, or null while it has no quoted price. */

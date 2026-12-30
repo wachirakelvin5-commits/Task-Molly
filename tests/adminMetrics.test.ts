@@ -44,18 +44,18 @@ function req(data: Record<string, any>): AdminRequest {
 }
 
 describe('normalizeRequest', () => {
-  test('uses providerPrice for payout and the difference as commission', () => {
+  test('income is the difference from a stored providerPrice plus the KES 45 service charge', () => {
     const r = req({});
     assert.equal(r.price, 2000);
     assert.equal(r.payout, 1700);
-    assert.equal(r.commission, 300);
+    assert.equal(r.commission, 345);
   });
 
-  test('falls back to an 85/15 split and budget when prices are missing', () => {
+  test('uses the flat fees (KES 50 + KES 45) and the budget when prices are missing', () => {
     const r = req({ clientPrice: undefined, providerPrice: undefined, budget: '3,000' });
     assert.equal(r.price, 3000);
-    assert.equal(r.payout, 2550);
-    assert.equal(r.commission, 450);
+    assert.equal(r.payout, 2950);
+    assert.equal(r.commission, 95);
   });
 
   test('derives a category from the service name when it is missing', () => {
@@ -179,7 +179,7 @@ describe('money', () => {
     const m = money(rows, makePeriod('30d', NOW));
     assert.equal(m.jobs, 2);
     assert.equal(m.gross, 14000);
-    assert.equal(m.commission, 600 + 1500);
+    assert.equal(m.commission, 645 + 1545);
     assert.equal(m.payouts, 3400 + 8500);
     assert.equal(m.average, 7000);
     assert.equal(m.byCategory[0].category, 'Electrical & Solar');
@@ -196,7 +196,7 @@ describe('money', () => {
 describe('todaySummary', () => {
   test('counts only today for money, completed and cancelled, and right now for active jobs', () => {
     const rs = [
-      req({ status: 'completed', completedAt: ago(2 * HOUR) }), // today: 2000, commission 300
+      req({ status: 'completed', completedAt: ago(2 * HOUR) }), // today: 2000, income 345
       req({ status: 'completed', completedAt: ago(DAY) }), // yesterday: not counted
       req({ status: 'cancelled', cancelledAt: ago(HOUR) }),
       req({ status: 'cancelled', cancelledAt: ago(2 * DAY) }),
@@ -207,7 +207,7 @@ describe('todaySummary', () => {
     ];
     const t = todaySummary(rs, NOW.getTime());
     assert.equal(t.gross, 2000);
-    assert.equal(t.commission, 300);
+    assert.equal(t.commission, 345);
     assert.equal(t.completed, 1);
     assert.equal(t.cancelled, 1);
     assert.equal(t.assigned, 1);
@@ -246,17 +246,17 @@ describe('helpers', () => {
   });
 });
 
-describe('M-Pesa fees against commission', () => {
+describe('M-Pesa fees against income', () => {
   const done = (price: number, fees: Record<string, any> = {}) =>
     req({ status: 'completed', budget: price, clientPrice: price, providerPrice: price * 0.85, completedAt: NOW, ...fees });
 
-  test('fees come off the commission, per task', () => {
+  test('fees come off the income, per task', () => {
     const r = done(2000, { collectionFeeKes: 11, payoutFeeKes: 20 });
-    assert.equal(r.commission, 300);
+    assert.equal(r.commission, 345);
     assert.equal(r.collectionFee, 11);
     assert.equal(r.payoutFee, 20);
     assert.equal(r.mpesaFees, 31);
-    assert.equal(r.netCommission, 269);
+    assert.equal(r.netCommission, 314);
   });
 
   test('unrecorded fees stay null, not zero', () => {
@@ -270,14 +270,14 @@ describe('M-Pesa fees against commission', () => {
 
   test('money() counts jobs over target, losing money, and missing fees', () => {
     const rows = [
-      done(2000, { collectionFeeKes: 11, payoutFeeKes: 15 }), // 26 of 300 = 8.7%: fine
-      done(2000, { collectionFeeKes: 11, payoutFeeKes: 108 }), // 119 of 300: over target
-      done(500, { collectionFeeKes: 3, payoutFeeKes: 108 }), // 111 of 75: lost money
+      done(2000, { collectionFeeKes: 11, payoutFeeKes: 15 }), // 26 of 345 = 7.5%: fine
+      done(2000, { collectionFeeKes: 11, payoutFeeKes: 108 }), // 119 of 345: over target
+      done(500, { collectionFeeKes: 3, payoutFeeKes: 130 }), // 133 of 120: lost money
       done(1000), // nothing recorded yet
     ];
     const m = money(rows, makePeriod('30d', NOW));
-    assert.equal(m.commission, 300 + 300 + 75 + 150);
-    assert.equal(m.mpesaFees, 26 + 119 + 111);
+    assert.equal(m.commission, 345 + 345 + 120 + 195);
+    assert.equal(m.mpesaFees, 26 + 119 + 133);
     assert.equal(m.netCommission, m.commission - m.mpesaFees);
     assert.equal(m.overFeeTarget, 2);
     assert.equal(m.lossMaking, 1);

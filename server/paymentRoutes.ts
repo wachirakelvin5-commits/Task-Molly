@@ -23,7 +23,9 @@ import {
 const PAYABLE = ['assigned', 'in-progress', 'awaiting-confirmation', 'completed'];
 /** An STK prompt expires after about a minute; allow a new one after this. */
 const PROMPT_RETRY_MS = 2 * 60 * 1000;
-const COMMISSION_RATE = 0.15; // same as src/lib/adminMetrics.ts
+// Out of date: Task Molly now charges flat fees and never collects or pays out the job price
+// (src/lib/requestModel.ts). Rewrite these routes before switching M-Pesa on.
+const COMMISSION_RATE = 0.15;
 
 class HttpError extends Error {
   status: number;

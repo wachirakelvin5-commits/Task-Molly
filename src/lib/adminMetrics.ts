@@ -17,7 +17,7 @@ import {
   toDate,
 } from './requestModel';
 import { taskRef } from './taskRef';
-import { PROVIDER_FEE_RATE } from './requestModel';
+import { CLIENT_SERVICE_CHARGE_KES, takeHomeFor } from './requestModel';
 
 // Small date helpers (local time). Kept dependency-free so this module runs anywhere.
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -56,9 +56,7 @@ export const formatDateTime = (d: Date) =>
 /** Pending requests this close to expiring are flagged on the live screen. */
 export const EXPIRING_SOON_MS = 30 * 60 * 1000;
 
-/** Task Molly's share of the agreed price when a request has no explicit providerPrice. */
-export const COMMISSION_RATE = PROVIDER_FEE_RATE;
-/** Target: M-Pesa fees on a job should be at most this share of its commission (ops-cost budget.md). */
+/** Target: M-Pesa fees on a job should be at most this share of Task Molly's income from it (ops-cost budget.md). */
 export const FEE_TARGET_SHARE = 0.1;
 
 export type LiveStage =
@@ -111,9 +109,9 @@ export interface AdminRequest {
   location: string;
   /** Agreed price the client pays (KES). */
   price: number;
-  /** What the provider receives (KES). */
+  /** What the provider keeps after the platform fee (KES). The client pays them directly. */
   payout: number;
-  /** Task Molly's share (KES). */
+  /** Task Molly's income from the job (KES): the provider's fee plus the client's service charge. */
   commission: number;
   /** M-Pesa fee Task Molly paid to collect from the client; null until recorded. */
   collectionFee: number | null;
@@ -157,8 +155,8 @@ function num(value: unknown): number {
 export function normalizeRequest(id: string, data: Record<string, any>): AdminRequest {
   const price = num(data.clientPrice) || num(data.budget);
   const explicitPayout = num(data.providerPrice);
-  const payout = explicitPayout > 0 ? Math.min(explicitPayout, price || explicitPayout) : Math.round(price * (1 - COMMISSION_RATE));
-  const commission = Math.max(0, price - payout);
+  const payout = explicitPayout > 0 ? Math.min(explicitPayout, price || explicitPayout) : takeHomeFor(price);
+  const commission = price > 0 ? Math.max(0, price - payout) + CLIENT_SERVICE_CHARGE_KES : 0;
   const fee = (v: unknown) => (v === null || v === undefined || v === '' ? null : num(v));
   const collectionFee = fee(data.collectionFeeKes);
   const payoutFee = fee(data.payoutFeeKes);
@@ -533,7 +531,7 @@ export interface Money {
   overFeeTarget: number;
   /** Jobs whose fees are more than their commission. */
   lossMaking: number;
-  /** Jobs still missing the collection or payout fee, so the totals above are incomplete. */
+  /** Jobs with no M-Pesa collection fee recorded yet, so the totals above are incomplete. */
   missingFees: number;
   payouts: number;
   average: number | null;
@@ -580,7 +578,7 @@ export function money(requests: AdminRequest[], p: Period): Money {
     netCommission: sum(done, (r) => r.netCommission),
     overFeeTarget: done.filter((r) => r.mpesaFees > r.commission * FEE_TARGET_SHARE).length,
     lossMaking: done.filter((r) => r.netCommission < 0).length,
-    missingFees: done.filter((r) => r.collectionFee === null || r.payoutFee === null).length,
+    missingFees: done.filter((r) => r.collectionFee === null).length,
     payouts: sum(done, (r) => r.payout),
     average: done.length ? gross / done.length : null,
     byCategory,
@@ -661,8 +659,8 @@ export function exportRows(requests: AdminRequest[], now = Date.now()) {
     Provider: r.providerName || '',
     Location: r.location,
     'Agreed price (KES)': r.price,
-    'Provider payout (KES)': r.payout,
-    'Commission (KES)': r.commission,
+    'Provider keeps (KES)': r.payout,
+    'Task Molly income (KES)': r.commission,
     'M-Pesa collection fee (KES)': r.collectionFee ?? '',
     'M-Pesa payout fee (KES)': r.payoutFee ?? '',
     'Commission after fees (KES)': r.netCommission,
