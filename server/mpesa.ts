@@ -1,6 +1,6 @@
-// M-Pesa Daraja client: STK push (client pays) and B2C (Task Molly pays a provider).
+// M-Pesa Daraja client: STK push prompts for Task Molly's own charges. There are no payouts.
 // Everything is read from environment variables (Cloud Run settings / Secret Manager), never the repo.
-// Until the variables are set, isCollectionReady / isPayoutReady return false and the routes answer 503.
+// Until the variables are set, isCollectionReady returns false and the charge route answers 503.
 
 import { RATE_CARD, type FeeRule } from './mpesaRateCard.ts';
 
@@ -19,10 +19,6 @@ export type MpesaConfig = {
   callbackBaseUrl: string;
   /** Random secret placed in callback URLs so only Safaricom (who got the URL) can reach them. */
   callbackToken: string;
-  b2cShortcode: string;
-  b2cInitiatorName: string;
-  /** Initiator password encrypted with Safaricom's certificate (made in the Daraja portal). */
-  b2cSecurityCredential: string;
 };
 
 export function readConfig(env: Record<string, string | undefined> = process.env): MpesaConfig {
@@ -38,22 +34,12 @@ export function readConfig(env: Record<string, string | undefined> = process.env
     partyB: env.MPESA_PARTY_B || shortcode,
     callbackBaseUrl: (env.MPESA_CALLBACK_BASE_URL || '').replace(/\/+$/, ''),
     callbackToken: env.MPESA_CALLBACK_TOKEN || '',
-    b2cShortcode: env.MPESA_B2C_SHORTCODE || shortcode,
-    b2cInitiatorName: env.MPESA_B2C_INITIATOR_NAME || '',
-    b2cSecurityCredential: env.MPESA_B2C_SECURITY_CREDENTIAL || '',
   };
 }
 
-function hasCommon(c: MpesaConfig): boolean {
-  return !!(c.consumerKey && c.consumerSecret && c.callbackBaseUrl.startsWith('https://') && c.callbackToken.length >= 24);
-}
-
 export function isCollectionReady(c: MpesaConfig): boolean {
-  return hasCommon(c) && !!(c.shortcode && c.passkey && c.partyB);
-}
-
-export function isPayoutReady(c: MpesaConfig): boolean {
-  return hasCommon(c) && !!(c.b2cShortcode && c.b2cInitiatorName && c.b2cSecurityCredential);
+  return !!(c.consumerKey && c.consumerSecret && c.shortcode && c.passkey && c.partyB &&
+    c.callbackBaseUrl.startsWith('https://') && c.callbackToken.length >= 24);
 }
 
 /** Turns 0712 345 678, +254712345678, 712345678 or 0112345678 into 2547XXXXXXXX / 2541XXXXXXXX; null if not a Kenyan mobile. */
@@ -72,14 +58,6 @@ export function darajaTimestamp(now: Date = new Date()): string {
   return `${k.getUTCFullYear()}${p(k.getUTCMonth() + 1)}${p(k.getUTCDate())}${p(k.getUTCHours())}${p(k.getUTCMinutes())}${p(k.getUTCSeconds())}`;
 }
 
-/** Whole shillings, at least 1. M-Pesa does not take cents. */
-export function toAmount(value: unknown): number | null {
-  const n = typeof value === 'string' ? Number(value.replace(/[^0-9.]/g, '')) : Number(value);
-  if (!Number.isFinite(n)) return null;
-  const whole = Math.round(n);
-  return whole >= 1 && whole <= 250000 ? whole : null;
-}
-
 /** Fee in KES for one transaction, or null when the rate card doesn't have the number yet. */
 export function feeFor(rule: FeeRule, amount: number): number | null {
   if (rule.kind === 'percent') {
@@ -93,40 +71,28 @@ export function feeFor(rule: FeeRule, amount: number): number | null {
 }
 
 export const collectionFee = (amount: number) => feeFor(RATE_CARD.collection, amount);
-export const payoutFee = (amount: number) => feeFor(RATE_CARD.b2c, amount);
 export const rateCardDate = () => RATE_CARD.rateCardDate;
 
-export function stkPushBody(c: MpesaConfig, o: { amount: number; phone: string; paymentId: string; reference: string; now?: Date }) {
-  const timestamp = darajaTimestamp(o.now);
+function signature(c: MpesaConfig, now?: Date) {
+  const timestamp = darajaTimestamp(now);
   return {
     BusinessShortCode: c.shortcode,
     Password: Buffer.from(`${c.shortcode}${c.passkey}${timestamp}`).toString('base64'),
     Timestamp: timestamp,
+  };
+}
+
+export function stkPushBody(c: MpesaConfig, o: { amount: number; phone: string; paymentId: string; attempt: number; reference: string; now?: Date }) {
+  return {
+    ...signature(c, o.now),
     TransactionType: c.transactionType,
     Amount: o.amount,
     PartyA: o.phone,
     PartyB: c.partyB,
     PhoneNumber: o.phone,
-    CallBackURL: `${c.callbackBaseUrl}/api/payment/stk-callback/${c.callbackToken}/${o.paymentId}`,
+    CallBackURL: `${c.callbackBaseUrl}/api/payment/stk-callback/${c.callbackToken}/${o.paymentId}/${o.attempt}`,
     AccountReference: o.reference.replace(/[^A-Za-z0-9-]/g, '').slice(0, 12) || 'Task-Molly',
     TransactionDesc: 'Task Molly',
-  };
-}
-
-export function b2cBody(c: MpesaConfig, o: { amount: number; phone: string; payoutId: string; remarks: string }) {
-  const base = `${c.callbackBaseUrl}/api/payment`;
-  return {
-    OriginatorConversationID: o.payoutId,
-    InitiatorName: c.b2cInitiatorName,
-    SecurityCredential: c.b2cSecurityCredential,
-    CommandID: 'BusinessPayment',
-    Amount: o.amount,
-    PartyA: c.b2cShortcode,
-    PartyB: o.phone,
-    Remarks: o.remarks.slice(0, 100) || 'Task Molly payout',
-    QueueTimeOutURL: `${base}/b2c-timeout/${c.callbackToken}/${o.payoutId}`,
-    ResultURL: `${base}/b2c-result/${c.callbackToken}/${o.payoutId}`,
-    Occassion: '',
   };
 }
 
@@ -154,32 +120,10 @@ export function parseStkCallback(body: any): StkResult | null {
   };
 }
 
-export type B2cResult = {
-  conversationId: string | null;
-  originatorConversationId: string | null;
-  resultCode: number;
-  resultDesc: string;
-  transactionId: string | null;
-  amount: number | null;
-};
-
-/** Reads Safaricom's B2C result body; null if it isn't one. */
-export function parseB2cResult(body: any): B2cResult | null {
-  const r = body?.Result;
-  if (!r || r.ResultCode == null) return null;
-  const params: any[] = Array.isArray(r.ResultParameters?.ResultParameter) ? r.ResultParameters.ResultParameter : [];
-  const amount = Number(params.find((p) => p?.Key === 'TransactionAmount')?.Value);
-  return {
-    conversationId: r.ConversationID ? String(r.ConversationID) : null,
-    originatorConversationId: r.OriginatorConversationID ? String(r.OriginatorConversationID) : null,
-    resultCode: Number(r.ResultCode),
-    resultDesc: String(r.ResultDesc ?? ''),
-    transactionId: r.TransactionID ? String(r.TransactionID) : null,
-    amount: Number.isFinite(amount) ? amount : null,
-  };
-}
-
 // ---- Calls to Safaricom ----
+
+/** Safaricom clearly refused, so nothing was sent to the phone. Any other error leaves that unknown. */
+export class DarajaRefused extends Error {}
 
 let cachedToken: { key: string; token: string; expiresAt: number } | null = null;
 
@@ -191,7 +135,7 @@ async function accessToken(c: MpesaConfig): Promise<string> {
     headers: { Authorization: `Basic ${auth}` },
     signal: AbortSignal.timeout(15000),
   });
-  if (!res.ok) throw new Error(`Daraja sign-in failed (HTTP ${res.status})`);
+  if (!res.ok) throw new DarajaRefused(`Daraja sign-in failed (HTTP ${res.status})`);
   const data: any = await res.json();
   const ttl = Math.max(60, Number(data.expires_in) || 3599) - 60;
   cachedToken = { key, token: String(data.access_token), expiresAt: Date.now() + ttl * 1000 };
@@ -207,7 +151,9 @@ async function post(c: MpesaConfig, path: string, body: unknown): Promise<any> {
   });
   const data: any = await res.json().catch(() => ({}));
   if (!res.ok || String(data.ResponseCode ?? '') !== '0') {
-    throw new Error(data.errorMessage || data.ResponseDescription || `Daraja request failed (HTTP ${res.status})`);
+    const message = data.errorMessage || data.ResponseDescription || `Daraja request failed (HTTP ${res.status})`;
+    const refused = res.ok ? data.ResponseCode != null : res.status < 500;
+    throw refused ? new DarajaRefused(message) : new Error(message);
   }
   return data;
 }
@@ -217,7 +163,16 @@ export async function sendStkPush(c: MpesaConfig, body: ReturnType<typeof stkPus
   return { checkoutRequestId: String(data.CheckoutRequestID), merchantRequestId: String(data.MerchantRequestID), customerMessage: String(data.CustomerMessage || '') };
 }
 
-export async function sendB2c(c: MpesaConfig, body: ReturnType<typeof b2cBody>) {
-  const data = await post(c, '/mpesa/b2c/v3/paymentrequest', body);
-  return { conversationId: String(data.ConversationID), originatorConversationId: String(data.OriginatorConversationID) };
+/** Asks what happened to a prompt; null if Safaricom can't say yet. */
+export async function queryStkPush(c: MpesaConfig, checkoutRequestId: string): Promise<{ resultCode: number; resultDesc: string } | null> {
+  try {
+    const data = await post(c, '/mpesa/stkpushquery/v1/query', { ...signature(c), CheckoutRequestID: checkoutRequestId });
+    const resultCode = Number(data.ResultCode ?? NaN);
+    // 4999 = still being processed.
+    if (!Number.isInteger(resultCode) || resultCode === 4999) return null;
+    return { resultCode, resultDesc: String(data.ResultDesc ?? '') };
+  } catch (error) {
+    console.warn('[M-Pesa] STK query gave no answer:', (error as Error).message);
+    return null;
+  }
 }
