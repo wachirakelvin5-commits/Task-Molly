@@ -141,31 +141,31 @@ export default function App() {
               <Route path="/request" element={<RequestServicePage />} />
               <Route 
                 path="/auth" 
-                element={user ? <Navigate to={user.role === 'tasker' ? '/provider-dashboard' : '/dashboard'} /> : <AuthPage />} 
+                element={user ? <Navigate to={user.role === 'tasker' ? '/provider-dashboard' : '/dashboard'} replace /> : <AuthPage />} 
               />
               <Route 
                 path="/dashboard" 
-                element={user ? <Dashboard user={user} /> : <Navigate to="/auth" />} 
+                element={user ? <Dashboard user={user} /> : <Navigate to="/auth" replace />} 
               />
               <Route 
                 path="/tasks" 
-                element={user ? <ClientTasks user={user} /> : <Navigate to="/auth" />} 
+                element={user ? <ClientTasks user={user} /> : <Navigate to="/auth" replace />} 
               />
               <Route 
                 path="/provider-dashboard" 
-                element={user ? <ProviderDashboard user={user} /> : <Navigate to="/auth" />} 
+                element={user ? <ProviderDashboard user={user} /> : <Navigate to="/auth" replace />} 
               />
               <Route 
                 path="/provider-services" 
-                element={user ? <ProviderServices user={user} /> : <Navigate to="/auth" />} 
+                element={user ? <ProviderServices user={user} /> : <Navigate to="/auth" replace />} 
               />
               <Route 
                 path="/provider-my-services" 
-                element={user ? <ProviderMyServices user={user} /> : <Navigate to="/auth" />} 
+                element={user ? <ProviderMyServices user={user} /> : <Navigate to="/auth" replace />} 
               />
               <Route 
                 path="/my-services" 
-                element={user ? <ProviderMyServices user={user} /> : <Navigate to="/auth" />} 
+                element={user ? <ProviderMyServices user={user} /> : <Navigate to="/auth" replace />} 
               />
               {/* task-molly premium: the concierge placard (opened from "Premium" in the top bar) */}
               <Route path="/premium" element={<PremiumPage />} />

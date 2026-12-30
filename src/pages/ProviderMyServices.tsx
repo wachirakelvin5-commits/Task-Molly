@@ -15,6 +15,7 @@ import { ALL_SERVICES_CATALOG, PROVIDER_LIST_SERVICES, ServiceItem, getCatalogSe
 import { serviceStanding } from '../lib/providerServices';
 import { getProviderVerifications, subscribeProviderVerifications } from '../lib/verificationService';
 import ServiceActivationModal from '../components/ServiceActivationModal';
+import { useGoBack } from '../lib/useGoBack';
 
 interface ProviderMyServicesProps {
   user: UserProfile;
@@ -22,6 +23,7 @@ interface ProviderMyServicesProps {
 
 export default function ProviderMyServices({ user }: ProviderMyServicesProps) {
   const navigate = useNavigate();
+  const goBack = useGoBack('/provider-dashboard');
 
   // Redirect client users to client dashboard
   useEffect(() => {
@@ -77,13 +79,6 @@ export default function ProviderMyServices({ user }: ProviderMyServicesProps) {
     return standing === 'resend' ? { ...v, status: 'rejected' as const } : v;
   }, [activeServiceForModal, verifications, granted]);
 
-  // The X goes back to where the provider came from (profile page or Tasks & Requests).
-  const closePage = () => {
-    const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0;
-    if (idx > 0) navigate(-1);
-    else navigate('/provider-dashboard');
-  };
-
   return (
     <div className="min-h-[100dvh] bg-primary-bg flex flex-col justify-between pt-6 pb-8 px-3 sm:px-6 md:px-8">
       <div className="max-w-5xl mx-auto w-full space-y-6 flex-1">
@@ -100,7 +95,7 @@ export default function ProviderMyServices({ user }: ProviderMyServicesProps) {
           </h1>
           <button
             type="button"
-            onClick={closePage}
+            onClick={goBack}
             aria-label="Close My Services"
             className="w-9 h-9 rounded-full bg-white border border-warm-gray hover:border-accent-gold text-rich-black/60 hover:text-accent-gold flex items-center justify-center shadow-sm transition-all active:scale-95 cursor-pointer shrink-0"
           >
@@ -183,7 +178,7 @@ export default function ProviderMyServices({ user }: ProviderMyServicesProps) {
         <div className="pt-6 pb-2 flex items-center justify-start">
           <button
             type="button"
-            onClick={() => navigate('/provider-dashboard')}
+            onClick={goBack}
             className="flex items-center gap-2 px-5 py-2.5 bg-white border border-warm-gray hover:border-accent-gold text-rich-black/80 hover:text-rich-black rounded-full text-xs font-bold uppercase tracking-wider shadow-sm transition-all active:scale-95 cursor-pointer group"
           >
             <ArrowLeft size={16} className="text-rich-black/50 group-hover:text-accent-gold transition-colors" />

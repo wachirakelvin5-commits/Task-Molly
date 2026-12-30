@@ -20,6 +20,7 @@ import { toast } from 'sonner';
 import { savePendingRequest } from '../lib/pendingRequestService';
 import { ALL_SERVICES_CATALOG, REQUEST_SERVICES, ServiceItem } from '../data/serviceCatalog';
 import LocationPicker, { LocationSelection } from '../components/LocationPicker';
+import { useGoBack } from '../lib/useGoBack';
 
 interface RequestServicePageProps {
   initialServiceId?: string;
@@ -29,6 +30,7 @@ interface RequestServicePageProps {
 
 export default function RequestServicePage({ initialServiceId, isModal = false, onClose }: RequestServicePageProps) {
   const navigate = useNavigate();
+  const goBack = useGoBack('/');
   const [searchParams, setSearchParams] = useSearchParams();
 
   // Find initial service from props, URL param, or null
@@ -97,14 +99,15 @@ export default function RequestServicePage({ initialServiceId, isModal = false, 
     setSelectedService(service);
     setStep('client-info');
     if (!isModal) {
-      setSearchParams({ service: service.id });
+      // Same page, so it doesn't add a step for the Back button.
+      setSearchParams({ service: service.id }, { replace: true });
     }
   };
 
   const handleBackToSelection = () => {
     setStep('selection');
     if (!isModal) {
-      setSearchParams({});
+      setSearchParams({}, { replace: true });
     }
   };
 
@@ -162,19 +165,19 @@ export default function RequestServicePage({ initialServiceId, isModal = false, 
       if (outcome === 'needs-login') {
         toast.success("Task details saved! Please log in to connect with matching verified pros.");
         if (isModal && onClose) onClose();
-        navigate('/auth?redirect=pending-task');
+        navigate('/auth?redirect=pending-task', { replace: !isModal });
         return;
       }
       toast.success(`Request for "${requestPayload.serviceType}" posted! Matching pros will see it shortly.`);
       if (isModal && onClose) onClose();
-      navigate('/tasks');
+      navigate('/tasks', { replace: !isModal });
     } catch (error) {
       // Kept in the browser; the Tasks page retries posting it.
       console.error("Error creating request:", error);
       savePendingRequest(requestPayload);
       toast.error("We couldn't post your request just now. We'll retry from your Tasks page.");
       if (isModal && onClose) onClose();
-      navigate('/tasks');
+      navigate('/tasks', { replace: !isModal });
     } finally {
       setIsSubmitting(false);
     }
@@ -200,12 +203,12 @@ export default function RequestServicePage({ initialServiceId, isModal = false, 
               type="button"
               onClick={() => {
                 if (isModal && onClose) onClose();
-                else navigate('/');
+                else goBack();
               }}
               className="inline-flex items-center gap-2 text-xs font-bold text-rich-black/70 hover:text-accent-gold transition-colors py-2 px-3 rounded-xl bg-white border border-warm-gray hover:border-accent-gold shadow-2xs cursor-pointer"
             >
               <ArrowLeft size={16} />
-              <span>Back to Home</span>
+              <span>Back</span>
             </button>
           )}
 

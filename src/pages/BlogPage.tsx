@@ -17,7 +17,9 @@ import {
   CheckCircle2
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { auth } from '../firebase';
 import { toast } from 'sonner';
+import { useGoBack } from '../lib/useGoBack';
 
 interface ForumComment {
   id: string;
@@ -276,7 +278,7 @@ Implementation guidelines:
 ];
 
 export default function BlogPage() {
-  const navigate = useNavigate();
+  const goBack = useGoBack(auth.currentUser ? '/dashboard' : '/');
   const [currentVideoIndex, setCurrentVideoIndex] = useState(0);
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   const [isCommentaryExpanded, setIsCommentaryExpanded] = useState(false);
@@ -458,20 +460,6 @@ export default function BlogPage() {
     if (el.clientWidth === 0) return;
     const clip = Math.round(el.scrollLeft / el.clientWidth);
     setClipIndexes(prev => ((prev[postIndex] ?? 0) === clip ? prev : { ...prev, [postIndex]: clip }));
-  };
-
-  const handleBack = () => {
-    const mockUserStr = localStorage.getItem('taskmolly_mock_user');
-    let target = '/dashboard';
-    if (mockUserStr) {
-      try {
-        const u = JSON.parse(mockUserStr);
-        if (u.role === 'tasker') {
-          target = '/provider-dashboard';
-        }
-      } catch (e) {}
-    }
-    navigate(target);
   };
 
   const currentActivePost = FORUM_VIDEOS[currentVideoIndex];
@@ -934,7 +922,7 @@ export default function BlogPage() {
       {/* Bottom Bar: Back Button lowered into dedicated footer bar so it never overlaps the commentary push link */}
       <footer className="w-full max-w-md flex items-center justify-between px-3 pt-2 pb-1 z-20 shrink-0">
         <button 
-          onClick={handleBack}
+          onClick={goBack}
           className="flex items-center gap-2 px-4 py-2 bg-white hover:bg-neutral-50 border border-warm-gray hover:border-accent-gold text-rich-black rounded-full text-xs font-bold uppercase tracking-wider shadow-sm transition-all active:scale-95 group cursor-pointer"
         >
           <ArrowLeft size={16} className="text-accent-gold group-hover:-translate-x-1 transition-transform" />
