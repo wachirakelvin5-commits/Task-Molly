@@ -29,7 +29,6 @@ import {
 } from '../lib/serviceRequests';
 import { isPastSchedule } from '../lib/clockTime';
 import { isTailoring } from '../lib/tailoring';
-import { useGoBack } from '../lib/useGoBack';
 
 type TaskTab = 'new' | 'ongoing' | 'history';
 
@@ -51,7 +50,6 @@ interface ClientTasksProps {
 
 export default function ClientTasks({ user }: ClientTasksProps) {
   const navigate = useNavigate();
-  const goBack = useGoBack('/dashboard');
   const [requests, setRequests] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [taskViewTab, setTaskViewTab] = useState<TaskTab>('new');
@@ -187,6 +185,13 @@ export default function ClientTasks({ user }: ClientTasksProps) {
     }
   };
 
+  // Back steps through the tabs: History → Ongoing → New Tasks → the client's profile page.
+  const handleBack = () => {
+    if (taskViewTab === 'history') setTaskViewTab('ongoing');
+    else if (taskViewTab === 'ongoing') setTaskViewTab('new');
+    else navigate('/dashboard');
+  };
+
   const renderClientCard = (request: any) => {
     const busy = busyId === request.id;
     const pro = request.providerName || 'Your pro';
@@ -293,7 +298,7 @@ export default function ClientTasks({ user }: ClientTasksProps) {
               {visibleRequests.map(renderClientCard)}
             </div>
           ) : (
-            <SwipeDeck resetKey={taskViewTab} items={visibleRequests.map(renderClientCard)} />
+            <SwipeDeck alwaysShowPosition resetKey={taskViewTab} items={visibleRequests.map(renderClientCard)} />
           )}
         </div>
 
@@ -327,7 +332,7 @@ export default function ClientTasks({ user }: ClientTasksProps) {
         {/* Footer: Back bottom left (download History on the History tab) */}
         <div className="flex items-center justify-between gap-2 px-4 sm:px-5 py-3 bg-white border-t border-warm-gray/60 shrink-0">
           <button
-            onClick={goBack}
+            onClick={handleBack}
             className="inline-flex items-center gap-1.5 text-xs font-bold text-rich-black/70 hover:text-accent-gold transition-colors py-1.5 px-3 rounded-xl bg-neutral-100 hover:bg-neutral-200 cursor-pointer shrink-0"
           >
             <ArrowLeft size={14} />
