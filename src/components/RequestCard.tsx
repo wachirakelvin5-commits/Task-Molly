@@ -2,6 +2,7 @@ import { ReactNode, useState } from 'react';
 import { Briefcase, CalendarClock, Clock, Droplet, Hammer, MapPin, MessageSquare, Scissors, Shirt, Sparkles, Truck, Zap } from 'lucide-react';
 import { auth } from '../firebase';
 import { CLIENT_SERVICE_CHARGE_KES, PROVIDER_FEE_KES, RequestStatus, STATUS_LABELS, showsServiceCharge, getServiceCategory, toDate } from '../lib/serviceRequests';
+import { cookingMenu } from '../lib/cookingMenu';
 import { chatRole } from '../lib/taskChat';
 import { taskRef } from '../lib/taskRef';
 import { isTailoring, tailoringSummary } from '../lib/tailoring';
@@ -106,6 +107,9 @@ export default function RequestCard({ request, side, badge, note, children, fill
   );
 
   if (layout === 'new') {
+    // The cook sees the client's favourite dishes first, not at the end of the description.
+    const menu = side === 'provider' ? cookingMenu(request) : null;
+    const words = menu ? menu.words : request.description;
     const underWay = ['assigned', 'in-progress', 'awaiting-confirmation'].includes(status);
     // New tasks say "Waiting for a pro" also once a pro has accepted; the buttons then name them.
     // The pro who accepted is the one waiting, so their card says so.
@@ -161,7 +165,15 @@ export default function RequestCard({ request, side, badge, note, children, fill
             data-testid="description-box"
             className={`text-xs text-rich-black/75 italic leading-relaxed whitespace-pre-line bg-primary-bg/70 border border-warm-gray/60 rounded-2xl px-3 py-2.5 overflow-y-auto no-scrollbar ${fill ? 'flex-1' : ''} ${underWay ? 'min-h-[2.5rem]' : 'min-h-[7rem]'}`}
           >
-            {request.description ? `"${request.description}"` : <span className="not-italic text-rich-black/35">No description added.</span>}
+            {menu && (
+              <div data-testid="favourite-dishes" className={`not-italic ${words ? 'mb-2' : ''}`}>
+                <p className="text-[9px] font-extrabold uppercase tracking-wider text-accent-gold">Favourite dishes</p>
+                {menu.dishes.map(({ label, value }) => (
+                  <p key={label}><b className="text-rich-black">{label}:</b> {value}</p>
+                ))}
+              </div>
+            )}
+            {words ? `"${words}"` : !menu && <span className="not-italic text-rich-black/35">No description added.</span>}
           </div>
 
           {/* Service charge sits just above the buttons */}
