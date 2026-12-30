@@ -29,6 +29,7 @@ import {
 } from '../lib/serviceRequests';
 import { isPastSchedule } from '../lib/clockTime';
 import { isTailoring } from '../lib/tailoring';
+import { useGoBack } from '../lib/useGoBack';
 
 type TaskTab = 'new' | 'ongoing' | 'history';
 
@@ -50,6 +51,7 @@ interface ClientTasksProps {
 
 export default function ClientTasks({ user }: ClientTasksProps) {
   const navigate = useNavigate();
+  const goBack = useGoBack('/dashboard');
   const [requests, setRequests] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [taskViewTab, setTaskViewTab] = useState<TaskTab>('new');
@@ -322,10 +324,10 @@ export default function ClientTasks({ user }: ClientTasksProps) {
           </div>
         </div>
 
-        {/* Footer: Back bottom left (Download History on the History tab) */}
+        {/* Footer: Back bottom left (download History on the History tab) */}
         <div className="flex items-center justify-between gap-2 px-4 sm:px-5 py-3 bg-white border-t border-warm-gray/60 shrink-0">
           <button
-            onClick={() => navigate('/dashboard')}
+            onClick={goBack}
             className="inline-flex items-center gap-1.5 text-xs font-bold text-rich-black/70 hover:text-accent-gold transition-colors py-1.5 px-3 rounded-xl bg-neutral-100 hover:bg-neutral-200 cursor-pointer shrink-0"
           >
             <ArrowLeft size={14} />
@@ -334,10 +336,12 @@ export default function ClientTasks({ user }: ClientTasksProps) {
           {taskViewTab === 'history' && visibleRequests.length > 0 && (
             <button
               onClick={handleDownloadHistory}
+              aria-label="Download history"
+              title="Download history"
               className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-rich-black hover:bg-black text-white hover:text-accent-gold rounded-full text-[10px] font-bold uppercase tracking-wider shadow-md transition-all active:scale-95 cursor-pointer shrink-0"
             >
               <Download size={13} className="text-accent-gold" />
-              <span>Download History</span>
+              <span>History</span>
             </button>
           )}
         </div>

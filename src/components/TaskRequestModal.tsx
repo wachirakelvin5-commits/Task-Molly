@@ -139,6 +139,13 @@ export default function TaskRequestModal({
     setStep('selection');
   };
 
+  const isPage = layout === 'page';
+  // Once a request is sent, Back should skip the finished form: as a page it's replaced; the pop-up just closes.
+  const leaveTo = (path: string) => {
+    if (!isPage) onClose();
+    navigate(path, { replace: isPage });
+  };
+
   const handleSubmitRequest = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedService) {
@@ -224,26 +231,22 @@ export default function TaskRequestModal({
       const outcome = await submitServiceRequest(requestPayload, { location: locationData, unit: unitOrApartment });
       if (outcome === 'needs-login') {
         toast.success("Task details saved! Please log in to connect with matching verified pros.");
-        onClose();
-        navigate('/auth?redirect=pending-task');
+        leaveTo('/auth?redirect=pending-task');
         return;
       }
       toast.success(`Request for "${requestPayload.serviceType}" posted! Matching pros will see it shortly.`);
-      onClose();
-      navigate('/tasks');
+      leaveTo('/tasks');
     } catch (error) {
       // Kept in the browser; the Tasks page retries posting it.
       console.error("Error creating request:", error);
       savePendingRequest(requestPayload);
       toast.error("We couldn't post your request just now. We'll retry from your Tasks page.");
-      onClose();
-      navigate('/tasks');
+      leaveTo('/tasks');
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const isPage = layout === 'page';
 
   return (
     <div className={isPage ? 'w-full flex justify-center' : 'fixed inset-0 z-[70] flex items-center justify-center p-3 sm:p-5 overflow-hidden'}>
