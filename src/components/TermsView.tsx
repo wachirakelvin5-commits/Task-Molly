@@ -2,6 +2,7 @@ import { motion } from 'motion/react';
 import { Shield, FileText, Scale, AlertCircle, Info, Lock, Gavel, UserCheck } from 'lucide-react';
 
 import { useDeviceType } from '../hooks/useDeviceType';
+import { CLIENT_SERVICE_CHARGE_KES, PROVIDER_FEE_KES } from '../lib/requestModel';
 
 export default function TermsView() {
   const { isPhone, isTablet, isLaptop } = useDeviceType();
@@ -132,19 +133,19 @@ export default function TermsView() {
               {[
                 {
                   title: 'Paying the Tasker',
-                  text: "The Client pays the Tasker's price directly to the Tasker, as agreed between them under the Service Contract. Task-Molly does not collect or hold this payment.",
+                  text: "The Client pays the Tasker's price directly to the Tasker, as agreed between them under the Service Contract. Task-Molly does not collect, hold, advance or pay out this money, and is not a party to the Service Contract. Any refund of the job price is between the Client and the Tasker.",
                 },
                 {
                   title: 'Task-Molly service charge (Clients)',
-                  text: "After the Client confirms that a job is complete, Task-Molly sends an M-Pesa payment request for its service charge. The receipt shows what the charge covers (running the Platform, finding and vetting Taskers, payment processing and dispute protection) and the VAT on it. Task-Molly may review the charge from time to time; the charge in force when the Tasker is confirmed applies to that job.",
+                  text: `After the Client confirms that a job is complete, Task-Molly sends the Client an M-Pesa payment request for its service charge of KES ${CLIENT_SERVICE_CHARGE_KES}. This is for using the Platform and is separate from the job price. Task-Molly may review the charge from time to time; the charge in force when the Tasker is confirmed applies to that job.`,
                 },
                 {
                   title: 'Task-Molly platform fee (Taskers)',
-                  text: "After each completed job, Task-Molly sends the Tasker an M-Pesa payment request for its platform fee: 15% of the job price, plus VAT on the fee.",
+                  text: `After each completed job, Task-Molly sends the Tasker an M-Pesa payment request for its platform fee of KES ${PROVIDER_FEE_KES}, whatever the job price. Task-Molly may review the fee from time to time; the fee in force when the Tasker is confirmed applies to that job.`,
                 },
                 {
                   title: 'Taxes',
-                  text: "Task-Molly charges VAT on its own service charge and platform fee. Taskers are independent contractors and are responsible for the tax on their own earnings. Task-Molly may ask Taskers for a valid KRA PIN and, with their consent, issue electronic tax invoices (eTIMS) to Clients on their behalf.",
+                  text: "Taskers are independent contractors and are responsible for all taxes on the job price and their earnings, including VAT where it applies. Task-Molly is responsible for the taxes on its own charges only. If Task-Molly becomes registered for VAT, its charges will include VAT or have it added, and the receipt will show it.",
                 },
                 {
                   title: 'Unpaid charges',

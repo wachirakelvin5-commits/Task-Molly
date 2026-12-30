@@ -17,9 +17,11 @@ test('an open request has no quoted price, even if an old price is stored', () =
   assert.equal(quotedPrice({ providerId: 'bob', clientPrice: 2500 }), 2500);
 });
 
-test("the provider keeps the price less Task Molly's 15% fee", () => {
-  assert.equal(takeHomeFor(2000), 1700);
-  assert.equal(providerTakeHome({ providerId: 'bob', clientPrice: 2000 }), 1700);
+test("the provider keeps the price less Task Molly's flat KES 50 fee, whatever the price", () => {
+  assert.equal(takeHomeFor(2000), 1950);
+  assert.equal(takeHomeFor(10000), 9950);
+  assert.equal(takeHomeFor(30), 0);
+  assert.equal(providerTakeHome({ providerId: 'bob', clientPrice: 2000 }), 1950);
   assert.equal(providerTakeHome({ clientPrice: 2000 }), null);
 });
 

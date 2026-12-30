@@ -11,7 +11,7 @@ import RequestCard, { CardButton } from '../components/RequestCard';
 import SwipeDeck from '../components/SwipeDeck';
 import {
   MAX_QUOTE_KES,
-  PROVIDER_FEE_RATE,
+  PROVIDER_FEE_KES,
   SERVICE_CATEGORIES,
   acceptRequest,
   bookFitting,
@@ -402,7 +402,6 @@ function QuoteAndAccept({ defaultPrice, needsReadyBy, busy, onAccept, onSkip }: 
   const today = localIsoDate();
   const readyByOk = !needsReadyBy || isValidReadyBy(readyBy, today);
   const valid = isValidQuote(price) && readyByOk;
-  const feePercent = Math.round(PROVIDER_FEE_RATE * 100);
 
   return (
     <div className="w-full flex flex-col gap-2">
@@ -436,7 +435,7 @@ function QuoteAndAccept({ defaultPrice, needsReadyBy, busy, onAccept, onSkip }: 
         {isValidQuote(price) && !readyByOk
           ? 'Choose the date the garments will be ready.'
           : valid
-          ? <>You keep <b>KES {takeHomeFor(price).toLocaleString()}</b> after Task Molly's {feePercent}% platform fee (plus VAT on the fee).</>
+          ? <>You keep <b>KES {takeHomeFor(price).toLocaleString()}</b> after Task Molly's KES {PROVIDER_FEE_KES} platform fee. The client pays you directly.</>
           : 'Enter a price in whole shillings.'}
       </p>
       <div className="flex flex-wrap gap-2">

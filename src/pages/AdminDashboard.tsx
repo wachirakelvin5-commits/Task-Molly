@@ -360,13 +360,13 @@ export default function AdminDashboard() {
           { Metric: 'Expired with no pro', Value: perf.expired },
           { Metric: 'Completion rate', Value: formatPercent(perf.completionRate) },
           { Metric: 'Agreed value of completed jobs (KES)', Value: cash.gross },
-          { Metric: 'Task Molly commission (KES)', Value: cash.commission },
+          { Metric: 'Task Molly income (KES)', Value: cash.commission },
           { Metric: 'M-Pesa fees recorded (KES)', Value: cash.mpesaFees },
           { Metric: 'Commission after M-Pesa fees (KES)', Value: cash.netCommission },
-          { Metric: `Jobs with fees over ${Math.round(FEE_TARGET_SHARE * 100)}% of commission`, Value: cash.overFeeTarget },
-          { Metric: 'Jobs where fees were more than the commission', Value: cash.lossMaking },
+          { Metric: `Jobs with fees over ${Math.round(FEE_TARGET_SHARE * 100)}% of income`, Value: cash.overFeeTarget },
+          { Metric: 'Jobs where fees were more than the income', Value: cash.lossMaking },
           { Metric: 'Jobs missing an M-Pesa fee', Value: cash.missingFees },
-          { Metric: 'Provider payouts (KES)', Value: cash.payouts },
+          { Metric: 'Providers keep (KES)', Value: cash.payouts },
           { Metric: 'Average job value (KES)', Value: cash.average === null ? '' : Math.round(cash.average) },
         ]),
         'Summary'
@@ -384,7 +384,7 @@ export default function AdminDashboard() {
               'Completion rate': formatPercent(c.completionRate),
               'Median time to accept': formatDuration(c.medianAcceptMs),
               'Agreed value (KES)': m?.gross ?? 0,
-              'Commission (KES)': m?.commission ?? 0,
+              'Task Molly income (KES)': m?.commission ?? 0,
               'M-Pesa fees (KES)': m?.mpesaFees ?? 0,
               'Commission after fees (KES)': m?.netCommission ?? 0,
             };
@@ -458,7 +458,7 @@ export default function AdminDashboard() {
                 label="Money made today"
                 value={formatKES(today.gross)}
                 icon={Wallet}
-                hint={`${formatKES(today.commission)} Task Molly commission`}
+                hint={`${formatKES(today.commission)} Task Molly income`}
               />
               <StatTile label="Completed today" value={today.completed} icon={CheckCircle2} hint="Signed off by the client" />
               <StatTile label="Cancelled today" value={today.cancelled} icon={Ban} />
@@ -922,8 +922,8 @@ export default function AdminDashboard() {
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <StatTile label="Agreed value of completed jobs" value={formatKES(cash.gross)} icon={Wallet} hint={<ChangeBadge value={change(cash.gross, cashPrev?.gross)} />} />
-          <StatTile label="Task Molly commission" value={formatKES(cash.commission)} icon={ShieldCheck} hint={<ChangeBadge value={change(cash.commission, cashPrev?.commission)} />} />
-          <StatTile label="Provider payouts" value={formatKES(cash.payouts)} icon={Wrench} hint={`${cash.jobs} completed ${cash.jobs === 1 ? 'job' : 'jobs'}`} />
+          <StatTile label="Task Molly income" value={formatKES(cash.commission)} icon={ShieldCheck} hint={<ChangeBadge value={change(cash.commission, cashPrev?.commission)} />} />
+          <StatTile label="Providers keep" value={formatKES(cash.payouts)} icon={Wrench} hint={`${cash.jobs} completed ${cash.jobs === 1 ? 'job' : 'jobs'}`} />
           <StatTile
             label="Average job value"
             value={cash.average === null ? '—' : formatKES(cash.average)}
@@ -934,34 +934,34 @@ export default function AdminDashboard() {
 
         <div>
           <p className="text-xs font-semibold text-rich-black/60 mb-2">
-            M-Pesa fees · target: at most {Math.round(FEE_TARGET_SHARE * 100)}% of the commission on each job
+            M-Pesa fees · target: at most {Math.round(FEE_TARGET_SHARE * 100)}% of Task Molly's income on each job
           </p>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <StatTile
               label="M-Pesa fees"
               value={formatKES(cash.mpesaFees)}
               icon={Percent}
-              hint={cash.commission ? `${formatPercent(cash.mpesaFees / cash.commission)} of commission` : 'No commission yet'}
+              hint={cash.commission ? `${formatPercent(cash.mpesaFees / cash.commission)} of income` : 'No income yet'}
             />
-            <StatTile label="Commission after fees" value={formatKES(cash.netCommission)} icon={ShieldCheck} />
+            <StatTile label="Income after M-Pesa fees" value={formatKES(cash.netCommission)} icon={ShieldCheck} />
             <StatTile
               label={`Jobs over the ${Math.round(FEE_TARGET_SHARE * 100)}% target`}
               value={cash.overFeeTarget}
               icon={AlertTriangle}
               tone={cash.overFeeTarget ? 'warn' : 'neutral'}
-              hint="Fees too high for the commission"
+              hint="Fees too high for the income"
             />
             <StatTile
               label="Jobs that lost money"
               value={cash.lossMaking}
               icon={TrendingDown}
               tone={cash.lossMaking ? 'urgent' : 'neutral'}
-              hint="Fees more than the commission"
+              hint="Fees more than the income"
             />
           </div>
           {cash.missingFees > 0 && (
             <p className="text-xs text-rich-black/50 mt-2">
-              {cash.missingFees} of {cash.jobs} completed {cash.jobs === 1 ? 'job has' : 'jobs have'} no collection or payout fee recorded yet, so
+              {cash.missingFees} of {cash.jobs} completed {cash.jobs === 1 ? 'job has' : 'jobs have'} no M-Pesa fee recorded yet, so
               these totals are incomplete.
             </p>
           )}
@@ -980,7 +980,7 @@ export default function AdminDashboard() {
                     cursor={{ fill: 'rgba(45,49,66,0.05)' }}
                     contentStyle={{ borderRadius: 12, border: '1px solid #E5E7EB', fontSize: 12 }}
                     formatter={(value: any, _name: any, item: any) => [
-                      `${formatKES(Number(value))} · ${item?.payload?.jobs ?? 0} jobs · commission ${formatKES(item?.payload?.commission ?? 0)}`,
+                      `${formatKES(Number(value))} · ${item?.payload?.jobs ?? 0} jobs · income ${formatKES(item?.payload?.commission ?? 0)}`,
                       'Agreed value',
                     ]}
                   />
@@ -1004,7 +1004,7 @@ export default function AdminDashboard() {
                   <th className="px-5 py-2.5">Category</th>
                   <th className="px-3 py-2.5 w-[28%]">Agreed value</th>
                   <th className="px-3 py-2.5 text-right">Jobs</th>
-                  <th className="px-3 py-2.5 text-right">Commission</th>
+                  <th className="px-3 py-2.5 text-right">Income</th>
                   <th className="px-3 py-2.5 text-right">Average job</th>
                   <th className="px-5 py-2.5 text-right">Share</th>
                 </tr>

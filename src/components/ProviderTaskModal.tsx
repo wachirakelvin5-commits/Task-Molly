@@ -129,7 +129,7 @@ export default function TaskAcceptanceModal({
               <Clock size={16} />
             </div>
             <p className="text-[10px] text-green-800 font-medium leading-tight mb-0">
-              Customer identity verified. Funds are held in escrow for your protection.
+              Customer identity verified. The client pays you directly.
             </p>
           </div>
         </div>

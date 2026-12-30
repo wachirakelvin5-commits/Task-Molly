@@ -1,5 +1,16 @@
 # M-Pesa (Daraja) fees
 
+> **Payment model decided 2026-12-30. It replaces the 15% commission and payout plans below.**
+> - The client pays the provider directly. Task Molly never collects, holds, advances or pays out
+>   the job price.
+> - Task Molly sends two STK prompts after a completed job: **KES 45** to the client and **KES 50**
+>   to the provider (`CLIENT_SERVICE_CHARGE_KES` and `PROVIDER_FEE_KES` in `src/lib/requestModel.ts`).
+> - There are no B2C payouts, so payout fees no longer apply. The only M-Pesa cost is collecting
+>   the two fees.
+> - No VAT is charged until Task Molly is VAT-registered.
+> - `server/paymentRoutes.ts` still collects the full job price and pays out 85%. **Rewrite it
+>   before setting the `MPESA_*` variables.**
+
 **Status (2026-11-02):** the Daraja code is written (`server/mpesa.ts`,
 `server/paymentRoutes.ts`) but **switched off**. It stays off until the `MPESA_*` variables are set
 on Cloud Run, so no money moves and fees are KES 0 today. Nothing in the app calls it yet.

@@ -221,15 +221,13 @@ export default function AdminTaskDetails({ requestId, onClose }: { requestId: st
               </Section>
 
               <Section icon={Wallet} title="Money">
-                <Row label="Client pays" value={formatKES(r.price)} />
-                <Row label="Provider earns" value={formatKES(r.payout)} />
-                <Row label="Task Molly commission" value={formatKES(r.commission)} />
+                <Row label="Job price (client pays the pro)" value={formatKES(r.price)} />
+                <Row label="Provider keeps" value={formatKES(r.payout)} />
+                <Row label="Task Molly income" value={formatKES(r.commission)} />
                 <Row label="Payment" value={data.paymentStatus} />
-                <Row label="Payout" value={data.payoutStatus} />
                 <Row label="M-Pesa fee to collect" value={r.collectionFee === null ? 'Not recorded' : formatKES(r.collectionFee)} />
-                <Row label="M-Pesa fee to pay the pro" value={r.payoutFee === null ? 'Not recorded' : formatKES(r.payoutFee)} />
                 <Row
-                  label="Commission after fees"
+                  label="Income after M-Pesa fees"
                   value={`${formatKES(r.netCommission)}${r.netCommission < 0 ? ' (lost money)' : r.mpesaFees > r.commission * FEE_TARGET_SHARE ? ' (fees over target)' : ''}`}
                 />
               </Section>
