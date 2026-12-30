@@ -15,9 +15,6 @@ export interface PendingServiceRequestPayload {
   neighborhood?: string;
   specificAddress?: string;
   gps?: GpsPoint;
-  budget?: number;
-  clientPrice?: number;
-  providerPrice?: number;
   clientName?: string;
   clientPhone?: string;
   status?: string;
@@ -100,8 +97,6 @@ export async function finalizePendingRequest(
       description: pending.description || 'Service requested via Task Molly Concierge',
       urgency: pending.urgency || 'ASAP',
       location: pending.location || 'Nairobi, Kenya',
-      // No default price: requests from the catalogue forms show "Price TBC" either way.
-      budget: Number(pending.budget) || Number(pending.clientPrice) || undefined,
       date: pending.date || now.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
       time: pending.time || now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     });

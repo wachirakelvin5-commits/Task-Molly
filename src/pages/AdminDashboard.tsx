@@ -303,7 +303,7 @@ export default function AdminDashboard() {
               providerName: deleteField(),
               acceptedAt: deleteField(),
               confirmedAt: deleteField(),
-              // The removed provider's price goes too: the next provider sets their own.
+              // Clears a price left by an older version of the app.
               clientPrice: deleteField(),
               providerPrice: deleteField(),
               postedAt: serverTimestamp(),
@@ -359,15 +359,14 @@ export default function AdminDashboard() {
           { Metric: 'Cancelled', Value: perf.cancelled },
           { Metric: 'Expired with no pro', Value: perf.expired },
           { Metric: 'Completion rate', Value: formatPercent(perf.completionRate) },
-          { Metric: 'Agreed value of completed jobs (KES)', Value: cash.gross },
-          { Metric: 'Task Molly income (KES)', Value: cash.commission },
+          { Metric: 'Client service charges (KES)', Value: cash.clientCharges },
+          { Metric: 'Provider platform fees (KES)', Value: cash.providerFees },
+          { Metric: 'Task Molly income (KES)', Value: cash.income },
           { Metric: 'M-Pesa fees recorded (KES)', Value: cash.mpesaFees },
-          { Metric: 'Commission after M-Pesa fees (KES)', Value: cash.netCommission },
+          { Metric: 'Income after M-Pesa fees (KES)', Value: cash.netIncome },
           { Metric: `Jobs with fees over ${Math.round(FEE_TARGET_SHARE * 100)}% of income`, Value: cash.overFeeTarget },
           { Metric: 'Jobs where fees were more than the income', Value: cash.lossMaking },
           { Metric: 'Jobs missing an M-Pesa fee', Value: cash.missingFees },
-          { Metric: 'Providers keep (KES)', Value: cash.payouts },
-          { Metric: 'Average job value (KES)', Value: cash.average === null ? '' : Math.round(cash.average) },
         ]),
         'Summary'
       );
@@ -383,10 +382,9 @@ export default function AdminDashboard() {
               Expired: c.expired,
               'Completion rate': formatPercent(c.completionRate),
               'Median time to accept': formatDuration(c.medianAcceptMs),
-              'Agreed value (KES)': m?.gross ?? 0,
-              'Task Molly income (KES)': m?.commission ?? 0,
+              'Task Molly income (KES)': m?.income ?? 0,
               'M-Pesa fees (KES)': m?.mpesaFees ?? 0,
-              'Commission after fees (KES)': m?.netCommission ?? 0,
+              'Income after fees (KES)': m?.netIncome ?? 0,
             };
           })
         ),
@@ -455,10 +453,10 @@ export default function AdminDashboard() {
             <h2 className="text-[11px] font-semibold text-rich-black/55 mb-2">Today</h2>
             <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">
               <StatTile
-                label="Money made today"
-                value={formatKES(today.gross)}
+                label="Task Molly income today"
+                value={formatKES(today.income)}
                 icon={Wallet}
-                hint={`${formatKES(today.commission)} Task Molly income`}
+                hint="Service charges and platform fees"
               />
               <StatTile label="Completed today" value={today.completed} icon={CheckCircle2} hint="Signed off by the client" />
               <StatTile label="Cancelled today" value={today.cancelled} icon={Ban} />
@@ -575,7 +573,7 @@ export default function AdminDashboard() {
             tone={needsAction ? 'urgent' : 'neutral'}
             hint="Issues, expired and expiring"
           />
-          <StatTile label="Value in flight" value={formatKES(live.valueInFlight)} icon={Wallet} hint="Confirmed jobs not yet signed off" />
+          <StatTile label="Charges to come" value={formatKES(live.chargesInFlight)} icon={Wallet} hint="Confirmed jobs not yet signed off" />
           <Link to="/admin-complaints" className="block min-w-0 rounded-2xl hover:opacity-90">
             <StatTile
               label="New complaints"
@@ -695,7 +693,6 @@ export default function AdminDashboard() {
                     <th className="px-3 py-2.5">Stage</th>
                     <th className="px-3 py-2.5">Client</th>
                     <th className="px-3 py-2.5">Provider</th>
-                    <th className="px-3 py-2.5 text-right">Price</th>
                     <th className="px-3 py-2.5">In this stage</th>
                     <th className="px-5 py-2.5 text-right">Actions</th>
                   </tr>
@@ -731,7 +728,6 @@ export default function AdminDashboard() {
                       </td>
                       <td className="px-3 py-3 text-rich-black/80">{r.clientName || <span className="text-rich-black/35">{r.clientId.slice(0, 8)}</span>}</td>
                       <td className="px-3 py-3 text-rich-black/80">{r.providerName || <span className="text-rich-black/35">—</span>}</td>
-                      <td className="px-3 py-3 text-right tabular-nums font-semibold text-rich-black">{formatKES(r.price)}</td>
                       <td className="px-3 py-3 tabular-nums">
                         <span className={STAGE_STYLE[r.stage].urgent ? 'text-red-700 font-semibold' : 'text-rich-black/70'}>
                           {r.since ? formatDuration(r.waitingMs) : '—'}
@@ -915,21 +911,16 @@ export default function AdminDashboard() {
         <div className="flex items-start gap-3 bg-amber-50 border border-amber-200 text-amber-900 rounded-2xl p-4 text-xs">
           <Info size={16} className="shrink-0 mt-0.5" />
           <p>
-            These are <strong>agreed prices</strong> on jobs the client signed off, not money collected. Payments are not processed in the
-            app yet, so treat this as expected revenue until M-Pesa is connected.
+            These are <strong>Task Molly's own charges</strong> due on jobs the client signed off, not money collected: M-Pesa isn't
+            connected yet. Job prices are between the client and the provider and are not tracked.
           </p>
         </div>
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <StatTile label="Agreed value of completed jobs" value={formatKES(cash.gross)} icon={Wallet} hint={<ChangeBadge value={change(cash.gross, cashPrev?.gross)} />} />
-          <StatTile label="Task Molly income" value={formatKES(cash.commission)} icon={ShieldCheck} hint={<ChangeBadge value={change(cash.commission, cashPrev?.commission)} />} />
-          <StatTile label="Providers keep" value={formatKES(cash.payouts)} icon={Wrench} hint={`${cash.jobs} completed ${cash.jobs === 1 ? 'job' : 'jobs'}`} />
-          <StatTile
-            label="Average job value"
-            value={cash.average === null ? '—' : formatKES(cash.average)}
-            icon={Activity}
-            hint={cash.average === null ? 'No completed jobs yet' : <ChangeBadge value={change(cash.average, cashPrev?.average)} />}
-          />
+          <StatTile label="Task Molly income" value={formatKES(cash.income)} icon={Wallet} hint={<ChangeBadge value={change(cash.income, cashPrev?.income)} />} />
+          <StatTile label="Client service charges" value={formatKES(cash.clientCharges)} icon={ShieldCheck} />
+          <StatTile label="Provider platform fees" value={formatKES(cash.providerFees)} icon={Wrench} />
+          <StatTile label="Completed jobs" value={cash.jobs} icon={CheckCircle2} hint="Signed off by the client" />
         </div>
 
         <div>
@@ -941,9 +932,9 @@ export default function AdminDashboard() {
               label="M-Pesa fees"
               value={formatKES(cash.mpesaFees)}
               icon={Percent}
-              hint={cash.commission ? `${formatPercent(cash.mpesaFees / cash.commission)} of income` : 'No income yet'}
+              hint={cash.income ? `${formatPercent(cash.mpesaFees / cash.income)} of income` : 'No income yet'}
             />
-            <StatTile label="Income after M-Pesa fees" value={formatKES(cash.netCommission)} icon={ShieldCheck} />
+            <StatTile label="Income after M-Pesa fees" value={formatKES(cash.netIncome)} icon={ShieldCheck} />
             <StatTile
               label={`Jobs over the ${Math.round(FEE_TARGET_SHARE * 100)}% target`}
               value={cash.overFeeTarget}
@@ -968,7 +959,7 @@ export default function AdminDashboard() {
         </div>
 
         <Card>
-          <SectionTitle title="Agreed value over time" subtitle={`${PERIOD_LABELS[period.key]} · by sign-off date`} />
+          <SectionTitle title="Task Molly income over time" subtitle={`${PERIOD_LABELS[period.key]} · by sign-off date`} />
           {cash.jobs ? (
             <div className="h-[280px]">
               <ResponsiveContainer width="100%" height="100%">
@@ -980,11 +971,11 @@ export default function AdminDashboard() {
                     cursor={{ fill: 'rgba(45,49,66,0.05)' }}
                     contentStyle={{ borderRadius: 12, border: '1px solid #E5E7EB', fontSize: 12 }}
                     formatter={(value: any, _name: any, item: any) => [
-                      `${formatKES(Number(value))} · ${item?.payload?.jobs ?? 0} jobs · income ${formatKES(item?.payload?.commission ?? 0)}`,
-                      'Agreed value',
+                      `${formatKES(Number(value))} · ${item?.payload?.jobs ?? 0} jobs`,
+                      'Income',
                     ]}
                   />
-                  <Bar dataKey="gross" name="Agreed value" fill={INK} radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="income" name="Income" fill={INK} radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -995,17 +986,15 @@ export default function AdminDashboard() {
 
         <Card className="!p-0 overflow-hidden">
           <div className="p-5 md:p-6 pb-2">
-            <SectionTitle title="Value by category" subtitle="Ranked by agreed value of completed jobs" />
+            <SectionTitle title="Income by category" subtitle="Ranked by Task Molly income from completed jobs" />
           </div>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[720px] text-sm">
               <thead>
                 <tr className="text-left text-[11px] font-semibold text-rich-black/50 border-y border-warm-gray/60 bg-primary-bg/60">
                   <th className="px-5 py-2.5">Category</th>
-                  <th className="px-3 py-2.5 w-[28%]">Agreed value</th>
+                  <th className="px-3 py-2.5 w-[40%]">Income</th>
                   <th className="px-3 py-2.5 text-right">Jobs</th>
-                  <th className="px-3 py-2.5 text-right">Income</th>
-                  <th className="px-3 py-2.5 text-right">Average job</th>
                   <th className="px-5 py-2.5 text-right">Share</th>
                 </tr>
               </thead>
@@ -1016,15 +1005,13 @@ export default function AdminDashboard() {
                     <td className="px-3 py-3">
                       <div className="flex items-center gap-2">
                         <div className="flex-1 h-2 rounded-full bg-primary-bg overflow-hidden">
-                          <div className="h-full rounded-full" style={{ width: `${cash.gross ? (c.gross / cash.gross) * 100 : 0}%`, background: INK }} />
+                          <div className="h-full rounded-full" style={{ width: `${cash.income ? (c.income / cash.income) * 100 : 0}%`, background: INK }} />
                         </div>
-                        <span className="tabular-nums font-semibold text-rich-black whitespace-nowrap">{formatKES(c.gross)}</span>
+                        <span className="tabular-nums font-semibold text-rich-black whitespace-nowrap">{formatKES(c.income)}</span>
                       </div>
                     </td>
                     <td className="px-3 py-3 text-right tabular-nums text-rich-black/70">{c.jobs}</td>
-                    <td className="px-3 py-3 text-right tabular-nums text-rich-black/70">{formatKES(c.commission)}</td>
-                    <td className="px-3 py-3 text-right tabular-nums text-rich-black/70">{c.average === null ? '—' : formatKES(c.average)}</td>
-                    <td className="px-5 py-3 text-right tabular-nums text-rich-black">{cash.gross ? formatPercent(c.gross / cash.gross) : '—'}</td>
+                    <td className="px-5 py-3 text-right tabular-nums text-rich-black">{cash.income ? formatPercent(c.income / cash.income) : '—'}</td>
                   </tr>
                 ))}
               </tbody>

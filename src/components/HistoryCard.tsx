@@ -1,14 +1,14 @@
-import { RequestStatus, STATUS_LABELS, clientCost, toDate } from '../lib/serviceRequests';
+import { RequestStatus, STATUS_LABELS, chargeFor, toDate } from '../lib/serviceRequests';
 import { taskRef } from '../lib/taskRef';
 import { STATUS_STYLES } from './RequestCard';
 
 /**
  * A slim card for a client's finished task: status ribbon, task name and number, then when it
- * ended and what it cost in total (the pro's price plus the service charge).
+ * ended and Task Molly's service charge for it.
  */
 export default function HistoryCard({ request }: { request: any; key?: string }) {
   const status = request.status as RequestStatus;
-  const cost = clientCost(request);
+  const charge = chargeFor(request, 'client');
   const ref = taskRef(request);
   const ended = toDate(status === 'completed' ? request.completedAt : request.cancelledAt) || toDate(request.updatedAt);
 
@@ -35,7 +35,7 @@ export default function HistoryCard({ request }: { request: any; key?: string })
           <p className="text-[11px] text-rich-black/60">
             {STATUS_LABELS[status]} {ended ? ended.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : ''}
           </p>
-          <p className="shrink-0 text-sm font-black text-rich-black">{cost === null ? 'Price not recorded' : `KES ${cost.toLocaleString()}`}</p>
+          <p className="shrink-0 text-[11px] font-bold text-rich-black">{charge ? `Service charge KES ${charge}` : 'No charge'}</p>
         </div>
       </div>
     </div>

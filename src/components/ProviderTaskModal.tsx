@@ -3,7 +3,6 @@ import {
   X, 
   MapPin, 
   Clock, 
-  DollarSign, 
   Navigation, 
   FileText 
 } from 'lucide-react';
@@ -84,15 +83,6 @@ export default function TaskAcceptanceModal({
           <div>
             <h1 className="text-2xl md:text-3xl font-medium mb-4">{task.service}</h1>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="bg-primary-bg/50 p-4 rounded-2xl border border-warm-gray flex items-center gap-4">
-                <div className="w-10 h-10 bg-white rounded-xl flex items-center justify-center text-accent-gold shadow-sm">
-                  <DollarSign size={20} />
-                </div>
-                <div>
-                  <p className="text-[10px] uppercase tracking-widest text-rich-black/40 mb-0">Amount Offered</p>
-                  <p className="text-base font-bold mb-0">KES {task.price}</p>
-                </div>
-              </div>
               <div className="bg-primary-bg/50 p-4 rounded-2xl border border-warm-gray flex items-center gap-4">
                 <div className="w-10 h-10 bg-white rounded-xl flex items-center justify-center text-accent-gold shadow-sm">
                   <Navigation size={20} />

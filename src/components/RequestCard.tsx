@@ -1,7 +1,7 @@
 import { ReactNode, useState } from 'react';
 import { Briefcase, CalendarClock, Clock, Droplet, Hammer, MapPin, MessageSquare, Scissors, Shirt, Sparkles, Truck, Zap } from 'lucide-react';
 import { auth } from '../firebase';
-import { CLIENT_SERVICE_CHARGE_KES, RequestStatus, STATUS_LABELS, showsServiceCharge, getServiceCategory, providerTakeHome, quotedPrice, toDate } from '../lib/serviceRequests';
+import { CLIENT_SERVICE_CHARGE_KES, PROVIDER_FEE_KES, RequestStatus, STATUS_LABELS, showsServiceCharge, getServiceCategory, toDate } from '../lib/serviceRequests';
 import { chatRole } from '../lib/taskChat';
 import { taskRef } from '../lib/taskRef';
 import { isTailoring, tailoringSummary } from '../lib/tailoring';
@@ -31,8 +31,8 @@ const BADGE_STYLE = 'bg-[#EFEAE1] text-[#665A47] border-warm-gray';
 
 interface RequestCardProps {
   request: any;
-  /** Whose view this is: the client sees the job price, the provider also sees what they keep. */
-  priceField: 'clientPrice' | 'providerPrice';
+  /** Whose view this is: each side sees Task Molly's own charge to them, never the job price. */
+  side: 'client' | 'provider';
   /** Overrides the status badge text, e.g. "No pro found". */
   badge?: string;
   /** One-line explanation of where the request stands and what happens next. */
@@ -53,23 +53,11 @@ interface RequestCardProps {
   key?: string;
 }
 
-export default function RequestCard({ request, priceField, badge, note, children, fill, layout = 'standard', ribbonDetail }: RequestCardProps) {
+export default function RequestCard({ request, side, badge, note, children, fill, layout = 'standard', ribbonDetail }: RequestCardProps) {
   const category = request.serviceCategory || getServiceCategory(request.serviceType);
   const Icon = CATEGORY_ICONS[category] || Briefcase;
   const status = (request.status || 'pending') as RequestStatus;
   const posted = toDate(request.createdAt);
-  // Open requests show the client's budget as a guide; once a provider accepts, their price.
-  const quoted = quotedPrice(request);
-  const budget = Number(request.budget) > 0 ? Number(request.budget) : null;
-  const kes = (n: number) => `KES ${n.toLocaleString()}`;
-  const priceText =
-    quoted !== null
-      ? priceField === 'providerPrice'
-        ? `${kes(quoted)} · you keep ${kes(providerTakeHome(request) ?? quoted)}`
-        : kes(quoted)
-      : budget !== null
-        ? `${priceField === 'providerPrice' ? 'Client budget' : 'Your budget'} ${kes(budget)}`
-        : 'No budget given';
   const ref = taskRef(request);
   const tailoring = isTailoring(request) ? tailoringSummary(request) : [];
 
@@ -106,6 +94,13 @@ export default function RequestCard({ request, priceField, badge, note, children
           <Shirt size={11} className="text-accent-gold" /> {line}
         </span>
       ))}
+    </div>
+  );
+
+  const charge = showsServiceCharge(request) && (
+    <div data-testid="service-charge" className="flex items-center justify-between text-[11px] px-3 py-2 rounded-xl bg-accent-gold/10 border border-accent-gold/25">
+      <span className="font-semibold text-rich-black/70">Task Molly {side === 'client' ? 'service charge' : 'platform fee'}</span>
+      <span className="font-black text-rich-black">KES {side === 'client' ? CLIENT_SERVICE_CHARGE_KES : PROVIDER_FEE_KES}</span>
     </div>
   );
 
@@ -168,19 +163,20 @@ export default function RequestCard({ request, priceField, badge, note, children
 
           {/* Service charge sits just above the buttons */}
           <div className="flex flex-col gap-2 shrink-0">
-            {priceField === 'clientPrice' && showsServiceCharge(request) && (
-              <div data-testid="service-charge" className="flex items-center justify-between text-[11px] px-3 py-2 rounded-xl bg-accent-gold/10 border border-accent-gold/25">
-                <span className="font-semibold text-rich-black/70">Task Molly service charge</span>
-                <span className="font-black text-rich-black">KES {CLIENT_SERVICE_CHARGE_KES}</span>
-              </div>
-            )}
+            {charge}
             {underWay ? (
               <div className="grid gap-2">
                 {children}
                 {role && messageButton}
               </div>
             ) : (
-              children && <div className="flex flex-wrap gap-2">{children}</div>
+              // Once a pro has accepted, the client can message them to agree the price before confirming.
+              (children || role) && (
+                <div className="flex flex-wrap gap-2">
+                  {children}
+                  {role && messageButton}
+                </div>
+              )
             )}
           </div>
         </div>
@@ -224,16 +220,10 @@ export default function RequestCard({ request, priceField, badge, note, children
           <Clock size={12} className="text-accent-gold shrink-0" />
           <span className="truncate">{request.scheduledTime || request.urgency || 'ASAP'}</span>
         </div>
-        <div className={quoted !== null ? 'font-black text-rich-black' : 'font-semibold text-rich-black/70'}>{priceText}</div>
-        <div className="text-right text-rich-black/40">{posted ? `Posted ${posted.toLocaleDateString()}` : 'Posting…'}</div>
+        <div className="col-span-2 text-rich-black/40">{posted ? `Posted ${posted.toLocaleDateString()}` : 'Posting…'}</div>
       </div>
 
-      {priceField === 'clientPrice' && showsServiceCharge(request) && (
-        <div data-testid="service-charge" className="flex items-center justify-between text-[11px] px-3 py-2 rounded-xl bg-accent-gold/10 border border-accent-gold/25">
-          <span className="font-semibold text-rich-black/70">Task Molly service charge</span>
-          <span className="font-black text-rich-black">KES {CLIENT_SERVICE_CHARGE_KES}</span>
-        </div>
-      )}
+      {charge}
 
       {tailoringChips}
 

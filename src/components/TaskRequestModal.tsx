@@ -203,9 +203,7 @@ export default function TaskRequestModal({
         handover,
       }),
       ...journeyFields(selectedService.id, preferences, premium ? premiumMonths : null),
-      // Re-edit keeps what the form doesn't ask for: a guide budget, and the request's own name
-      // (e.g. a concierge request) unless they changed the task.
-      ...(editing && Number(editing.request.budget) > 0 ? { budget: Number(editing.request.budget) } : {}),
+      // Re-edit keeps the request's own name (e.g. a concierge request) unless they changed the task.
       ...(editing && selectedService.id !== 'other' && selectedService.id === saved?.service.id
         ? { title: editing.request.serviceType, serviceType: editing.request.serviceType }
         : {}),

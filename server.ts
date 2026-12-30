@@ -207,7 +207,7 @@ async function startServer() {
 
   // Create Service Request and Notify Taskers
   app.post("/api/service-request", async (req, res) => {
-    const { clientId, serviceType, description, urgency, location, budget, initialQuote, deadline, syncId } = req.body;
+    const { clientId, serviceType, description, urgency, location, deadline, syncId } = req.body;
     console.log(`--------------------------------------------------`);
     console.log(`[API] SERVICE REQUEST CREATION ATTEMPT`);
     console.log(`- Raw Client ID: "${clientId}"`);
@@ -234,19 +234,6 @@ async function startServer() {
         }
       }
       console.log(`[API] Processing request data for Client: ${clientId}...`);
-      const parseNum = (val: any) => {
-        if (typeof val === 'number') return isNaN(val) ? 0 : val;
-        if (typeof val === 'string') {
-          const n = Number(val.replace(/[^0-9.]/g, ''));
-          return isNaN(n) ? 0 : n;
-        }
-        return 0;
-      };
-
-      const budgetNum = parseNum(budget);
-      const initialQuoteNum = parseNum(initialQuote);
-
-
       const requestData = {
         clientId,
         serviceType,
@@ -254,9 +241,6 @@ async function startServer() {
         urgency: urgency || "standard",
         location: location || "Nairobi, KE",
         deadline: deadline || "flexible",
-        initialQuote: initialQuoteNum,
-        // A guide only: the provider who accepts sets the price (clientPrice).
-        budget: budgetNum || initialQuoteNum,
         status: 'pending',
         syncId: syncId || null,
         createdAt: FieldValue.serverTimestamp(),

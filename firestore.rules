@@ -223,8 +223,11 @@ service cloud.firestore {
       function fromTo(from, to) { return existing().status == from && incoming().status == to; }
       function stampedNow(field) { return incoming()[field] == request.time; }
       function isAssignedProvider() { return existing().get('providerId', '') == request.auth.uid; }
-      // The provider sets the job price when they accept: whole shillings, at most KES 1,000,000.
-      function isValidQuote(data) { return data.clientPrice is int && data.clientPrice > 0 && data.clientPrice <= 1000000; }
+      // The app no longer sends a job price: the client and the provider agree it between themselves.
+      // One is still allowed on accept so phones running the previous version keep working.
+      function noPriceOrOldQuote(data) {
+        return !('clientPrice' in data) || (data.clientPrice is int && data.clientPrice > 0 && data.clientPrice <= 1000000);
+      }
       // Sending a request back to providers drops the departing provider's price, if it touches it at all.
       function dropsPriceIfChanged() {
         return (!changed().hasAny(['clientPrice']) || !('clientPrice' in incoming())) &&
@@ -281,7 +284,7 @@ service cloud.firestore {
             incoming().providerId == request.auth.uid &&
             incoming().providerName is string && incoming().providerName.size() <= 100 &&
             changed().hasOnly(['status', 'providerId', 'providerName', 'acceptedAt', 'clientPrice', 'providerPrice', 'readyBy', 'updatedAt']) &&
-            isValidQuote(incoming()) && !('providerPrice' in incoming()) &&
+            noPriceOrOldQuote(incoming()) && !('providerPrice' in incoming()) &&
             // Tailoring needs the date the garments will be ready; other services don't take one.
             (isTailoringRequest(existing()) ? isDate(incoming().get('readyBy', '')) : !('readyBy' in incoming())) &&
             stampedNow('acceptedAt')) ||

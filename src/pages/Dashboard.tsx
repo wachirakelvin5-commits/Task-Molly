@@ -16,7 +16,7 @@ import HeroVideo from '../components/HeroVideo';
 import { collection, query, where, onSnapshot, orderBy } from 'firebase/firestore';
 import { toast } from 'sonner';
 import { getPendingRequest, finalizePendingRequest as syncPendingRequestService } from '../lib/pendingRequestService';
-import { cancelRequest } from '../lib/serviceRequests';
+import { CLIENT_SERVICE_CHARGE_KES, cancelRequest } from '../lib/serviceRequests';
 
 const QUICK_SERVICES = [
   { id: 'electrical', label: 'Electrical', icon: Zap },
@@ -187,7 +187,6 @@ export default function Dashboard({ user }: DashboardProps) {
           status: data.status,
           ...data,
           service: data.serviceType || data.service || 'General Service',
-          price: data.clientPrice || data.budget || 0,
           date: createdAt.toLocaleDateString(),
           createdAt: createdAt,
           isExpired
@@ -205,7 +204,6 @@ export default function Dashboard({ user }: DashboardProps) {
               status: lj.status || 'pending',
               ...lj,
               service: lj.serviceType || lj.service || 'General Service',
-              price: lj.clientPrice || lj.budget || 0,
               date: lj.date || new Date().toLocaleDateString(),
               createdAt: new Date(lj.createdAt || Date.now()),
               isExpired: false
@@ -345,13 +343,13 @@ export default function Dashboard({ user }: DashboardProps) {
               </div>
             </div>
             
-            {/* Price & Primary Action */}
+            {/* Service charge & Primary Action */}
             <div className="flex items-center justify-between lg:justify-end gap-4 md:gap-6 border-t lg:border-t-0 border-warm-gray/30 pt-4 lg:pt-0">
               <div className="text-left lg:text-right">
-                <p className="text-[9px] uppercase font-bold tracking-widest text-rich-black/30 mb-0.5 md:mb-1">Quote Estimate</p>
+                <p className="text-[9px] uppercase font-bold tracking-widest text-rich-black/30 mb-0.5 md:mb-1">Service charge</p>
                 <div className="flex items-baseline gap-1 lg:justify-end">
                   <span className="text-[10px] md:text-xs font-bold text-rich-black/40">KES</span>
-                  <span className="text-xl md:text-3xl font-bold text-rich-black tabular-nums">{job.price?.toLocaleString()}</span>
+                  <span className="text-xl md:text-3xl font-bold text-rich-black tabular-nums">{CLIENT_SERVICE_CHARGE_KES}</span>
                 </div>
               </div>
               <div className="flex items-center gap-3">

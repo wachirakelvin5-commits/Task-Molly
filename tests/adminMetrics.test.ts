@@ -33,9 +33,6 @@ function req(data: Record<string, any>): AdminRequest {
     clientId: 'client1',
     serviceType: 'Blocked Drain & Toilet Unclogging',
     serviceCategory: 'Plumbing & Water',
-    budget: 2000,
-    clientPrice: 2000,
-    providerPrice: 1700,
     status: 'pending',
     createdAt: ago(HOUR),
     postedAt: ago(HOUR),
@@ -44,18 +41,17 @@ function req(data: Record<string, any>): AdminRequest {
 }
 
 describe('normalizeRequest', () => {
-  test('income is the difference from a stored providerPrice plus the KES 45 service charge', () => {
-    const r = req({});
-    assert.equal(r.price, 2000);
-    assert.equal(r.payout, 1700);
-    assert.equal(r.commission, 345);
+  test('income is KES 45 + KES 50 once completed, whatever price an old request stored', () => {
+    const r = req({ status: 'completed', budget: 3000, clientPrice: 2000, providerPrice: 1700 });
+    assert.equal(r.clientCharge, 45);
+    assert.equal(r.providerFee, 50);
+    assert.equal(r.income, 95);
+    assert.equal(req({}).income, 0);
   });
 
-  test('uses the flat fees (KES 50 + KES 45) and the budget when prices are missing', () => {
-    const r = req({ clientPrice: undefined, providerPrice: undefined, budget: '3,000' });
-    assert.equal(r.price, 3000);
-    assert.equal(r.payout, 2950);
-    assert.equal(r.commission, 95);
+  test('exports carry no job price', () => {
+    const [row] = exportRows([req({ clientPrice: 7777, budget: 7777, providerPrice: 7777 })], NOW.getTime());
+    assert.equal(Object.values(row).some((v) => String(v).includes('7777')), false);
   });
 
   test('derives a category from the service name when it is missing', () => {
@@ -89,7 +85,7 @@ describe('liveSummary', () => {
     req({ postedAt: ago(2 * HOUR) }),
     req({ postedAt: ago(5 * HOUR) }),
     req({ status: 'accepted', acceptedAt: ago(10 * MIN) }),
-    req({ status: 'in-progress', startedAt: ago(HOUR), clientPrice: 5000 }),
+    req({ status: 'in-progress', startedAt: ago(HOUR) }),
     req({ status: 'awaiting-confirmation', providerCompletedAt: ago(HOUR), issueReportedAt: ago(5 * MIN) }),
     req({ status: 'completed', completedAt: ago(DAY) }),
     req({ status: 'cancelled', cancelledAt: ago(DAY) }),
@@ -110,8 +106,8 @@ describe('liveSummary', () => {
     assert.deepEqual(s.rows.slice(0, 2).map((r) => r.stage), ['issue', 'expired']);
   });
 
-  test('tracks value in flight and the oldest open request', () => {
-    assert.equal(s.valueInFlight, 5000 + 2000);
+  test('tracks charges in flight and the oldest open request', () => {
+    assert.equal(s.chargesInFlight, 2 * 95);
     assert.equal(s.oldestOpenMs, 2 * HOUR);
   });
 
@@ -169,34 +165,34 @@ describe('performance', () => {
 
 describe('money', () => {
   const rows = [
-    req({ status: 'completed', completedAt: ago(DAY), clientPrice: 4000, providerPrice: 3400 }),
-    req({ status: 'completed', completedAt: ago(2 * DAY), serviceCategory: 'Electrical & Solar', clientPrice: 10000, providerPrice: 8500 }),
-    req({ status: 'in-progress', clientPrice: 9999 }),
-    req({ status: 'completed', completedAt: ago(40 * DAY), clientPrice: 1000 }),
+    req({ status: 'completed', completedAt: ago(DAY), clientPrice: 4000 }),
+    req({ status: 'completed', completedAt: ago(2 * DAY), serviceCategory: 'Electrical & Solar' }),
+    req({ status: 'completed', completedAt: ago(3 * DAY), serviceCategory: 'Electrical & Solar' }),
+    req({ status: 'in-progress' }),
+    req({ status: 'completed', completedAt: ago(40 * DAY) }),
   ];
 
-  test('sums agreed value, commission and payouts of signed-off jobs in the period', () => {
+  test('sums the charges on signed-off jobs in the period', () => {
     const m = money(rows, makePeriod('30d', NOW));
-    assert.equal(m.jobs, 2);
-    assert.equal(m.gross, 14000);
-    assert.equal(m.commission, 645 + 1545);
-    assert.equal(m.payouts, 3400 + 8500);
-    assert.equal(m.average, 7000);
+    assert.equal(m.jobs, 3);
+    assert.equal(m.clientCharges, 3 * 45);
+    assert.equal(m.providerFees, 3 * 50);
+    assert.equal(m.income, 3 * 95);
     assert.equal(m.byCategory[0].category, 'Electrical & Solar');
   });
 
   test('all time includes older jobs and buckets by week', () => {
     const m = money(rows, makePeriod('all', NOW));
-    assert.equal(m.jobs, 3);
+    assert.equal(m.jobs, 4);
     assert.ok(m.trend[0].label.startsWith('Wk of'));
-    assert.equal(m.trend.reduce((s, t) => s + t.gross, 0), 15000);
+    assert.equal(m.trend.reduce((s, t) => s + t.income, 0), 4 * 95);
   });
 });
 
 describe('todaySummary', () => {
   test('counts only today for money, completed and cancelled, and right now for active jobs', () => {
     const rs = [
-      req({ status: 'completed', completedAt: ago(2 * HOUR) }), // today: 2000, income 345
+      req({ status: 'completed', completedAt: ago(2 * HOUR) }), // today: income 95
       req({ status: 'completed', completedAt: ago(DAY) }), // yesterday: not counted
       req({ status: 'cancelled', cancelledAt: ago(HOUR) }),
       req({ status: 'cancelled', cancelledAt: ago(2 * DAY) }),
@@ -206,8 +202,7 @@ describe('todaySummary', () => {
       req({ status: 'pending' }),
     ];
     const t = todaySummary(rs, NOW.getTime());
-    assert.equal(t.gross, 2000);
-    assert.equal(t.commission, 345);
+    assert.equal(t.income, 95);
     assert.equal(t.completed, 1);
     assert.equal(t.cancelled, 1);
     assert.equal(t.assigned, 1);
@@ -247,38 +242,33 @@ describe('helpers', () => {
 });
 
 describe('M-Pesa fees against income', () => {
-  const done = (price: number, fees: Record<string, any> = {}) =>
-    req({ status: 'completed', budget: price, clientPrice: price, providerPrice: price * 0.85, completedAt: NOW, ...fees });
+  const done = (fees: Record<string, any> = {}) => req({ status: 'completed', completedAt: NOW, ...fees });
 
   test('fees come off the income, per task', () => {
-    const r = done(2000, { collectionFeeKes: 11, payoutFeeKes: 20 });
-    assert.equal(r.commission, 345);
-    assert.equal(r.collectionFee, 11);
-    assert.equal(r.payoutFee, 20);
-    assert.equal(r.mpesaFees, 31);
-    assert.equal(r.netCommission, 314);
+    const r = done({ collectionFeeKes: 2 });
+    assert.equal(r.collectionFee, 2);
+    assert.equal(r.mpesaFees, 2);
+    assert.equal(r.netIncome, 93);
   });
 
   test('unrecorded fees stay null, not zero', () => {
-    const r = done(2000, { collectionFeeKes: null });
+    const r = done({ collectionFeeKes: null });
     assert.equal(r.collectionFee, null);
-    assert.equal(r.payoutFee, null);
     assert.equal(r.mpesaFees, 0);
-    assert.equal(r.collectionFee === 0, false);
-    assert.equal(done(2000, { collectionFeeKes: 0 }).collectionFee, 0);
+    assert.equal(done({ collectionFeeKes: 0 }).collectionFee, 0);
   });
 
   test('money() counts jobs over target, losing money, and missing fees', () => {
     const rows = [
-      done(2000, { collectionFeeKes: 11, payoutFeeKes: 15 }), // 26 of 345 = 7.5%: fine
-      done(2000, { collectionFeeKes: 11, payoutFeeKes: 108 }), // 119 of 345: over target
-      done(500, { collectionFeeKes: 3, payoutFeeKes: 130 }), // 133 of 120: lost money
-      done(1000), // nothing recorded yet
+      done({ collectionFeeKes: 2 }), // 2 of 95: fine
+      done({ collectionFeeKes: 20 }), // over the 10% target
+      done({ collectionFeeKes: 100 }), // lost money
+      done(), // nothing recorded yet
     ];
     const m = money(rows, makePeriod('30d', NOW));
-    assert.equal(m.commission, 345 + 345 + 120 + 195);
-    assert.equal(m.mpesaFees, 26 + 119 + 133);
-    assert.equal(m.netCommission, m.commission - m.mpesaFees);
+    assert.equal(m.income, 4 * 95);
+    assert.equal(m.mpesaFees, 122);
+    assert.equal(m.netIncome, m.income - m.mpesaFees);
     assert.equal(m.overFeeTarget, 2);
     assert.equal(m.lossMaking, 1);
     assert.equal(m.missingFees, 1);

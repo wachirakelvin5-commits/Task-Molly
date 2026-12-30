@@ -5,6 +5,7 @@
 >   the job price.
 > - Task Molly sends two STK prompts after a completed job: **KES 45** to the client and **KES 50**
 >   to the provider (`CLIENT_SERVICE_CHARGE_KES` and `PROVIDER_FEE_KES` in `src/lib/requestModel.ts`).
+> - The app never asks for, stores or shows the job price. Reports track only these two charges.
 > - There are no B2C payouts, so payout fees no longer apply. The only M-Pesa cost is collecting
 >   the two fees.
 > - No VAT is charged until Task Molly is VAT-registered.

@@ -17,7 +17,7 @@ import { buildHistoryPdf } from '../lib/historyPdf';
 import { getPendingRequest, finalizePendingRequest as syncPendingRequestService } from '../lib/pendingRequestService';
 import {
   cancelRequest,
-  clientCost,
+  chargeFor,
   confirmCompletion,
   confirmHandover,
   confirmProvider,
@@ -163,20 +163,20 @@ export default function ClientTasks({ user }: ClientTasksProps) {
       return;
     }
     try {
-      const total = completedRequests.reduce((sum, r) => sum + (clientCost(r) ?? 0), 0);
+      const total = completedRequests.reduce((sum, r) => sum + chargeFor(r, 'client'), 0);
       const pdf = buildHistoryPdf({
         title: 'Task Molly – Task History',
         name: user.displayName || 'Client',
-        columns: ['Date', 'Service', 'Pro', 'Location', 'Amount (KES)', 'Status'],
+        columns: ['Date', 'Service', 'Pro', 'Location', 'Service charge (KES)', 'Status'],
         rows: rows.map(r => [
           toDate(r.completedAt || r.cancelledAt || r.createdAt)?.toLocaleDateString() || '',
           r.serviceType,
           r.providerName || '—',
           r.location || '',
-          clientCost(r)?.toLocaleString() ?? '—',
+          r.status === 'completed' ? String(chargeFor(r, 'client')) : '—',
           r.status === 'completed' ? 'Completed' : 'Cancelled',
         ]),
-        total: `Completed jobs total: KES ${total.toLocaleString()}`,
+        total: `Task Molly service charges: KES ${total.toLocaleString()}`,
       });
       pdf.save('Task-Molly_Task_History.pdf');
     } catch (err) {
@@ -201,7 +201,7 @@ export default function ClientTasks({ user }: ClientTasksProps) {
         // Pros stop seeing a request after 3 hours (REQUEST_EXPIRY_MS).
         const noProFound = isRequestExpired(request, now);
         return (
-          <RequestCard fill layout="new" key={request.id} request={request} priceField="clientPrice" badge={noProFound ? 'No pro found' : undefined}>
+          <RequestCard fill layout="new" key={request.id} request={request} side="client" badge={noProFound ? 'No pro found' : undefined}>
             {noProFound
               ? <CardButton variant="primary" disabled={busy} onClick={() => handleRepost(request)}>Repost</CardButton>
               : <CardButton variant="primary" disabled={busy} onClick={() => handleEdit(request)}>Re-edit</CardButton>}
@@ -211,7 +211,7 @@ export default function ClientTasks({ user }: ClientTasksProps) {
       }
       case 'accepted':
         return (
-          <RequestCard fill layout="new" key={request.id} request={request} priceField="clientPrice">
+          <RequestCard fill layout="new" key={request.id} request={request} side="client">
             <CardButton variant="primary" disabled={busy} onClick={() => runAction(request.id, () => confirmProvider(request.id), `${pro} confirmed – moved to Ongoing`)}>
               Confirm {pro}
             </CardButton>
@@ -223,13 +223,13 @@ export default function ClientTasks({ user }: ClientTasksProps) {
       // Ongoing: the same card as New tasks, with each button on its own row above "Message <pro's name>".
       case 'assigned':
         return (
-          <RequestCard fill layout="new" key={request.id} request={request} priceField="clientPrice">
+          <RequestCard fill layout="new" key={request.id} request={request} side="client">
             <CardButton variant="danger" disabled={busy} onClick={() => handleCancel(request)}>Cancel request</CardButton>
           </RequestCard>
         );
       case 'in-progress':
         return (
-          <RequestCard fill layout="new" key={request.id} request={request} priceField="clientPrice">
+          <RequestCard fill layout="new" key={request.id} request={request} side="client">
             {isTailoring(request) && !request.handoverConfirmedAt && (
               <CardButton variant="primary" disabled={busy} onClick={() => runAction(request.id, () => confirmHandover(request.id), 'Thanks – handover confirmed')}>
                 I handed the garments over
@@ -239,7 +239,7 @@ export default function ClientTasks({ user }: ClientTasksProps) {
         );
       case 'awaiting-confirmation':
         return (
-          <RequestCard fill layout="new" key={request.id} request={request} priceField="clientPrice"
+          <RequestCard fill layout="new" key={request.id} request={request} side="client"
             badge={request.issueReportedAt ? 'Issue reported' : undefined}>
             <CardButton variant="primary" disabled={busy} onClick={() => runAction(request.id, () => confirmCompletion(request.id), 'Job signed off – thank you!')}>
               {isTailoring(request) ? "I have them back – sign off" : 'Confirm completion'}
