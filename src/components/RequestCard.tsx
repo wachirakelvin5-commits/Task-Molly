@@ -6,6 +6,7 @@ import { chatRole } from '../lib/taskChat';
 import { taskRef } from '../lib/taskRef';
 import { isTailoring, tailoringSummary } from '../lib/tailoring';
 import { useRequestContact } from '../hooks/useRequestContact';
+import ClientContactLine from './ClientContactLine';
 import { TaskChatModal } from './TaskChat';
 
 const CATEGORY_ICONS: Record<string, typeof Briefcase> = {
@@ -107,8 +108,9 @@ export default function RequestCard({ request, side, badge, note, children, fill
   if (layout === 'new') {
     const underWay = ['assigned', 'in-progress', 'awaiting-confirmation'].includes(status);
     // New tasks say "Waiting for a pro" also once a pro has accepted; the buttons then name them.
-    const ribbonStatus = status === 'accepted' ? 'pending' : status;
-    const statusText = badge || STATUS_LABELS[ribbonStatus] || status;
+    // The pro who accepted is the one waiting, so their card says so.
+    const ribbonStatus = status === 'accepted' && side === 'client' ? 'pending' : status;
+    const statusText = badge || (status === 'accepted' && side === 'provider' ? 'Waiting for the client' : STATUS_LABELS[ribbonStatus]) || status;
     return (
       <div
         data-testid="request-card"
@@ -148,9 +150,10 @@ export default function RequestCard({ request, side, badge, note, children, fill
               <CalendarClock size={14} className="text-accent-gold shrink-0" aria-label="Scheduled for" />
               <span className="truncate">{request.scheduledTime || request.urgency || 'Time not set'}</span>
             </div>
+            {side === 'provider' && <ClientContactLine contact={contact} />}
           </div>
 
-          {underWay && tailoringChips}
+          {(underWay || side === 'provider') && tailoringChips}
 
           {/* The description box takes the free space, even when the description is short. Under way it
               can shrink further, so the extra rows of buttons still fit on a small phone. */}

@@ -250,7 +250,7 @@ export default function ClientTasks({ user }: ClientTasksProps) {
           </RequestCard>
         );
       default:
-        return <HistoryCard key={request.id} request={request} />;
+        return <HistoryCard key={request.id} request={request} side="client" />;
     }
   };
 
