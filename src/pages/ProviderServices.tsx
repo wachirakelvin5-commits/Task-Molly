@@ -355,7 +355,7 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
         </div>
 
         {/* Footer: Back bottom left, My Services bottom right (download History between them on the History tab) */}
-        <div className="flex items-center justify-between gap-2 px-4 sm:px-5 pt-1 pb-3 bg-white shrink-0">
+        <div className="flex items-center justify-between gap-2 max-[359px]:gap-1 px-4 max-[359px]:px-2 sm:px-5 pt-1 pb-3 bg-white shrink-0">
           <button
             onClick={goBack}
             className="inline-flex items-center gap-1.5 text-xs font-bold text-rich-black/70 hover:text-accent-gold transition-colors py-1.5 px-3 rounded-xl bg-neutral-100 hover:bg-neutral-200 cursor-pointer shrink-0"
@@ -368,7 +368,7 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
               onClick={handleDownloadHistory}
               aria-label="Download history"
               title="Download history"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-rich-black hover:bg-black text-white hover:text-accent-gold rounded-full text-[10px] font-bold uppercase tracking-wider shadow-md transition-all active:scale-95 cursor-pointer shrink-0"
+              className="inline-flex items-center gap-1.5 px-3 max-[359px]:px-2 py-1.5 bg-rich-black hover:bg-black text-white hover:text-accent-gold rounded-full text-[10px] font-bold uppercase tracking-wider shadow-md transition-all active:scale-95 cursor-pointer shrink-0"
             >
               <Download size={13} className="text-accent-gold" />
               <span>History</span>
@@ -376,7 +376,7 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
           )}
           <button
             onClick={() => navigate('/provider-my-services')}
-            className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wider font-extrabold px-2.5 py-1.5 rounded-full bg-accent-gold/15 text-accent-gold border border-accent-gold/30 hover:bg-accent-gold/25 cursor-pointer shrink-0"
+            className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wider font-extrabold px-2.5 max-[359px]:px-2 py-1.5 rounded-full bg-accent-gold/15 text-accent-gold border border-accent-gold/30 hover:bg-accent-gold/25 cursor-pointer shrink-0"
           >
             <Sparkles size={12} />
             <span>My Services</span>
