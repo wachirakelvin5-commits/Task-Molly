@@ -76,3 +76,7 @@ test('list-style services get their own first box', () => {
   assert.equal(findService('errand_runner')!.descriptionPrompt, 'List your errands');
   assert.equal(findService('indoor_cleaning')!.descriptionPrompt, undefined);
 });
+
+test('grocery and errand requests always need their list', () => {
+  assert.deepEqual(REQUEST_SERVICES.filter((s) => s.listRequired).map((s) => s.id), ['errand_runner', 'grocery_shopping']);
+});
