@@ -251,7 +251,7 @@ service cloud.firestore {
           // Cancel before work starts
           (existing().status in ['pending', 'accepted', 'assigned'] && incoming().status == 'cancelled' &&
             changed().hasOnly(['status', 'cancelledAt', 'updatedAt']) && stampedNow('cancelledAt')) ||
-          // Confirm the pro who accepted
+          // Confirm the pro who accepted (requests from older versions of the app)
           (fromTo('accepted', 'assigned') &&
             changed().hasOnly(['status', 'confirmedAt', 'updatedAt']) && stampedNow('confirmedAt')) ||
           // Reject the pro who accepted: reopen and never offer it to them again
@@ -276,8 +276,9 @@ service cloud.firestore {
 
       function providerTransition() {
         return
-          // Accept an open request in one of the provider's categories
-          (fromTo('pending', 'accepted') && isOpen(existing()) && isTasker() &&
+          // Accept an open request in one of the provider's categories: the job is theirs at once.
+          // Older versions of the app save 'accepted' and wait for the client to confirm.
+          ((fromTo('pending', 'assigned') || fromTo('pending', 'accepted')) && isOpen(existing()) && isTasker() &&
             existing().clientId != request.auth.uid &&
             !(request.auth.uid in existing().get('rejectedProviderIds', [])) &&
             existing().get('serviceCategory', '') in callerProfile().get('services', []) &&
@@ -288,10 +289,11 @@ service cloud.firestore {
             // Tailoring needs the date the garments will be ready; other services don't take one.
             (isTailoringRequest(existing()) ? isDate(incoming().get('readyBy', '')) : !('readyBy' in incoming())) &&
             stampedNow('acceptedAt')) ||
-          // Withdraw before the client confirms
-          (fromTo('accepted', 'pending') && isAssignedProvider() &&
-            changed().hasOnly(['status', 'providerId', 'providerName', 'acceptedAt', 'clientPrice', 'providerPrice', 'readyBy', 'updatedAt']) &&
-            !('providerId' in incoming()) && dropsPriceIfChanged() && !('readyBy' in incoming())) ||
+          // Withdraw before starting: offered to providers again, for a fresh 3 hours
+          ((fromTo('assigned', 'pending') || fromTo('accepted', 'pending')) && isAssignedProvider() &&
+            changed().hasOnly(['status', 'providerId', 'providerName', 'acceptedAt', 'confirmedAt', 'postedAt', 'clientPrice', 'providerPrice', 'readyBy', 'updatedAt']) &&
+            (!changed().hasAny(['postedAt']) || stampedNow('postedAt')) &&
+            !('providerId' in incoming()) && !('confirmedAt' in incoming()) && dropsPriceIfChanged() && !('readyBy' in incoming())) ||
           // Start the job
           (fromTo('assigned', 'in-progress') && isAssignedProvider() &&
             changed().hasOnly(['status', 'startedAt', 'updatedAt']) && stampedNow('startedAt')) ||
@@ -335,8 +337,8 @@ service cloud.firestore {
         (isSignedIn() && existing().clientId == request.auth.uid && existing().status in ['pending', 'cancelled']);
 
       // The client's phone number, exact address and GPS point (src/lib/requestContact.ts), one record per
-      // request, saved together with it. Only the client, the admins and the provider the client
-      // confirmed can read it, and that provider only until the job is signed off.
+      // request, saved together with it. Only the client, the admins and the provider who
+      // took the request can read it, and that provider only until the job is signed off.
       match /private/{recordId} {
         function task() {
           return get(/databases/$(database)/documents/serviceRequests/$(requestId)).data;

@@ -51,7 +51,7 @@ export default function MoveContactsNotice({ requests }: { requests: { id: strin
       <LockKeyhole size={20} className="text-amber-700 shrink-0" />
       <p className="flex-1 text-sm text-rich-black/80">
         <b className="text-rich-black">{requests.length} older {requests.length === 1 ? 'request still has' : 'requests still have'} the client's phone number or exact address on it.</b>{' '}
-        Make them private so only the client, their confirmed provider and admins can see them.
+        Make them private so only the client, their provider and admins can see them.
       </p>
       <button
         onClick={move}

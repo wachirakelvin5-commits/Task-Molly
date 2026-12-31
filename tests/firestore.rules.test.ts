@@ -425,7 +425,58 @@ describe('provider acceptance', () => {
   });
 });
 
-describe('client confirmation of the provider', () => {
+describe('accepting takes the job at once, without the client confirming', () => {
+  const CONTACT = `${REQ}/private/contact`;
+  const take = (uid: string, over: Record<string, any> = {}) => updateDoc(doc(db(uid), REQ), stamp({
+    status: 'assigned', providerId: uid, providerName: uid, acceptedAt: serverTimestamp(),
+    clientPrice: deleteField(), providerPrice: deleteField(), ...over,
+  }));
+  const withdraw = (uid: string, over: Record<string, any> = {}) => updateDoc(doc(db(uid), REQ), stamp({
+    status: 'pending', providerId: deleteField(), providerName: deleteField(), acceptedAt: deleteField(),
+    confirmedAt: deleteField(), readyBy: deleteField(), postedAt: serverTimestamp(), ...over,
+  }));
+  beforeEach(async () => {
+    await seed({});
+    await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), CONTACT), { clientPhone: '0712 345 678' }));
+  });
+
+  test('accept → start; only one provider gets it, and only an approved one', async () => {
+    await assertFails(take('carol'));
+    await assertFails(take('eve'));
+    await assertFails(take('bob', { providerId: 'dave' }));
+    await assertFails(take('bob', { confirmedAt: serverTimestamp() }));
+    await assertSucceeds(take('bob'));
+    await assertFails(take('dave'));
+    await assertSucceeds(updateDoc(doc(db('bob'), REQ), stamp({ status: 'in-progress', startedAt: serverTimestamp() })));
+  });
+
+  test('not an expired request', async () => {
+    await seed({ postedAt: Timestamp.fromMillis(Date.now() - 4 * 3600 * 1000) });
+    await assertFails(take('bob'));
+  });
+
+  test('withdrawing ends access to the contact details and lets someone else take the job, even hours later', async () => {
+    await assertSucceeds(take('bob'));
+    await assertSucceeds(getDoc(doc(db('bob'), CONTACT)));
+    await env.withSecurityRulesDisabled((ctx) => updateDoc(doc(ctx.firestore(), REQ), { postedAt: Timestamp.fromMillis(Date.now() - 9 * 3600 * 1000) }));
+    await assertFails(withdraw('dave'));
+    await assertFails(withdraw('bob', { postedAt: Timestamp.fromMillis(Date.now() + 9e7) }));
+    await assertSucceeds(withdraw('bob'));
+    await assertFails(getDoc(doc(db('bob'), CONTACT)));
+    await assertSucceeds(take('dave'));
+    await assertSucceeds(getDoc(doc(db('dave'), CONTACT)));
+  });
+
+  test('no withdrawing once work has started; the client can cancel until then', async () => {
+    await assertSucceeds(take('bob'));
+    await updateDoc(doc(db('bob'), REQ), stamp({ status: 'in-progress', startedAt: serverTimestamp() }));
+    await assertFails(withdraw('bob'));
+    await seed({ status: 'assigned', providerId: 'bob', providerName: 'bob' });
+    await assertSucceeds(updateDoc(doc(db('alice'), REQ), stamp({ status: 'cancelled', cancelledAt: serverTimestamp() })));
+  });
+});
+
+describe('client confirmation of the provider (requests accepted in older app versions)', () => {
   beforeEach(() => seed({ status: 'accepted', providerId: 'bob', providerName: 'bob', acceptedAt: Timestamp.now() }));
 
   test('the provider cannot confirm themselves', async () => {

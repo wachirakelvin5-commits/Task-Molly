@@ -272,7 +272,7 @@ export default function AdminTaskDetails({ requestId, onClose }: { requestId: st
                 <Row label="Posted" value={when(r.createdAt)} />
                 {r.postedAt && r.createdAt && r.postedAt.getTime() - r.createdAt.getTime() > 60 * 1000 && <Row label="Reposted" value={when(r.postedAt)} />}
                 <Row label="Pro accepted" value={when(r.acceptedAt)} />
-                <Row label="Client confirmed the pro" value={when(r.confirmedAt)} />
+                {r.confirmedAt && <Row label="Client confirmed the pro" value={when(r.confirmedAt)} />}
                 <Row label="Work started" value={when(r.startedAt)} />
                 <Row label="Pro marked it done" value={when(r.providerCompletedAt)} />
                 <Row label="Issue reported" value={when(r.issueReportedAt)} />

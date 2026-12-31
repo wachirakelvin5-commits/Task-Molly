@@ -133,7 +133,7 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
       toast.info('This request has expired. The client can post it again.');
       return;
     }
-    runAction(task.id, () => acceptRequest(task.id, { uid: user.uid, displayName: user.displayName }, readyBy), 'Accepted – waiting for the client to confirm you', 'active');
+    runAction(task.id, () => acceptRequest(task.id, { uid: user.uid, displayName: user.displayName }, readyBy), 'Accepted – the job is yours. Message the client to agree the details.', 'active');
   };
 
   const hideRequest = (requestId: string) => {
@@ -171,14 +171,22 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
 
   const renderJobCard = (job: any) => {
     const busy = busyId === job.id;
+    const withdrawButton = (
+      <CardButton
+        variant="danger"
+        disabled={busy}
+        onClick={() => window.confirm(`Withdraw from this ${job.serviceType} job? It goes back to other providers.`) &&
+          runAction(job.id, () => withdrawAcceptance(job.id), 'You withdrew from this job')}
+      >
+        Withdraw
+      </CardButton>
+    );
 
     switch (job.status) {
       case 'accepted':
         return (
           <RequestCard fill layout="new" key={job.id} request={job} side="provider">
-            <CardButton variant="danger" disabled={busy} onClick={() => runAction(job.id, () => withdrawAcceptance(job.id), 'You withdrew from this request')}>
-              Withdraw
-            </CardButton>
+            {withdrawButton}
           </RequestCard>
         );
       case 'assigned':
@@ -188,6 +196,7 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
               <CardButton variant="primary" disabled={busy} onClick={() => runAction(job.id, () => startJob(job.id), 'Garments received – the client will confirm the handover')}>
                 Garments received
               </CardButton>
+              {withdrawButton}
             </RequestCard>
           );
         }
@@ -196,6 +205,7 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
             <CardButton variant="primary" disabled={busy} onClick={() => runAction(job.id, () => startJob(job.id), 'Job started')}>
               Start job
             </CardButton>
+            {withdrawButton}
           </RequestCard>
         );
       case 'in-progress':
@@ -336,7 +346,7 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
               <span className={`px-1.5 rounded-full text-[10px] ${activeTab === tab.id ? 'bg-accent-gold text-white font-bold' : 'bg-warm-gray text-rich-black/60'}`}>
                 {tab.count}
               </span>
-              {/* A confirmed job is waiting for the pro to start it */}
+              {/* A job is waiting for the pro to start it */}
               {tab.id === 'active' && activeJobs.some(j => j.status === 'assigned') && (
                 <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-red-500 border-2 border-white" title="Needs your action" />
               )}

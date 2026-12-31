@@ -2,7 +2,7 @@ import { Navigation, Phone } from 'lucide-react';
 import type { RequestContact } from '../lib/requestContact';
 import { directionsUrl, isGpsPoint } from '../lib/gpsPoint';
 
-/** For the confirmed provider: one line to call the client and get directions to them. */
+/** For the provider who took the request: one line to call the client and get directions to them. */
 export default function ClientContactLine({ contact }: { contact: RequestContact | null }) {
   const hasPoint = isGpsPoint(contact?.gps);
   if (!contact?.clientPhone && !hasPoint) return null;

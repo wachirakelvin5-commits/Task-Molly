@@ -1,6 +1,6 @@
 // Keeps how to reach a client, and exactly where they live, off the request that every provider
 // can read. Those details live in serviceRequests/<id>/private/contact, which only the client, the
-// admins and the provider the client confirmed can read (firestore.rules). The request itself only
+// admins and the provider who took the request can read (firestore.rules). The request itself only
 // says the general area, such as "Kilimani, Nairobi".
 
 import { isGpsPoint, type GpsPoint } from './gpsPoint';
@@ -95,7 +95,7 @@ export function splitContact<T extends Record<string, any>>(request: T): { conta
   return { contact: Object.keys(contact).length > 0 ? contact : null, publicFields: publicFields as T };
 }
 
-/** The people `contact` is for, matching firestore.rules: the client, and the provider they confirmed until sign-off. */
+/** The people `contact` is for, matching firestore.rules: the client, and the provider who took the request until sign-off. */
 export function mayReadContact(request: Record<string, any>, uid: string): boolean {
   if (request.clientId === uid) return !['completed', 'cancelled'].includes(request.status);
   return request.providerId === uid && ['assigned', 'in-progress', 'awaiting-confirmation'].includes(request.status);

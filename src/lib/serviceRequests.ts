@@ -103,7 +103,8 @@ function update(requestId: string, fields: Record<string, any>) {
 // ---- Provider actions ----
 
 /**
- * The provider takes an open request; the client then confirms them. They agree the price between themselves.
+ * The provider takes an open request, and it is theirs straight away: nobody has to confirm them.
+ * They agree the price with the client between themselves.
  * Tailoring requests also need the date the garments will be ready (YYYY-MM-DD).
  */
 export function acceptRequest(
@@ -112,7 +113,7 @@ export function acceptRequest(
   readyBy?: string
 ) {
   return update(requestId, {
-    status: 'accepted',
+    status: 'assigned',
     providerId: provider.uid,
     providerName: (provider.displayName || 'Service Provider').slice(0, 100),
     acceptedAt: serverTimestamp(),
@@ -123,9 +124,12 @@ export function acceptRequest(
   });
 }
 
+/** The provider pulls out before starting. The request is offered to providers again, for a fresh 3 hours. */
 export function withdrawAcceptance(requestId: string) {
   return update(requestId, {
     status: 'pending',
+    postedAt: serverTimestamp(),
+    confirmedAt: deleteField(),
     providerId: deleteField(),
     providerName: deleteField(),
     acceptedAt: deleteField(),
@@ -151,6 +155,7 @@ export function bookFitting(requestId: string, fittingAt: string) {
 
 // ---- Client actions ----
 
+/** Only for requests accepted in an older version of the app, which waited for the client to confirm. */
 export function confirmProvider(requestId: string) {
   return update(requestId, { status: 'assigned', confirmedAt: serverTimestamp() });
 }

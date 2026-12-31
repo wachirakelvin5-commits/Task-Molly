@@ -6,9 +6,12 @@
 /**
  * Service request lifecycle (enforced by firestore.rules):
  *
- *   pending ──(provider accepts)──▶ accepted ──(client confirms)──▶ assigned
+ *   pending ──(provider accepts)──▶ assigned
  *      ▲                              │
- *      └──(client rejects / provider withdraws)
+ *      └──(provider withdraws before starting)
+ *
+ *   accepted: only from older versions of the app, where the client confirmed or turned down the
+ *   provider first (accepted ──▶ assigned, or back to pending).
  *
  *   assigned ──(provider starts)──▶ in-progress ──(provider marks done)──▶ awaiting-confirmation
  *   awaiting-confirmation ──(client signs off)──▶ completed
@@ -41,7 +44,7 @@ export const REQUEST_EXPIRY_MS = 3 * 60 * 60 * 1000;
 export const STATUS_LABELS: Record<RequestStatus, string> = {
   pending: 'Waiting for a pro',
   accepted: 'Pro found – confirm',
-  assigned: 'Pro confirmed',
+  assigned: 'Accepted',
   'in-progress': 'In progress',
   'awaiting-confirmation': 'Awaiting sign-off',
   completed: 'Completed',
