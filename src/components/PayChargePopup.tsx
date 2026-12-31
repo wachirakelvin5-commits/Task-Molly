@@ -3,7 +3,7 @@ import { toast } from 'sonner';
 import ServiceChargeDetails from './ServiceChargeDetails';
 import HelpOrLogOut from './HelpOrLogOut';
 import { submitChargeCode } from '../lib/chargePayments';
-import { amountFor, tidyMpesaCode, type Side, type UnpaidCharge } from '../lib/serviceCharge';
+import { amountFor, findMpesaCode, type Side, type UnpaidCharge } from '../lib/serviceCharge';
 
 /** Shown over everything until the person enters the M-Pesa code for this job's charge. It can't be closed. */
 export default function PayChargePopup({ charge, side, payerId, count }: {
@@ -17,15 +17,17 @@ export default function PayChargePopup({ charge, side, payerId, count }: {
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
+  const found = findMpesaCode(typed);
+  // A pasted message shrinks to its code at once, and nothing can be added after the 10 characters.
+  const keepCode = (text: string) => findMpesaCode(text) ?? (found && text.toUpperCase().startsWith(found) ? found : text);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    const code = tidyMpesaCode(typed);
-    if (!code) return setProblem('Enter the 10-character code at the start of your M-Pesa message.');
+    if (!found) return setProblem('We couldn’t find an M-Pesa code. Paste the whole message, or type its first 10 characters.');
     setBusy(true);
     setProblem('');
     try {
-      await submitChargeCode(code, charge.job.id, side, payerId);
+      await submitChargeCode(found, charge.job.id, side, payerId);
       toast.success('Thank you! We’ll check your payment code.');
     } catch (err) {
       console.error('Could not save the payment code:', err);
@@ -53,11 +55,11 @@ export default function PayChargePopup({ charge, side, payerId, count }: {
         )}
         <ServiceChargeDetails side={side} />
         <label className="flex flex-col gap-1 text-xs font-bold text-rich-black/70">
-          M-Pesa code from your payment message
+          Paste your M-Pesa message, or type the code
           <input
             value={typed}
-            onChange={(e) => setTyped(e.target.value)}
-            maxLength={14}
+            onChange={(e) => { setTyped(keepCode(e.target.value)); setProblem(''); }}
+            maxLength={1000}
             autoCapitalize="characters"
             autoComplete="off"
             spellCheck={false}
