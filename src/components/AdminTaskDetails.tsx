@@ -19,6 +19,7 @@ import { directionsUrl, isGpsPoint } from '../lib/gpsPoint';
 import { CONTACT_PATH, RequestContact, splitContact } from '../lib/requestContact';
 import { toDate } from '../lib/requestModel';
 import { CHARGE_PAYMENTS } from '../lib/chargePayments';
+import { REVIEWS } from '../lib/reviews';
 import { ChatThread } from './TaskChat';
 
 interface Person {
@@ -95,6 +96,7 @@ export default function AdminTaskDetails({ requestId, onClose }: { requestId: st
   const [data, setData] = useState<Record<string, any> | null>(null);
   const [contact, setContact] = useState<RequestContact | null>(null);
   const [charges, setCharges] = useState<Record<string, any>>({});
+  const [review, setReview] = useState<Record<string, any> | null>(null);
   const [missing, setMissing] = useState(false);
   const [client, setClient] = useState<Person | null>(null);
   const [provider, setProvider] = useState<Person | null>(null);
@@ -129,8 +131,12 @@ export default function AdminTaskDetails({ requestId, onClose }: { requestId: st
   const isCompleted = data?.status === 'completed';
   useEffect(() => {
     setCharges({});
+    setReview(null);
     if (!isCompleted) return;
     let active = true;
+    getDoc(doc(db, REVIEWS, requestId))
+      .then((snap) => active && setReview(snap.data() ?? null))
+      .catch((err) => console.error('Review failed to load:', err));
     for (const side of ['client', 'provider']) {
       getDoc(doc(db, 'payments', `${requestId}_${side}`))
         .then(async (snap) => {
@@ -271,6 +277,7 @@ export default function AdminTaskDetails({ requestId, onClose }: { requestId: st
                   <>
                     <Row label="Client payment" value={paymentText(charges.client)} />
                     <Row label="Provider payment" value={paymentText(charges.provider)} />
+                    <Row label="Client’s review" value={review ? `${review.rating} out of 5${review.comment ? `: “${review.comment}”` : ''}` : 'None'} />
                   </>
                 )}
                 <Row label="M-Pesa fee to collect" value={r.collectionFee === null ? 'Not recorded' : formatKES(r.collectionFee)} />

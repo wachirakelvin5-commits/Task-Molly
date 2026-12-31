@@ -1426,3 +1426,34 @@ describe('service charges paid by hand', () => {
     }
   });
 });
+
+describe('reviews', () => {
+  const review = (uid: string, extra: Record<string, any> = {}, id = 'req1') => setDoc(doc(db(uid), `reviews/${id}`), {
+    providerId: 'bob', clientId: uid, serviceType: newRequest().serviceType, rating: 4, comment: 'Neat', createdAt: serverTimestamp(), ...extra,
+  });
+
+  test('only the client of a finished job reviews its provider, once', async () => {
+    await seed({ status: 'awaiting-confirmation', providerId: 'bob', providerName: 'Bob' });
+    await assertFails(review('alice'));
+    await seed({ status: 'completed', providerId: 'bob', providerName: 'Bob' });
+    await assertFails(review('bob'));
+    await assertFails(review('dave'));
+    await assertFails(review('alice', { providerId: 'dave' }));
+    for (const rating of [0, 6, 4.5, '5']) await assertFails(review('alice', { rating }));
+    await assertFails(review('alice', { comment: 'x'.repeat(501) }));
+    await assertFails(review('alice', { serviceType: 'Something else' }));
+    await assertSucceeds(getDoc(doc(db('alice'), 'reviews/req1')));
+    await assertSucceeds(review('alice'));
+    await assertFails(review('alice', { rating: 1 }));
+    await assertFails(deleteDoc(doc(db('bob'), 'reviews/req1')));
+  });
+
+  test('a provider lists only their own reviews', async () => {
+    await seed({ status: 'completed', providerId: 'bob', providerName: 'Bob' });
+    await assertSucceeds(review('alice'));
+    await assertSucceeds(getDocs(query(collection(db('bob'), 'reviews'), where('providerId', '==', 'bob'))));
+    await assertFails(getDocs(query(collection(db('dave'), 'reviews'), where('providerId', '==', 'bob'))));
+    await assertFails(getDoc(doc(db('dave'), 'reviews/req1')));
+    await assertFails(getDoc(doc(db(), 'reviews/req1')));
+  });
+});
