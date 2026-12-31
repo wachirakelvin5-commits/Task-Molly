@@ -33,7 +33,8 @@ test('charges: provider from marking complete, client from confirming, none befo
   assert.equal(owesCharge({ status: 'awaiting-confirmation', providerCompletedAt: done }, 'client'), false);
   assert.equal(owesCharge({ status: 'completed', completedAt: done }, 'client'), true);
   assert.equal(owesCharge({ status: 'cancelled', providerCompletedAt: done }, 'provider'), false);
-  assert.equal(owesCharge({ status: 'completed', completedAt: new Date('2026-12-30T10:00:00Z') }, 'client'), false);
+  assert.equal(owesCharge({ status: 'completed', completedAt: new Date('2026-12-31T22:00:00+03:00') }, 'client'), false);
+  assert.equal(owesCharge({ status: 'completed', completedAt: new Date('2026-12-31T22:30:00+03:00') }, 'client'), true);
   assert.deepEqual([amountFor('client'), amountFor('provider')], [45, 50]);
 });
 
