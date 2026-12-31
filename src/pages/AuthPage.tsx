@@ -560,11 +560,6 @@ export default function AuthPage() {
                             className="w-full bg-primary-bg border border-warm-gray rounded-2xl py-3.5 pl-12 pr-4 text-xs md:text-sm text-rich-black focus:outline-none focus:border-accent-gold transition-all"
                           />
                         </div>
-                        <p className="px-1 text-left text-[11px] text-rich-black/50">
-                          {selectedRole === 'tasker'
-                            ? 'Clients see your brand name. Your number is only shared with the client whose job you accept.'
-                            : 'Your number is only shared with the provider who accepts your request.'}
-                        </p>
                       </div>
                     )}
 
