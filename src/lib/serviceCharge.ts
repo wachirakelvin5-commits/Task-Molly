@@ -16,8 +16,8 @@ export type Side = 'client' | 'provider';
 export const PAY_TO_NUMBER = '0706220959';
 export const PAY_TO_NAME = 'Moreen Mwangi';
 
-/** Jobs finished before this are never charged: midnight, 1 January 2027, in Nairobi. */
-export const CHARGES_START = Date.parse('2027-01-01T00:00:00+03:00');
+/** Jobs finished before this are never charged: when the charge went live, 31 December 2026, 10:04 pm in Nairobi. */
+export const CHARGES_START = Date.parse('2026-12-31T22:04:00+03:00');
 
 export const amountFor = (side: Side) => (side === 'client' ? CLIENT_SERVICE_CHARGE_KES : PROVIDER_FEE_KES);
 

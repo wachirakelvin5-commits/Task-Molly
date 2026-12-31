@@ -216,11 +216,10 @@ export default function ClientTasks({ user }: ClientTasksProps) {
     }
   };
 
-  // Back steps through the tabs: History → Ongoing → New Tasks → the client's profile page.
+  // Back: History → Ongoing; from Ongoing or New Tasks, the client's dashboard.
   const handleBack = () => {
     if (stopIfHeld()) return;
     if (taskViewTab === 'history') setTaskViewTab('ongoing');
-    else if (taskViewTab === 'ongoing') setTaskViewTab('new');
     else navigate('/dashboard');
   };
 
