@@ -17,7 +17,7 @@ import { doc, setDoc, getDoc, collection, query, where, getDocs } from 'firebase
 import { useNavigate, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { UserRole, UserProfile } from '../types';
-import { Phone, Mail, ArrowRight, CheckCircle2, User, ChevronLeft, Lock, UserPlus, Sparkles, X } from 'lucide-react';
+import { Phone, Store, Mail, ArrowRight, CheckCircle2, User, ChevronLeft, Lock, UserPlus, Sparkles, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { PHONE_HELP, tidyPhone } from '../lib/phoneNumber';
 import { finalizePendingRequest as syncPendingRequestService } from '../lib/pendingRequestService';
@@ -38,6 +38,7 @@ export default function AuthPage() {
   const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
   const [selectedRole, setSelectedRole] = useState<UserRole | null>('client');
   const [phoneNumber, setPhoneNumber] = useState('');
+  const [brandName, setBrandName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -187,6 +188,25 @@ export default function AuthPage() {
     toast.success(`If ${email.trim()} has an account, a password reset link is on its way.`);
   };
 
+  const phoneReady = !!tidyPhone(phoneNumber);
+  // Sign-up only: a provider's brand name is the name clients see. Undefined keeps the usual name.
+  const signUpName = authMode === 'signup' && selectedRole === 'tasker' ? brandName.trim() : undefined;
+
+  /** Signing up needs the details on the first screen, whichever way they continue. */
+  const signUpDetailsReady = () => {
+    if (authMode !== 'signup') return true;
+    const missing = signUpName === '' ? 'Please enter your brand name' : phoneReady ? '' : PHONE_HELP;
+    if (!missing) return true;
+    toast.error(missing);
+    setStep('method-selection');
+    return false;
+  };
+
+  const changeMode = (mode: 'signin' | 'signup') => {
+    setAuthMode(mode);
+    if (mode === 'signup' && !phoneReady) setStep('method-selection');
+  };
+
   const handleEmailSubmit = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
 
@@ -202,17 +222,14 @@ export default function AuthPage() {
       toast.error("Password must be at least 6 characters");
       return;
     }
-    if (authMode === 'signup' && !tidyPhone(phoneNumber)) {
-      toast.error(PHONE_HELP);
-      return;
-    }
+    if (!signUpDetailsReady()) return;
 
     setLoading(true);
     try {
       if (authMode === 'signup') {
         const result = await createUserWithEmailAndPassword(auth, email.trim(), password);
-        // No name box: start with a name from the email; they can change it in their profile.
-        await handleUserCreation(result.user, selectedRole!, nameFromEmail(email));
+        // Clients aren't asked for a name: start with one from the email; they can change it in their profile.
+        await handleUserCreation(result.user, selectedRole!, signUpName || nameFromEmail(email));
       } else {
         try {
           const result = await signInWithEmailAndPassword(auth, email.trim(), password);
@@ -290,12 +307,12 @@ export default function AuthPage() {
   };
 
   const handleGoogleLogin = async () => {
-    if (!selectedRole) return;
+    if (!selectedRole || !signUpDetailsReady()) return;
     setLoading(true);
     const provider = new GoogleAuthProvider();
     try {
       const result = await signInWithPopup(auth, provider);
-      await handleUserCreation(result.user, selectedRole);
+      await handleUserCreation(result.user, selectedRole, signUpName);
     } catch (err: any) {
       console.warn("Google sign-in failed:", err);
       if (err?.code !== 'auth/popup-closed-by-user' && err?.code !== 'auth/cancelled-popup-request') {
@@ -309,14 +326,14 @@ export default function AuthPage() {
   // Real Sign in with Apple through Firebase (same as Google). Needs the Apple provider turned on
   // in Firebase Authentication; until then Firebase answers operation-not-allowed.
   const handleAppleLogin = async () => {
-    if (!selectedRole) return;
+    if (!selectedRole || !signUpDetailsReady()) return;
     setLoading(true);
     const provider = new OAuthProvider('apple.com');
     provider.addScope('email');
     provider.addScope('name');
     try {
       const result = await signInWithPopup(auth, provider);
-      await handleUserCreation(result.user, selectedRole);
+      await handleUserCreation(result.user, selectedRole, signUpName);
     } catch (err: any) {
       console.warn('Apple sign-in failed:', err);
       if (err?.code === 'auth/operation-not-allowed' || err?.code === 'auth/invalid-oauth-provider') {
@@ -433,7 +450,7 @@ export default function AuthPage() {
             <div className="inline-flex items-center p-1 bg-primary-bg border border-warm-gray/70 rounded-full shadow-2xs">
               <button
                 type="button"
-                onClick={() => setAuthMode('signin')}
+                onClick={() => changeMode('signin')}
                 className={`px-4 py-1.5 rounded-full text-xs md:text-sm font-bold transition-all cursor-pointer ${
                   authMode === 'signin'
                     ? 'bg-rich-black text-white shadow-sm'
@@ -445,7 +462,7 @@ export default function AuthPage() {
               <span className="text-rich-black/20 font-bold px-1">/</span>
               <button
                 type="button"
-                onClick={() => setAuthMode('signup')}
+                onClick={() => changeMode('signup')}
                 className={`px-4 py-1.5 rounded-full text-xs md:text-sm font-bold transition-all cursor-pointer ${
                   authMode === 'signup'
                     ? 'bg-accent-gold text-white shadow-sm'
@@ -506,17 +523,55 @@ export default function AuthPage() {
                         {selectedRole === 'tasker'
                           ? (authMode === 'signin'
                             ? 'Sign in to access your Service Provider workspace'
-                            : 'Register as a Service Provider to start accepting jobs')
+                            : 'Add your brand name and phone number, then choose how to continue')
                           : (authMode === 'signin'
                             ? 'Select your preferred sign-in method to continue to your dashboard'
-                            : 'Select your preferred method to create your account')}
+                            : 'Add your phone number, then choose how to continue')}
                       </p>
                     </div>
+
+                    {/* New accounts: these come first, and the buttons below wake up once the number is complete */}
+                    {authMode === 'signup' && (
+                      <div className="space-y-3 pb-2">
+                        {selectedRole === 'tasker' && (
+                          <div className="relative">
+                            <Store className="absolute left-4 top-1/2 -translate-y-1/2 text-rich-black/30" size={18} />
+                            <input
+                              type="text"
+                              placeholder="Brand name"
+                              aria-label="Brand name"
+                              autoComplete="organization"
+                              maxLength={60}
+                              value={brandName}
+                              onChange={(e) => setBrandName(e.target.value)}
+                              className="w-full bg-primary-bg border border-warm-gray rounded-2xl py-3.5 pl-12 pr-4 text-xs md:text-sm text-rich-black focus:outline-none focus:border-accent-gold transition-all"
+                            />
+                          </div>
+                        )}
+                        <div className="relative">
+                          <Phone className="absolute left-4 top-1/2 -translate-y-1/2 text-rich-black/30" size={18} />
+                          <input
+                            type="tel"
+                            placeholder="Phone number, e.g. 0712 345 678"
+                            aria-label="Phone number"
+                            autoComplete="tel"
+                            value={phoneNumber}
+                            onChange={(e) => setPhoneNumber(e.target.value)}
+                            className="w-full bg-primary-bg border border-warm-gray rounded-2xl py-3.5 pl-12 pr-4 text-xs md:text-sm text-rich-black focus:outline-none focus:border-accent-gold transition-all"
+                          />
+                        </div>
+                        <p className="px-1 text-left text-[11px] text-rich-black/50">
+                          {selectedRole === 'tasker'
+                            ? 'Clients see your brand name. Your number is only shared with the client whose job you accept.'
+                            : 'Your number is only shared with the provider who accepts your request.'}
+                        </p>
+                      </div>
+                    )}
 
                     <div className="grid grid-cols-1 gap-3.5">
                       <button 
                         onClick={handleGoogleLogin}
-                        disabled={loading}
+                        disabled={loading || (authMode === 'signup' && !phoneReady)}
                         className="w-full flex items-center justify-center gap-3.5 bg-white border-2 border-warm-gray/70 hover:border-accent-gold py-4 px-6 rounded-2xl hover:shadow-md transition-all group disabled:opacity-50 font-semibold text-rich-black text-sm cursor-pointer"
                       >
                         <img src="https://www.google.com/favicon.ico" alt="Google" className="w-5 h-5 shrink-0" />
@@ -524,8 +579,8 @@ export default function AuthPage() {
                       </button>
 
                       <button 
-                        onClick={() => setStep('email-input')}
-                        disabled={loading}
+                        onClick={() => signUpDetailsReady() && setStep('email-input')}
+                        disabled={loading || (authMode === 'signup' && !phoneReady)}
                         className="w-full flex items-center justify-center gap-3.5 bg-white border-2 border-warm-gray/70 hover:border-accent-gold py-4 px-6 rounded-2xl hover:shadow-md transition-all group disabled:opacity-50 font-semibold text-rich-black text-sm cursor-pointer"
                       >
                         <Mail size={18} className="text-rich-black/50 shrink-0" />
@@ -534,7 +589,7 @@ export default function AuthPage() {
 
                       <button 
                         onClick={handleAppleLogin}
-                        disabled={loading}
+                        disabled={loading || (authMode === 'signup' && !phoneReady)}
                         className="w-full flex items-center justify-center gap-3.5 bg-rich-black text-white hover:bg-black py-4 px-6 rounded-2xl hover:shadow-lg transition-all group disabled:opacity-50 font-semibold text-sm cursor-pointer"
                       >
                         <svg className="w-5 h-5 fill-white shrink-0" viewBox="0 0 170 170">
@@ -592,28 +647,6 @@ export default function AuthPage() {
                   </div>
                 </div>
 
-                {/* Phone number: new accounts only */}
-                {authMode === 'signup' && (
-                  <div className="text-left">
-                    <div className="relative">
-                      <Phone className="absolute left-4 top-1/2 -translate-y-1/2 text-rich-black/30" size={18} />
-                      <input
-                        type="tel"
-                        placeholder="Phone number, e.g. 0712 345 678"
-                        aria-label="Phone number"
-                        autoComplete="tel"
-                        value={phoneNumber}
-                        onChange={(e) => setPhoneNumber(e.target.value)}
-                        required
-                        className="w-full bg-primary-bg border border-warm-gray rounded-2xl py-3.5 pl-12 pr-4 text-xs md:text-sm text-rich-black focus:outline-none focus:border-accent-gold transition-all"
-                      />
-                    </div>
-                    <p className="mt-1.5 px-1 text-[11px] text-rich-black/50">
-                      Only shared with the {selectedRole === 'tasker' ? 'client whose job you accept' : 'provider who accepts your request'}.
-                    </p>
-                  </div>
-                )}
-
                 {/* Password: the label is inside the box */}
                 <div className="text-left">
                   <div className="relative">
@@ -641,7 +674,7 @@ export default function AuthPage() {
                 {/* Submit Action */}
                 <button 
                   type="submit"
-                  disabled={loading || !email || !password || (authMode === 'signup' && !phoneNumber)}
+                  disabled={loading || !email || !password}
                   className="w-full mt-2 bg-rich-black hover:bg-black text-white hover:text-accent-gold py-4 rounded-full font-bold uppercase tracking-wider text-xs shadow-lg transition-all disabled:opacity-40 flex items-center justify-center gap-2 cursor-pointer"
                 >
                   {loading ? (
@@ -673,7 +706,7 @@ export default function AuthPage() {
                       </button>
                       <button 
                         type="button"
-                        onClick={() => setAuthMode('signup')} 
+                        onClick={() => changeMode('signup')} 
                         className="font-bold text-accent-gold hover:underline cursor-pointer"
                       >
                         New here? Sign up

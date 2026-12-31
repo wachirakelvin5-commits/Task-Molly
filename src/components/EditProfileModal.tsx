@@ -153,7 +153,7 @@ export default function EditProfileModal({ isOpen, onClose, user }: EditProfileM
 
             {/* Name Input */}
             <div>
-              <label className="text-[9px] font-black uppercase tracking-widest text-rich-black/40 mb-1.5 block">Full Name</label>
+              <label className="text-[9px] font-black uppercase tracking-widest text-rich-black/40 mb-1.5 block">{user.role === 'tasker' ? 'Brand Name' : 'Full Name'}</label>
               <div className="relative">
                 <User className="absolute left-4 top-1/2 -translate-y-1/2 text-rich-black/30" size={16} />
                 <input

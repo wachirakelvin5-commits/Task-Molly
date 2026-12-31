@@ -125,7 +125,7 @@ export default function App() {
       <Router>
         <div className="min-h-[100dvh] bg-primary-bg no-scrollbar overflow-y-auto">
           <NavbarWrapper user={user} hideNavbar={hideNavbar} />
-          {user && <AddPhonePrompt user={user} onSaved={(phone) => setUser({ ...user, phone })} />}
+          {user && <AddPhonePrompt user={user} onSaved={(changes) => setUser({ ...user, ...changes })} />}
           <Suspense fallback={
             <div className="flex items-center justify-center min-h-[60vh]">
               <div className="w-10 h-10 border-3 border-accent-gold border-t-transparent rounded-full animate-spin"></div>
