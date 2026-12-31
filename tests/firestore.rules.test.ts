@@ -30,6 +30,7 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { buildRandomComment, buildRandomPost, generateRandomId } from '../src/lib/randomPosts';
+import { buildForumPost } from '../src/lib/forumPosts';
 import { buildConciergeRequest } from '../src/lib/conciergeRequest';
 import { REQUEST_SERVICES, getCatalogServiceCategory } from '../src/data/serviceCatalog';
 import { SERVICE_CATEGORIES, getServiceCategory } from '../src/lib/requestModel';
@@ -1021,6 +1022,73 @@ describe('randoms (forum)', () => {
   });
 });
 
+describe('provider photos on the Open Forum', () => {
+  const PHOTO = 'data:image/jpeg;base64,AAAA';
+  const admin = () => env.authenticatedContext('admin1', { email: 'wachirakelvin5@gmail.com', email_verified: true }).firestore();
+  const post = (uid: string | undefined, id: string, over: Record<string, any> = {}, photo: any = { data: PHOTO }) => {
+    const fs = db(uid);
+    const batch = writeBatch(fs);
+    batch.set(doc(fs, 'forumPosts', id), {
+      ...buildForumPost({ providerId: uid || 'bob', name: 'Bob', avatar: '', trade: 'Plumbing & Water', caption: 'New sink' }, serverTimestamp()),
+      ...over,
+    });
+    if (photo) batch.set(doc(fs, 'forumPosts', id, 'media/photo'), photo);
+    return batch.commit();
+  };
+  const remove = (fs: any, id: string) => {
+    const batch = writeBatch(fs);
+    batch.delete(doc(fs, 'forumPosts', id, 'media/photo'));
+    batch.delete(doc(fs, 'forumPosts', id));
+    return batch.commit();
+  };
+  beforeEach(() => env.withSecurityRulesDisabled(async (ctx) => {
+    for (const uid of ['bob', 'dave', 'alice']) await setDoc(doc(ctx.firestore(), 'providerProfiles', uid), { uid, name: 'Bob', photo: '' });
+  }));
+
+  test('an approved provider can post, and anyone can see it', async () => {
+    await assertSucceeds(post('bob', 'bob_1'));
+    await assertSucceeds(post('bob', 'bob_30'));
+    await assertSucceeds(getDocs(collection(db(), 'forumPosts')));
+    await assertSucceeds(getDoc(doc(db(), 'forumPosts/bob_1/media/photo')));
+  });
+
+  test('not clients, signed-out visitors, suspended or unapproved providers', async () => {
+    await assertFails(post('alice', 'alice_1'));
+    await assertFails(post(undefined, 'bob_1'));
+    await env.withSecurityRulesDisabled((ctx) => updateDoc(doc(ctx.firestore(), 'users/bob'), { suspended: true }));
+    await assertFails(post('bob', 'bob_1'));
+    await env.withSecurityRulesDisabled((ctx) => updateDoc(doc(ctx.firestore(), 'users/bob'), { suspended: false, services: [] }));
+    await assertFails(post('bob', 'bob_1'));
+  });
+
+  test('not as someone else, past 30, oversized, without a photo, or over an existing post', async () => {
+    await assertFails(post('bob', 'dave_1'));
+    await assertFails(post('bob', 'bob_1', { providerId: 'dave' }));
+    await assertFails(post('bob', 'bob_1', { name: 'Task Molly' }));
+    await assertFails(post('bob', 'bob_1', { trade: 'Electrical & Solar' }));
+    await assertFails(post('bob', 'bob_31'));
+    await assertFails(post('bob', 'bob_0'));
+    await assertFails(post('bob', 'bob_1', { caption: 'x'.repeat(301) }));
+    await assertFails(post('bob', 'bob_1', {}, null));
+    await assertFails(post('bob', 'bob_1', {}, { data: 'data:text/html;base64,AAAA' }));
+    await assertFails(post('bob', 'bob_1', {}, { data: PHOTO + 'A'.repeat(200000) }));
+    await assertFails(setDoc(doc(db('bob'), 'forumPosts/bob_1/media/photo'), { data: PHOTO }));
+    await assertSucceeds(post('bob', 'bob_1'));
+    await assertFails(post('bob', 'bob_1'));
+    await assertFails(updateDoc(doc(db('bob'), 'forumPosts/bob_1'), { caption: 'edited' }));
+  });
+
+  test('removed by the provider who posted it or an admin, and by nobody else', async () => {
+    await post('bob', 'bob_1');
+    await post('bob', 'bob_2');
+    await assertFails(remove(db('dave'), 'bob_1'));
+    await assertFails(remove(db(), 'bob_1'));
+    await assertSucceeds(remove(db('bob'), 'bob_1'));
+    await assertSucceeds(remove(admin(), 'bob_2'));
+    await assertSucceeds(post('bob', 'bob_1'));
+  });
+});
+
 describe('Random is the only place that works without an account', () => {
   test('signed-out visitors still cannot write anywhere else', async () => {
     const anon = db();
@@ -1037,6 +1105,7 @@ describe('Random is the only place that works without an account', () => {
     await assertFails(addDoc(collection(anon, 'payouts'), { a: 1 }));
     await assertFails(addDoc(collection(anon, 'notifications'), { a: 1 }));
     await assertFails(addDoc(collection(anon, 'serviceRequests', 'req1', 'messages'), { text: 'x' }));
+    await assertFails(setDoc(doc(anon, 'forumPosts/anon_1'), { caption: 'x' }));
     await assertFails(addDoc(collection(anon, 'somethingNew'), { a: 1 }));
     // Only `comments` is open under a Random, nothing else.
     await assertFails(addDoc(collection(anon, 'forum', 'abcd1234', 'other'), { content: 'x' }));

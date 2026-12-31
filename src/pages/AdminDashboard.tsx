@@ -9,6 +9,7 @@ import {
   Clock,
   Download,
   Hourglass,
+  Image as ImageIcon,
   Info,
   Layers,
   Percent,
@@ -535,6 +536,12 @@ export default function AdminDashboard() {
             className="px-5 py-3 bg-white border border-warm-gray rounded-xl text-xs font-semibold text-rich-black hover:border-rich-black/40 flex items-center gap-2"
           >
             <ListChecks size={14} className="text-accent-gold" /> Task checker
+          </Link>
+          <Link
+            to="/admin-forum"
+            className="px-5 py-3 bg-white border border-warm-gray rounded-xl text-xs font-semibold text-rich-black hover:border-rich-black/40 flex items-center gap-2"
+          >
+            <ImageIcon size={14} className="text-accent-gold" /> Forum photos
           </Link>
         </div>
       </div>
