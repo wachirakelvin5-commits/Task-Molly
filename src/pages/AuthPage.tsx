@@ -195,9 +195,13 @@ export default function AuthPage() {
   /** Signing up needs the details on the first screen, whichever way they continue. */
   const signUpDetailsReady = () => {
     if (authMode !== 'signup') return true;
-    const missing = signUpName === '' ? 'Please enter your brand name' : phoneReady ? '' : PHONE_HELP;
+    const noPhone = !phoneNumber.trim();
+    const missing =
+      signUpName === '' ? `Please enter your brand name${noPhone ? ' and phone number' : ''}`
+        : noPhone ? 'Please enter your phone number'
+          : phoneReady ? '' : PHONE_HELP;
     if (!missing) return true;
-    toast.error(missing);
+    toast.error(missing, { id: 'sign-up-details' }); // One message at a time, however often they tap.
     setStep('method-selection');
     return false;
   };
@@ -566,7 +570,7 @@ export default function AuthPage() {
                     <div className="grid grid-cols-1 gap-3.5">
                       <button 
                         onClick={handleGoogleLogin}
-                        disabled={loading || (authMode === 'signup' && !phoneReady)}
+                        disabled={loading}
                         className="w-full flex items-center justify-center gap-3.5 bg-white border-2 border-warm-gray/70 hover:border-accent-gold py-4 px-6 rounded-2xl hover:shadow-md transition-all group disabled:opacity-50 font-semibold text-rich-black text-sm cursor-pointer"
                       >
                         <img src="https://www.google.com/favicon.ico" alt="Google" className="w-5 h-5 shrink-0" />
@@ -575,7 +579,7 @@ export default function AuthPage() {
 
                       <button 
                         onClick={() => signUpDetailsReady() && setStep('email-input')}
-                        disabled={loading || (authMode === 'signup' && !phoneReady)}
+                        disabled={loading}
                         className="w-full flex items-center justify-center gap-3.5 bg-white border-2 border-warm-gray/70 hover:border-accent-gold py-4 px-6 rounded-2xl hover:shadow-md transition-all group disabled:opacity-50 font-semibold text-rich-black text-sm cursor-pointer"
                       >
                         <Mail size={18} className="text-rich-black/50 shrink-0" />
@@ -584,7 +588,7 @@ export default function AuthPage() {
 
                       <button 
                         onClick={handleAppleLogin}
-                        disabled={loading || (authMode === 'signup' && !phoneReady)}
+                        disabled={loading}
                         className="w-full flex items-center justify-center gap-3.5 bg-rich-black text-white hover:bg-black py-4 px-6 rounded-2xl hover:shadow-lg transition-all group disabled:opacity-50 font-semibold text-sm cursor-pointer"
                       >
                         <svg className="w-5 h-5 fill-white shrink-0" viewBox="0 0 170 170">
