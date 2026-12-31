@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Star, X } from 'lucide-react';
 import { watchReviews } from '../lib/reviews';
 import { reviewSummary, type Review } from '../lib/reviewSummary';
@@ -26,7 +27,8 @@ export default function ProviderRating({ uid }: { uid: string }) {
         <span className={`text-[10px] text-rich-black/60 font-semibold ${reviews.length ? 'underline' : ''}`}>({count})</span>
       </button>
 
-      {open && (
+      {/* On the page body, so the dashboard's own layers can't cover it */}
+      {open && createPortal(
         <div className="fixed inset-0 z-[100] bg-rich-black/60 flex items-center justify-center p-4 text-left" onClick={() => setOpen(false)}>
           <div role="dialog" aria-modal="true" aria-labelledby="my-reviews-title" onClick={(e) => e.stopPropagation()} className="w-full max-w-sm max-h-[85dvh] bg-white rounded-[2rem] border border-warm-gray shadow-2xl p-5 flex flex-col gap-3">
             <div className="flex items-center justify-between">
@@ -46,7 +48,8 @@ export default function ProviderRating({ uid }: { uid: string }) {
               ))}
             </ul>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   );
