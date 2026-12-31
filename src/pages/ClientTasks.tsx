@@ -16,6 +16,7 @@ import { collection, query, where, onSnapshot } from 'firebase/firestore';
 import { toast } from 'sonner';
 import { sendChargePrompts } from '../lib/payments';
 import { HELD_MESSAGE, canCloseForProvider, isHeld, isOverdue } from '../lib/serviceCharge';
+import { canReportNoShow } from '../lib/noShow';
 import HeldNotice from '../components/HeldNotice';
 import { buildHistoryPdf } from '../lib/historyPdf';
 import { getPendingRequest, finalizePendingRequest as syncPendingRequestService } from '../lib/pendingRequestService';
@@ -70,7 +71,7 @@ export default function ClientTasks({ user }: ClientTasksProps) {
     try { return JSON.parse(localStorage.getItem(seenKey) || '[]'); } catch { return []; }
   });
   const acceptKey = (r: any) => `${r.id}:${r.providerId}`;
-  const [editing, setEditing] = useState<{ request: any; contact: RequestContact | null } | null>(null);
+  const [editing, setEditing] = useState<{ request: any; contact: RequestContact | null; noShow?: boolean } | null>(null);
 
   // A request filled in before login is posted once the user lands here signed in.
   useEffect(() => {
@@ -146,10 +147,10 @@ export default function ClientTasks({ user }: ClientTasksProps) {
   }, 'Job signed off – thank you!');
 
   // Opens the request form filled in with this request. Saving also puts it back in front of pros.
-  const handleEdit = async (request: any) => {
+  const handleEdit = async (request: any, noShow = false) => {
     setBusyId(request.id);
     try {
-      setEditing({ request, contact: await fetchOwnContact(request) });
+      setEditing({ request, contact: await fetchOwnContact(request), noShow });
     } catch (err) {
       console.error('Could not load the request to edit:', err);
       toast.error('Could not open this request. Please check your connection and try again.');
@@ -165,6 +166,12 @@ export default function ClientTasks({ user }: ClientTasksProps) {
       return handleEdit(request);
     }
     return runAction(request.id, () => repostRequest(request.id), 'Reposted – pros can see it again');
+  };
+
+  // The provider never came: pick a new date and time, and it goes to other pros. Nothing is saved until they post it.
+  const handleNoShow = (request: any) => {
+    if (!window.confirm(`${request.providerName || 'Your provider'} didn't turn up? Choose a new date and time, and we'll offer your request to other providers. You won't be charged for the missed visit, and we'll look into it.`)) return;
+    handleEdit(request, true);
   };
 
   const handleCancel = (request: any) => {
@@ -237,6 +244,10 @@ export default function ClientTasks({ user }: ClientTasksProps) {
       </CardButton>
     );
 
+    const noShow = canReportNoShow(request, now) && (
+      <CardButton variant="danger" disabled={busy} onClick={() => handleNoShow(request)}>Provider didn’t turn up</CardButton>
+    );
+
     switch (request.status) {
       case 'pending': {
         // Pros stop seeing a request after 3 hours (REQUEST_EXPIRY_MS).
@@ -265,7 +276,7 @@ export default function ClientTasks({ user }: ClientTasksProps) {
       // Ongoing: the same card as New tasks, with each button on its own row above "Message provider".
       case 'assigned':
         // Once its day has passed it can only be finished, not cancelled or passed on.
-        if (isOverdue(request, now)) return <RequestCard fill layout="new" key={request.id} request={request} side="client">{jobIsDone}</RequestCard>;
+        if (isOverdue(request, now)) return <RequestCard fill layout="new" key={request.id} request={request} side="client">{jobIsDone}{noShow}</RequestCard>;
         return (
           <RequestCard fill layout="new" key={request.id} request={request} side="client">
             {/* Side by side, so everything fits on a small phone */}
@@ -279,6 +290,7 @@ export default function ClientTasks({ user }: ClientTasksProps) {
               </CardButton>
               <CardButton variant="danger" disabled={busy} onClick={() => handleCancel(request)}>Cancel request</CardButton>
             </div>
+            {noShow}
           </RequestCard>
         );
       case 'in-progress':
@@ -290,6 +302,7 @@ export default function ClientTasks({ user }: ClientTasksProps) {
               </CardButton>
             )}
             {jobIsDone}
+            {noShow}
           </RequestCard>
         );
       case 'awaiting-confirmation':
@@ -302,6 +315,7 @@ export default function ClientTasks({ user }: ClientTasksProps) {
             {!request.issueReportedAt && (
               <CardButton variant="danger" disabled={busy} onClick={() => setComplaintJob(request)}>Report issue</CardButton>
             )}
+            {noShow}
           </RequestCard>
         );
       default:

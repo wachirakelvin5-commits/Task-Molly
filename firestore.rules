@@ -270,6 +270,12 @@ service cloud.firestore {
           // Cancel before work starts
           (existing().status in ['pending', 'accepted', 'assigned'] && incoming().status == 'cancelled' &&
             changed().hasOnly(['status', 'cancelledAt', 'providerPhone', 'updatedAt']) && dropsPhoneIfChanged() && stampedNow('cancelledAt')) ||
+          // The pro never turned up: they only tapped Start job after its scheduled day had passed
+          // (src/lib/noShow.ts). A job they never started is an ordinary cancellation, above.
+          (existing().status in ['in-progress', 'awaiting-confirmation'] && incoming().status == 'cancelled' &&
+            changed().hasOnly(['status', 'cancelledAt', 'providerPhone', 'updatedAt']) && dropsPhoneIfChanged() && stampedNow('cancelledAt') &&
+            isDate(existing().get('scheduledDate', '')) && existing().get('startedAt', null) is timestamp &&
+            existing().startedAt >= endOfDay(existing().scheduledDate)) ||
           // Confirm the pro who accepted (requests from older versions of the app)
           (fromTo('accepted', 'assigned') &&
             changed().hasOnly(['status', 'confirmedAt', 'updatedAt']) && stampedNow('confirmedAt')) ||

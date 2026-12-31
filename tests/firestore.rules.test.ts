@@ -35,6 +35,7 @@ import { buildConciergeRequest } from '../src/lib/conciergeRequest';
 import { REQUEST_SERVICES, getCatalogServiceCategory } from '../src/data/serviceCatalog';
 import { SERVICE_CATEGORIES, getServiceCategory } from '../src/lib/requestModel';
 import { journeyFields } from '../src/lib/requestJourney';
+import { noShowComplaint } from '../src/lib/noShow';
 import { CONTACT_FIELDS, splitContact } from '../src/lib/requestContact';
 
 let env: RulesTestEnvironment;
@@ -1455,5 +1456,48 @@ describe('reviews', () => {
     await assertFails(getDocs(query(collection(db('dave'), 'reviews'), where('providerId', '==', 'bob'))));
     await assertFails(getDoc(doc(db('dave'), 'reviews/req1')));
     await assertFails(getDoc(doc(db(), 'reviews/req1')));
+  });
+});
+
+describe('a provider who never turned up', () => {
+  const day = (offset: number) => new Date(Date.now() + 3 * 36e5 + offset * 864e5).toISOString().slice(0, 10);
+  const taken = (fields: Record<string, any>) => seed({ providerId: 'bob', providerName: 'Bob', scheduledDate: day(-2), ...fields });
+  /** Cancels the job, posts it again and files the report in one save, as createServiceRequest does. */
+  const report = (uid = 'alice') => {
+    const fs = db(uid);
+    const batch = writeBatch(fs);
+    batch.set(doc(fs, 'serviceRequests/req2'), newRequest(uid, { rejectedProviderIds: ['bob'] }));
+    batch.update(doc(fs, REQ), stamp({ status: 'cancelled', cancelledAt: serverTimestamp(), providerPhone: deleteField() }));
+    batch.set(doc(collection(fs, 'complaints')), { ...noShowComplaint({ id: 'req1', providerId: 'bob', serviceType: 'Indoor Cleaning', scheduledDate: day(-2) }, uid), timestamp: serverTimestamp() });
+    return batch.commit();
+  };
+
+  test('the client can report it and post the job again, and that provider cannot take it', async () => {
+    await taken({ status: 'assigned', providerPhone: '0722 000 111' });
+    await assertSucceeds(report());
+    await assertFails(updateDoc(doc(db('bob'), 'serviceRequests/req2'), stamp({
+      status: 'assigned', providerId: 'bob', providerName: 'Bob', acceptedAt: serverTimestamp(),
+    })));
+  });
+
+  test('also when the provider only tapped Start job after the day had passed', async () => {
+    for (const status of ['in-progress', 'awaiting-confirmation']) {
+      await taken({ status, startedAt: Timestamp.now() });
+      await assertSucceeds(report());
+      await env.withSecurityRulesDisabled((ctx) => deleteDoc(doc(ctx.firestore(), 'serviceRequests/req2')));
+    }
+  });
+
+  test('not when the work was started on its day, has no start, or is someone else\'s job', async () => {
+    for (const status of ['in-progress', 'awaiting-confirmation']) {
+      await taken({ status, startedAt: Timestamp.fromMillis(Date.now() - 2 * 864e5) });
+      await assertFails(report());
+      await taken({ status });
+      await assertFails(report());
+      await taken({ status, scheduledDate: day(0), startedAt: Timestamp.now() });
+      await assertFails(report());
+    }
+    await taken({ status: 'assigned' });
+    await assertFails(report('eve'));
   });
 });

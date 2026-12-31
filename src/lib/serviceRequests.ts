@@ -9,6 +9,7 @@ import {
 import { db } from '../firebase';
 import { CONTACT_PATH, splitContact, type RequestContact } from './requestContact';
 import { SERVICE_CATEGORIES, getServiceCategory } from './requestModel';
+import { noShowComplaint } from './noShow';
 import { TAILORING_CATEGORY, isHandover, isValidFittingAt } from './tailoring';
 
 export * from './requestModel';
@@ -31,11 +32,16 @@ export interface NewServiceRequest {
  * `replaces` is the open request this one is an edited copy of. It is removed in the same save, so
  * the edit fails as a whole if a provider accepted it meanwhile. (A copy, because the rules only
  * let a client change the description of a posted request.)
+ *
+ * `missedJob` is a job whose provider never turned up. In the same save it is cancelled and reported
+ * to the admins, and the new request is never offered to that provider. The old job is kept, so the
+ * admins can still read its chat.
  */
 export async function createServiceRequest(
   clientId: string,
   request: NewServiceRequest,
-  replaces?: { id: string; taskNumber?: unknown; rejectedProviderIds?: unknown }
+  replaces?: { id: string; taskNumber?: unknown; rejectedProviderIds?: unknown },
+  missedJob?: Record<string, any>
 ): Promise<string> {
   // The number on their profile, which every account has (AddPhonePrompt.tsx); the forms don't ask for one.
   const phone = await getDoc(doc(db, 'users', clientId)).then((d) => String(d.data()?.phone || ''), () => '');
@@ -76,6 +82,7 @@ export async function createServiceRequest(
     // An edited request keeps its number, and isn't offered again to pros the client turned down.
     ...(typeof replaces?.taskNumber === 'number' ? { taskNumber: replaces.taskNumber } : {}),
     ...(Array.isArray(replaces?.rejectedProviderIds) ? { rejectedProviderIds: replaces.rejectedProviderIds } : {}),
+    ...(missedJob ? { rejectedProviderIds: [...new Set([...(missedJob.rejectedProviderIds || []), missedJob.providerId])] } : {}),
   };
   const save = async (privateDetails: RequestContact | null) => {
     const batch = writeBatch(db);
@@ -83,6 +90,10 @@ export async function createServiceRequest(
     batch.set(ref, record);
     if (privateDetails) batch.set(doc(db, 'serviceRequests', ref.id, ...CONTACT_PATH), privateDetails);
     if (replaces) batch.delete(doc(db, 'serviceRequests', replaces.id));
+    if (missedJob) {
+      batch.update(doc(db, 'serviceRequests', missedJob.id), CANCELLED());
+      batch.set(doc(collection(db, 'complaints')), { ...noShowComplaint(missedJob, clientId), timestamp: serverTimestamp() });
+    }
     await batch.commit();
     return ref.id;
   };
@@ -96,6 +107,8 @@ export async function createServiceRequest(
     return save(rest);
   }
 }
+
+const CANCELLED = () => ({ status: 'cancelled', cancelledAt: serverTimestamp(), providerPhone: deleteField(), updatedAt: serverTimestamp() });
 
 function update(requestId: string, fields: Record<string, any>) {
   return updateDoc(doc(db, 'serviceRequests', requestId), { ...fields, updatedAt: serverTimestamp() });
@@ -200,7 +213,7 @@ export function reportIssue(requestId: string) {
 }
 
 export function cancelRequest(requestId: string) {
-  return update(requestId, { status: 'cancelled', cancelledAt: serverTimestamp(), providerPhone: deleteField() });
+  return updateDoc(doc(db, 'serviceRequests', requestId), CANCELLED());
 }
 
 /** Offers a request no pro took to providers again, for another 3 hours. */

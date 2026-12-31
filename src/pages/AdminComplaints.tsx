@@ -18,6 +18,9 @@ import { collection, query, onSnapshot, doc, updateDoc, orderBy, addDoc, serverT
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useDeviceType } from '../hooks/useDeviceType';
 import { toast } from 'sonner';
+import NoShowActions from '../components/NoShowActions';
+import { ACTIVE_TASK_STATUSES } from '../lib/accountStatus';
+import { NO_SHOW_REASON } from '../lib/noShow';
 import { AdminRequest, normalizeRequest } from '../lib/adminMetrics';
 
 type ComplaintStatus = 'new' | 'in-progress' | 'completed';
@@ -273,6 +276,20 @@ export default function AdminComplaints() {
                   info={person(selectedComplaint.targetId)}
                 />
               </div>
+
+              {selectedComplaint.reason === NO_SHOW_REASON && selectedComplaint.reporterId && selectedComplaint.targetId && (
+                <NoShowActions
+                  key={selectedComplaint.id}
+                  clientId={selectedComplaint.reporterId}
+                  providerId={selectedComplaint.targetId}
+                  serviceType={requestById.get(selectedComplaint.taskId)?.serviceType || ''}
+                  taskLabel={taskLabel(selectedComplaint.taskId)}
+                  otherJobs={requests
+                    .filter((r) => r.providerId === selectedComplaint.targetId && r.id !== selectedComplaint.taskId &&
+                      (ACTIVE_TASK_STATUSES as readonly string[]).includes(r.status))
+                    .map((r) => taskLabel(r.id))}
+                />
+              )}
 
               {/* Original Comment */}
               <div className="bg-white p-6 md:p-8 rounded-2xl md:rounded-[2rem] border border-warm-gray italic text-[11px] md:text-sm text-rich-black/60 relative">

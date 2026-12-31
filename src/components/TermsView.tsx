@@ -110,7 +110,7 @@ export default function TermsView() {
                 'You are responsible for safeguarding your password and for all activities under your account.',
                 'You may only hold one account, and you may not create an account for anyone else.',
                 'Taskers must send genuine, current documents and hold any licence their work legally requires.',
-                'We may suspend or close an account that breaks these Terms, uses false documents or payment codes, or puts others at risk. You may ask us to close your account once you have no job under way.'
+                'We may suspend or close an account that breaks these Terms, uses false documents or payment codes, does not turn up for jobs, or puts others at risk. You may ask us to close your account once you have no job under way.'
               ].map((text, i) => (
                 <li key={i} className="flex gap-3 text-sm text-rich-black/70">
                   <span className="text-accent-gold font-bold">4.{i+1}</span>
@@ -142,7 +142,11 @@ export default function TermsView() {
                 },
                 {
                   title: 'Cancelling',
-                  text: "A Tasker cannot withdraw after accepting. The Client can cancel or ask for another Tasker until the Tasker starts the job or its scheduled day passes; after that, the job can only be completed. Task-Molly does not charge for a cancelled request.",
+                  text: "A Tasker cannot withdraw after accepting. The Client can cancel or ask for another Tasker until the Tasker starts the job or its scheduled day passes; after that, the job can only be completed, unless the Tasker did not turn up. Task-Molly does not charge for a cancelled request.",
+                },
+                {
+                  title: 'If a Tasker does not turn up',
+                  text: "If the scheduled day passes and the Tasker did not start the job that day, the Client can report that they did not turn up and post the request again for other Taskers. We look into each report and may suspend the Tasker. A false report breaks these Terms.",
                 },
                 {
                   title: 'Completing a job',
@@ -178,7 +182,7 @@ export default function TermsView() {
                 },
                 {
                   title: 'Unpaid charges',
-                  text: 'Payments are made through third-party payment services, including M-Pesa. The app stays on an unfinished job, and then on its Task-Molly charge, until the job is marked or confirmed complete and an M-Pesa payment code is entered. A Client may close a job after its scheduled day if the Tasker has not marked it complete, and both charges are then due. Task-Molly may suspend an account until any unpaid Task-Molly charge is settled.',
+                  text: 'Payments are made through third-party payment services, including M-Pesa. The app stays on an unfinished job, and then on its Task-Molly charge, until the job is marked or confirmed complete and an M-Pesa payment code is entered. A Client may close a job after its scheduled day if the Tasker has not marked it complete, and both charges are then due. Neither is due for a visit the Client has reported as missed. Task-Molly may suspend an account until any unpaid Task-Molly charge is settled.',
                 },
               ].map((item) => (
                 <div key={item.title}>

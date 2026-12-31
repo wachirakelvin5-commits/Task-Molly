@@ -10,9 +10,10 @@ import { VERIFICATIONS } from '../lib/verificationService';
 import { PROVIDER_PROFILES } from '../lib/providerProfile';
 import { deleteProviderCheck } from '../lib/providerCheck';
 import { ADMIN_EMAILS } from '../lib/admin';
+import { suspendAccount } from '../lib/suspendAccount';
 import {
   ACTIVE_TASK_STATUSES, AccountRecord, AccountState, accountState, closedAccountStub, matchesSearch,
-  suspendFields, verificationCounts,
+  verificationCounts,
 } from '../lib/accountStatus';
 
 /**
@@ -117,12 +118,7 @@ export default function AdminAccounts() {
   const suspend = async (user: AccountRecord, reason: string) => {
     setBusyId(user.uid);
     try {
-      const fields = suspendFields(reason, reviewer());
-      const batch = writeBatch(db);
-      batch.update(doc(db, 'users', user.uid), fields);
-      // Take a provider out of what clients can see until they're reactivated.
-      if (user.role === 'tasker') batch.delete(doc(db, PROVIDER_PROFILES, user.uid));
-      await batch.commit();
+      const fields = await suspendAccount(user, reason);
       patchLocal(user.uid, { ...user, ...fields });
       toast.success(`${user.displayName || 'Account'} is suspended`);
     } catch (err) {

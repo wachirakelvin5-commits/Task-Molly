@@ -30,7 +30,7 @@ export const HELD_MESSAGE: Record<Side, string> = {
 export const PROVIDER_JOB_STATUSES = ['accepted', 'assigned', 'in-progress', 'awaiting-confirmation', 'completed', 'cancelled'];
 
 const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
-const nairobiDay = (ms: number) => new Date(ms + 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
+export const nairobiDay = (ms: number) => new Date(ms + 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
 /** The last day of the job (YYYY-MM-DD), or null when nothing says when it is. */
 export function dueDay(job: Record<string, any>): string | null {
