@@ -2,7 +2,6 @@ import { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
 import { UserProfile } from '../types';
 import { 
-  Star, 
   LogOut, 
   Briefcase,
   MessageSquare,
@@ -112,7 +111,7 @@ export default function ProviderDashboard({ user }: ProviderDashboardProps) {
           />
         </motion.div>
 
-        {/* Greeting & Rating */}
+        {/* Greeting */}
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
@@ -122,11 +121,6 @@ export default function ProviderDashboard({ user }: ProviderDashboardProps) {
           <h1 className="text-2xl md:text-3xl font-black text-rich-black tracking-tight">
             Habari, <span className="text-accent-gold">{user.displayName?.split(' ')[0] || 'Pro'}!</span>
           </h1>
-          <div className="flex items-center justify-center gap-1.5 text-accent-gold mt-1">
-            <Star size={14} fill="currentColor" />
-            <span className="text-xs font-bold text-rich-black">4.9</span>
-            <span className="text-[10px] text-rich-black/40 font-semibold">(124 reviews)</span>
-          </div>
         </motion.div>
 
         {/* Usable Online / Offline Toggle Button */}
