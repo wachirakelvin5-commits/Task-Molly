@@ -17,7 +17,7 @@ export interface RequestFormInput {
   unitOrApartment: string;
   description: string;
   scheduledDate: string; // YYYY-MM-DD
-  scheduledTimeSlot: string; // 12-hour clock, e.g. "9:30 AM" (clockTime.ts)
+  scheduledTimeSlot: string; // 12-hour clock, e.g. "9:00 AM" (clockTime.ts)
   /** Tailoring only: how the garments get to and from the tailor. */
   handover?: Handover;
 }

@@ -3,12 +3,11 @@ import { motion, AnimatePresence } from 'motion/react';
 import { X, ArrowLeft, Search, Send, ArrowRight, Check } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { auth } from '../firebase';
-import { clockTime, type Meridiem } from '../lib/clockTime';
 import { buildRequestPayload, localIsoDate, submitServiceRequest } from '../lib/requestForm';
 import { requestToForm } from '../lib/editRequest';
 import type { RequestContact } from '../lib/requestContact';
 import HandoverPicker from './HandoverPicker';
-import TimeEntry from './TimeEntry';
+import TimePicker from './TimePicker';
 import type { Handover } from '../lib/tailoring';
 import { toast } from 'sonner';
 import { savePendingRequest } from '../lib/pendingRequestService';
@@ -99,7 +98,6 @@ export default function TaskRequestModal({
   // Scheduling (ASAP removed, schedule date kept)
   const [scheduledDate, setScheduledDate] = useState(() => saved?.scheduledDate ?? localIsoDate());
   const [time, setTime] = useState(saved?.time ?? '');
-  const [meridiem, setMeridiem] = useState<Meridiem | null>(saved?.meridiem ?? null);
   // Tailoring only: how the garments get to and from the tailor.
   const [handover, setHandover] = useState<Handover>(saved?.handover ?? 'drop_off');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -174,9 +172,8 @@ export default function TaskRequestModal({
       return;
     }
 
-    const scheduledTimeSlot = clockTime(time, meridiem);
-    if (!scheduledTimeSlot) {
-      toast.error(clockTime(time, 'AM') ? 'Please choose AM or PM' : 'Please type a time from 1:00 to 12:59, e.g. 9:30');
+    if (!time) {
+      toast.error('Please choose a time');
       return;
     }
 
@@ -199,7 +196,7 @@ export default function TaskRequestModal({
           startLabel: premium ? startLabel(scheduledDate) : undefined,
         }),
         scheduledDate,
-        scheduledTimeSlot,
+        scheduledTimeSlot: time,
         handover,
       }),
       ...journeyFields(selectedService.id, preferences, premium ? premiumMonths : null),
@@ -612,10 +609,12 @@ export default function TaskRequestModal({
                         className="w-full min-w-0 bg-transparent text-rich-black focus:outline-none cursor-pointer"
                       />
                     </label>
-                    <div className={`${BOX} !py-2 sm:!py-3 flex flex-col items-start sm:flex-row sm:items-center gap-0 sm:gap-2 text-left`}>
-                      <span className="text-[10px] sm:text-[inherit] text-rich-black/40 shrink-0 leading-tight">{premium ? 'Start time' : 'Time'}</span>
-                      <TimeEntry time={time} onTimeChange={setTime} meridiem={meridiem} onMeridiemChange={setMeridiem} />
-                    </div>
+                    <TimePicker
+                      value={time}
+                      onChange={setTime}
+                      caption={premium ? 'Start time' : 'Time'}
+                      className={`${BOX} !py-2 sm:!py-3 flex flex-col items-start sm:flex-row sm:items-center gap-0 sm:gap-2 text-left`}
+                    />
                   </div>
 
                   {/* Submit */}

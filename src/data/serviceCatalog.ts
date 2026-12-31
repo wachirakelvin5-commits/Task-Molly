@@ -57,7 +57,7 @@ export interface ServiceItem {
 export const REQUEST_SERVICES: ServiceItem[] = [
   { id: 'errand_runner', name: 'Errand Runner', category: 'general', IconComponent: ErrandRunnerIcon, descriptionPrompt: 'List your errands' },
   { id: 'shopping', name: 'Shopping', category: 'general', IconComponent: ShoppingIcon, descriptionPrompt: 'Type your list', notepad: true },
-  { id: 'grocery_shopping', name: 'Grocery Shopping', category: 'general', IconComponent: GroceryIcon, descriptionPrompt: 'Type your list', notepad: true },
+  { id: 'grocery_shopping', name: 'Grocery & Fruits Shopping', category: 'general', IconComponent: GroceryIcon, descriptionPrompt: 'Type your list', notepad: true },
   { id: 'mama_fua', name: 'Mama Fua Care', category: 'cleaning', IconComponent: MamaFuaIcon },
   { id: 'carpet_sofa_cleaning', name: 'Carpet & Sofa Cleaning', category: 'cleaning', IconComponent: SofaCarpetIcon },
   { id: 'cook_meal', name: 'Cook & Meal Preparation', category: 'care', IconComponent: CookMealIcon },
@@ -105,10 +105,13 @@ export const ALL_SERVICES_CATALOG: ServiceItem[] = [...REQUEST_SERVICES, ...RETI
 /** The services on the task-molly provider list (pen icon): every service except "Other". */
 export const PROVIDER_LIST_SERVICES: ServiceItem[] = REQUEST_SERVICES.filter((s) => s.id !== 'other');
 
+/** Names services used to have, still on requests saved before the change. */
+const FORMER_NAMES: Record<string, string> = { 'grocery shopping': 'grocery_shopping' };
+
 export function findService(idOrName: string | null | undefined): ServiceItem | null {
   if (!idOrName) return null;
   const key = idOrName.trim().toLowerCase();
-  return ALL_SERVICES_CATALOG.find((s) => s.id === idOrName || s.name.toLowerCase() === key) || null;
+  return ALL_SERVICES_CATALOG.find((s) => s.id === idOrName || s.name.toLowerCase() === key || s.id === FORMER_NAMES[key]) || null;
 }
 
 export const POPULAR_LOCATIONS = [

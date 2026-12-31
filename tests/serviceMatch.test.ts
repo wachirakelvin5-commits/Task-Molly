@@ -37,3 +37,9 @@ test('the task checker follows the same rule and shows tasks nobody offers', () 
   assert.equal(bob.visible, 1);
   assert.deepEqual(categoryCoverage([bob], requests, now)[0], { category: 'Cleaning & Domestic', open: 2, providers: 1, unseen: 1 });
 });
+
+test('requests saved under the old grocery name still reach the same providers', () => {
+  const old = { serviceType: 'Grocery Shopping', serviceCategory: 'Outdoor & Relocation' };
+  assert.equal(isForServices(old, ['grocery_shopping']), true);
+  assert.equal(isForServices(old, ['driver']), false);
+});

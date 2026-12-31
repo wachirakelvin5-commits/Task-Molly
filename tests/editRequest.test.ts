@@ -17,7 +17,7 @@ test('a request opens in the form as it was filled in', () => {
   assert.equal(form.unitOrApartment, 'Block A');
   assert.equal(form.location.fullAddress, 'Yaya Centre, Argwings Kodhek Rd, Nairobi');
   assert.deepEqual(form.location.gps, gps);
-  assert.deepEqual([form.scheduledDate, form.time, form.meridiem], ['2027-01-02', '2:30', 'PM']);
+  assert.deepEqual([form.scheduledDate, form.time], ['2027-01-02', '2:30 PM']);
   assert.equal(form.premiumMonths, null);
 });
 
@@ -32,9 +32,9 @@ test('choices, notes and the premium line go back to their own steps, and compos
   }
 });
 
-test('a past date moves to today, and an old time window is left for the client to type', () => {
+test('a past date moves to today, and an old time window is left for the client to choose', () => {
   const form = requestToForm({ ...base, scheduledDate: '2026-12-01', scheduledTimeSlot: 'Morning (08:30 AM - 11:30 AM)' }, null, TODAY);
-  assert.deepEqual([form.scheduledDate, form.time, form.meridiem], [TODAY, '', null]);
+  assert.deepEqual([form.scheduledDate, form.time], [TODAY, '']);
 });
 
 test('custom and concierge requests still open', () => {

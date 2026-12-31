@@ -2,7 +2,6 @@
 import { ServiceItem, findService } from '../data/serviceCatalog';
 import { journeyFor } from '../data/serviceJourneys';
 import type { LocationSelection } from '../components/LocationPicker';
-import type { Meridiem } from './clockTime';
 import type { RequestContact } from './requestContact';
 import { PREMIUM_MONTHS, type Preferences, type PremiumMonths, cleanPreferences } from './requestJourney';
 import { isHandover, type Handover } from './tailoring';
@@ -19,8 +18,8 @@ export interface RequestFormValues {
   notes: string;
   premiumMonths: PremiumMonths | null;
   scheduledDate: string;
+  /** "2:30 PM", or empty when no clear time was saved. */
   time: string;
-  meridiem: Meridiem | null;
   handover: Handover;
 }
 
@@ -54,7 +53,7 @@ export function requestToForm(request: Record<string, any>, contact: RequestCont
   const area = text(request.location);
   const place = comma > 0 ? address.slice(comma + 1).trim() : address || (area === 'To be confirmed' ? '' : area);
 
-  const clock = text(request.scheduledTimeSlot).match(/^(\d{1,2}:\d{2}) (AM|PM)$/);
+  const clock = text(request.scheduledTimeSlot).match(/^\d{1,2}:\d{2} (AM|PM)$/);
   const date = text(request.scheduledDate);
 
   return {
@@ -76,8 +75,7 @@ export function requestToForm(request: Record<string, any>, contact: RequestCont
       ? PREMIUM_MONTHS.find((m) => m === request.durationMonths) ?? 3
       : null,
     scheduledDate: date > today ? date : today,
-    time: clock ? clock[1] : '',
-    meridiem: clock ? (clock[2] as Meridiem) : null,
+    time: clock ? clock[0] : '',
     handover: isHandover(request.handover) ? request.handover : 'drop_off',
   };
 }
