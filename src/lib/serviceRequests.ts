@@ -5,8 +5,7 @@ import {
   doc,
   serverTimestamp,
   updateDoc,
-  writeBatch,
-} from 'firebase/firestore';
+  writeBatch, getDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 import { CONTACT_PATH, splitContact, type RequestContact } from './requestContact';
 import { SERVICE_CATEGORIES, getServiceCategory } from './requestModel';
@@ -103,19 +102,23 @@ function update(requestId: string, fields: Record<string, any>) {
 // ---- Provider actions ----
 
 /**
- * The provider takes an open request; the client then confirms them. They agree the price between themselves.
+ * The provider takes an open request, and it is theirs straight away: nobody has to confirm them.
+ * They agree the price with the client between themselves.
  * Tailoring requests also need the date the garments will be ready (YYYY-MM-DD).
  */
-export function acceptRequest(
+export async function acceptRequest(
   requestId: string,
   provider: { uid: string; displayName?: string },
   readyBy?: string
 ) {
+  // The number on their profile, read fresh because the rules check it matches. The client sees it while the job is on.
+  const phone = String((await getDoc(doc(db, 'users', provider.uid))).data()?.phone || '');
   return update(requestId, {
-    status: 'accepted',
+    status: 'assigned',
     providerId: provider.uid,
     providerName: (provider.displayName || 'Service Provider').slice(0, 100),
     acceptedAt: serverTimestamp(),
+    ...(phone && phone.length <= 40 ? { providerPhone: phone } : {}),
     // Clears a price left by an older version of the app.
     clientPrice: deleteField(),
     providerPrice: deleteField(),
@@ -123,6 +126,7 @@ export function acceptRequest(
   });
 }
 
+/** Only for requests accepted in an older version of the app that the client hasn't confirmed yet: accepting is now final. */
 export function withdrawAcceptance(requestId: string) {
   return update(requestId, {
     status: 'pending',
@@ -151,13 +155,18 @@ export function bookFitting(requestId: string, fittingAt: string) {
 
 // ---- Client actions ----
 
+/** Only for requests accepted in an older version of the app, which waited for the client to confirm. */
 export function confirmProvider(requestId: string) {
   return update(requestId, { status: 'assigned', confirmedAt: serverTimestamp() });
 }
 
+/** The client finds another pro before work starts: offered to the others again for a fresh 3 hours, never to this one. */
 export function rejectProvider(requestId: string, providerId: string) {
   return update(requestId, {
     status: 'pending',
+    postedAt: serverTimestamp(),
+    confirmedAt: deleteField(),
+    providerPhone: deleteField(),
     providerId: deleteField(),
     providerName: deleteField(),
     acceptedAt: deleteField(),
@@ -174,7 +183,7 @@ export function confirmHandover(requestId: string) {
 }
 
 export function confirmCompletion(requestId: string) {
-  return update(requestId, { status: 'completed', completedAt: serverTimestamp() });
+  return update(requestId, { status: 'completed', completedAt: serverTimestamp(), providerPhone: deleteField() });
 }
 
 export function reportIssue(requestId: string) {
@@ -182,7 +191,7 @@ export function reportIssue(requestId: string) {
 }
 
 export function cancelRequest(requestId: string) {
-  return update(requestId, { status: 'cancelled', cancelledAt: serverTimestamp() });
+  return update(requestId, { status: 'cancelled', cancelledAt: serverTimestamp(), providerPhone: deleteField() });
 }
 
 /** Offers a request no pro took to providers again, for another 3 hours. */

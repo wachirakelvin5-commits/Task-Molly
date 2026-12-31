@@ -38,7 +38,7 @@ Service Details: Information related to service requests, bids, reviews, and rat
 Information Collected Automatically:
 Device and Log Data: IP address, device type, operating system, browser type, unique device identifiers, and mobile network information.
 Usage Information: Pages viewed, features used, time spent, and other activity logs.
-Location Data: With your consent, we collect precise or approximate location data to match Clients with nearby Taskers and improve service accuracy. If you use your current location on a request, we save that GPS point with it. Only you, our admins and the provider you confirm can see it, and the provider only until the job is signed off. We also send it to Photon, an address lookup service, to find your road.
+Location Data: With your consent, we collect precise or approximate location data to match Clients with nearby Taskers and improve service accuracy. If you use your current location on a request, we save that GPS point with it. Only you, our admins and the provider who accepts your request can see it, and the provider only until the job is signed off. We also send it to Photon, an address lookup service, to find your road.
 Cookies and Tracking Technologies: We use cookies and similar technologies to authenticate users, remember preferences, analyze trends, and personalize your experience.
 
 Information From Third Parties:

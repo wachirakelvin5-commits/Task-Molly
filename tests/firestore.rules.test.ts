@@ -425,7 +425,82 @@ describe('provider acceptance', () => {
   });
 });
 
-describe('client confirmation of the provider', () => {
+describe('accepting takes the job at once, without the client confirming', () => {
+  const CONTACT = `${REQ}/private/contact`;
+  const take = (uid: string, over: Record<string, any> = {}) => updateDoc(doc(db(uid), REQ), stamp({
+    status: 'assigned', providerId: uid, providerName: uid, acceptedAt: serverTimestamp(),
+    clientPrice: deleteField(), providerPrice: deleteField(), ...over,
+  }));
+  /** Back to other providers: the client finds another pro, or (refused) the provider tries to pull out. */
+  const reopen = (uid: string, over: Record<string, any> = {}) => updateDoc(doc(db(uid), REQ), stamp({
+    status: 'pending', providerId: deleteField(), providerName: deleteField(), providerPhone: deleteField(), acceptedAt: deleteField(),
+    confirmedAt: deleteField(), readyBy: deleteField(), postedAt: serverTimestamp(), ...over,
+  }));
+  beforeEach(async () => {
+    await seed({});
+    await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), CONTACT), { clientPhone: '0712 345 678' }));
+  });
+
+  test('accept → start; only one provider gets it, and only an approved one', async () => {
+    await assertFails(take('carol'));
+    await assertFails(take('eve'));
+    await assertFails(take('bob', { providerId: 'dave' }));
+    await assertFails(take('bob', { confirmedAt: serverTimestamp() }));
+    await assertSucceeds(take('bob'));
+    await assertFails(take('dave'));
+    await assertSucceeds(updateDoc(doc(db('bob'), REQ), stamp({ status: 'in-progress', startedAt: serverTimestamp() })));
+  });
+
+  test('not an expired request', async () => {
+    await seed({ postedAt: Timestamp.fromMillis(Date.now() - 4 * 3600 * 1000) });
+    await assertFails(take('bob'));
+  });
+
+  test('accepting is final for the provider, before and after starting', async () => {
+    await assertSucceeds(take('bob'));
+    await assertFails(reopen('bob'));
+    await assertFails(reopen('bob', { rejectedProviderIds: arrayUnion('bob') }));
+    await assertFails(updateDoc(doc(db('bob'), REQ), stamp({ status: 'cancelled', cancelledAt: serverTimestamp() })));
+    await updateDoc(doc(db('bob'), REQ), stamp({ status: 'in-progress', startedAt: serverTimestamp() }));
+    await assertFails(reopen('bob'));
+    await assertFails(reopen('alice', { rejectedProviderIds: arrayUnion('bob') }));
+  });
+
+  test('the client can find another pro before work starts, even hours later; the first one loses access', async () => {
+    const swap = { rejectedProviderIds: arrayUnion('bob') };
+    await assertSucceeds(take('bob'));
+    await assertSucceeds(getDoc(doc(db('bob'), CONTACT)));
+    await env.withSecurityRulesDisabled((ctx) => updateDoc(doc(ctx.firestore(), REQ), { postedAt: Timestamp.fromMillis(Date.now() - 9 * 3600 * 1000) }));
+    await assertFails(reopen('eve', swap));
+    await assertFails(reopen('alice'));
+    await assertFails(reopen('alice', { ...swap, postedAt: Timestamp.fromMillis(Date.now() + 9e7) }));
+    await assertSucceeds(reopen('alice', swap));
+    await assertFails(getDoc(doc(db('bob'), CONTACT)));
+    await assertFails(take('bob'));
+    await assertSucceeds(take('dave'));
+    await assertSucceeds(getDoc(doc(db('dave'), CONTACT)));
+  });
+
+  test("the provider's phone number: only their own, only for this client, and gone when the job is open again or over", async () => {
+    await env.withSecurityRulesDisabled((ctx) => updateDoc(doc(ctx.firestore(), 'users/bob'), { phone: '0722 000 111' }));
+    await assertFails(setDoc(doc(db('alice'), 'serviceRequests/req9'), newRequest('alice', { providerPhone: '0722 000 111' })));
+    await assertFails(take('bob', { providerPhone: '0700 000 000' }));
+    await assertFails(take('dave', { providerPhone: '0722 000 111' }));
+    await assertFails(take('bob', { status: 'accepted', providerPhone: '0722 000 111' }));
+    await assertSucceeds(take('bob', { providerPhone: '0722 000 111' }));
+    await assertSucceeds(getDoc(doc(db('alice'), REQ)));
+    await assertFails(getDoc(doc(db('dave'), REQ)));
+    await assertFails(getDoc(doc(db('eve'), REQ)));
+    const { providerPhone: _, ...keepsPhone } = { providerPhone: 0, status: 'pending', providerId: deleteField(), providerName: deleteField(), acceptedAt: deleteField(), rejectedProviderIds: arrayUnion('bob') };
+    await assertFails(updateDoc(doc(db('alice'), REQ), stamp(keepsPhone)));
+    await assertFails(updateDoc(doc(db('alice'), REQ), stamp({ status: 'cancelled', cancelledAt: serverTimestamp(), providerPhone: '0700' })));
+    await assertSucceeds(updateDoc(doc(db('alice'), REQ), stamp({ status: 'cancelled', cancelledAt: serverTimestamp(), providerPhone: deleteField() })));
+    await seed({ status: 'awaiting-confirmation', providerId: 'bob', providerName: 'bob', providerPhone: '0722 000 111' });
+    await assertSucceeds(updateDoc(doc(db('alice'), REQ), stamp({ status: 'completed', completedAt: serverTimestamp(), providerPhone: deleteField() })));
+  });
+});
+
+describe('client confirmation of the provider (requests accepted in older app versions)', () => {
   beforeEach(() => seed({ status: 'accepted', providerId: 'bob', providerName: 'bob', acceptedAt: Timestamp.now() }));
 
   test('the provider cannot confirm themselves', async () => {

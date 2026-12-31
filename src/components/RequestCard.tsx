@@ -7,7 +7,7 @@ import { chatRole } from '../lib/taskChat';
 import { taskRef } from '../lib/taskRef';
 import { isTailoring, tailoringSummary } from '../lib/tailoring';
 import { useRequestContact } from '../hooks/useRequestContact';
-import ClientContactLine from './ClientContactLine';
+import ClientContactLine, { PhoneLink } from './ClientContactLine';
 import { TaskChatModal } from './TaskChat';
 
 const CATEGORY_ICONS: Record<string, typeof Briefcase> = {
@@ -67,7 +67,7 @@ export default function RequestCard({ request, side, badge, note, children, fill
   const user = auth.currentUser;
   const role = chatRole(request, user?.uid);
   const [chatOpen, setChatOpen] = useState(false);
-  // The client and their confirmed provider see the full address; everyone else just the area.
+  // The client and the provider who took the request see the full address; everyone else just the area.
   const contact = useRequestContact(request);
   const myName =
     (role === 'client' ? request.clientName : request.providerName) || user?.displayName || (role === 'client' ? 'Client' : 'Provider');
@@ -85,7 +85,7 @@ export default function RequestCard({ request, side, badge, note, children, fill
     <CardButton onClick={() => setChatOpen(true)}>
       <span className="inline-flex max-w-full items-center gap-1.5">
         <MessageSquare size={13} className="shrink-0" />
-        <span className="truncate">Message {role === 'client' ? request.providerName || 'provider' : 'client'}</span>
+        <span className="truncate">Message {role === 'client' ? 'provider' : 'client'}</span>
       </span>
     </CardButton>
   );
@@ -111,10 +111,12 @@ export default function RequestCard({ request, side, badge, note, children, fill
     const menu = side === 'provider' ? cookingMenu(request) : null;
     const words = menu ? menu.words : request.description;
     const underWay = ['assigned', 'in-progress', 'awaiting-confirmation'].includes(status);
-    // New tasks say "Waiting for a pro" also once a pro has accepted; the buttons then name them.
-    // The pro who accepted is the one waiting, so their card says so.
+    // 'accepted' only comes from older versions of the app: the client still confirms those.
     const ribbonStatus = status === 'accepted' && side === 'client' ? 'pending' : status;
-    const statusText = badge || (status === 'accepted' && side === 'provider' ? 'Waiting for the client' : STATUS_LABELS[ribbonStatus]) || status;
+    const statusText = badge
+      || (status === 'accepted' && side === 'provider' && 'Waiting for the client')
+      || (status === 'assigned' && side === 'client' && `${request.providerName || 'A provider'} accepted your request`)
+      || STATUS_LABELS[ribbonStatus] || status;
     return (
       <div
         data-testid="request-card"
@@ -155,6 +157,9 @@ export default function RequestCard({ request, side, badge, note, children, fill
               <span className="truncate">{request.scheduledTime || request.urgency || 'Time not set'}</span>
             </div>
             {side === 'provider' && <ClientContactLine contact={contact} />}
+            {side === 'client' && underWay && request.providerPhone && (
+              <div data-testid="provider-phone"><PhoneLink number={String(request.providerPhone)} /></div>
+            )}
           </div>
 
           {(underWay || side === 'provider') && tailoringChips}

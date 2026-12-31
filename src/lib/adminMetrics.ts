@@ -87,7 +87,7 @@ export const STAGE_LABELS: Record<LiveStage, string> = {
   expiring: 'Expiring soon',
   expired: 'Expired, nobody accepted',
   accepted: 'Awaiting client confirmation',
-  assigned: 'Pro confirmed, not started',
+  assigned: 'Pro accepted, not started',
   'in-progress': 'In progress',
   'awaiting-confirmation': 'Awaiting client sign-off',
   issue: 'Issue reported',

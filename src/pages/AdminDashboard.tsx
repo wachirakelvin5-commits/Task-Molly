@@ -303,12 +303,13 @@ export default function AdminDashboard() {
               providerName: deleteField(),
               acceptedAt: deleteField(),
               confirmedAt: deleteField(),
+              providerPhone: deleteField(),
               // Clears a price left by an older version of the app.
               clientPrice: deleteField(),
               providerPrice: deleteField(),
               postedAt: serverTimestamp(),
             }
-          : { status: 'cancelled', cancelledAt: serverTimestamp(), cancelledBy: 'admin' };
+          : { status: 'cancelled', cancelledAt: serverTimestamp(), cancelledBy: 'admin', providerPhone: deleteField() };
 
     setBusyId(r.id);
     try {
@@ -460,7 +461,7 @@ export default function AdminDashboard() {
               />
               <StatTile label="Completed today" value={today.completed} icon={CheckCircle2} hint="Signed off by the client" />
               <StatTile label="Cancelled today" value={today.cancelled} icon={Ban} />
-              <StatTile label="Assigned" value={today.assigned} icon={ShieldCheck} hint="Pro confirmed, not started" />
+              <StatTile label="Assigned" value={today.assigned} icon={ShieldCheck} hint="Pro accepted, not started" />
               <StatTile label="In progress" value={today.inProgress} icon={Wrench} hint="Work underway now" />
             </div>
           </section>

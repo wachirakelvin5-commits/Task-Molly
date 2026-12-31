@@ -133,7 +133,11 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
       toast.info('This request has expired. The client can post it again.');
       return;
     }
-    runAction(task.id, () => acceptRequest(task.id, { uid: user.uid, displayName: user.displayName }, readyBy), 'Accepted – waiting for the client to confirm you', 'active');
+    const phoneNote = user.phone
+      ? 'The client will see your phone number.'
+      : 'You have no phone number on your profile, so the client can only message you. You can add one under Edit profile.';
+    if (!window.confirm(`Accept this job? Once you accept, it's yours and you can't withdraw. ${phoneNote}`)) return;
+    runAction(task.id, () => acceptRequest(task.id, { uid: user.uid, displayName: user.displayName }, readyBy), 'Accepted – the job is yours. Message the client to agree the details.', 'active');
   };
 
   const hideRequest = (requestId: string) => {
@@ -173,6 +177,7 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
     const busy = busyId === job.id;
 
     switch (job.status) {
+      // Accepted in an older version of the app: still waiting for the client, so not locked in yet.
       case 'accepted':
         return (
           <RequestCard fill layout="new" key={job.id} request={job} side="provider">
@@ -336,7 +341,7 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
               <span className={`px-1.5 rounded-full text-[10px] ${activeTab === tab.id ? 'bg-accent-gold text-white font-bold' : 'bg-warm-gray text-rich-black/60'}`}>
                 {tab.count}
               </span>
-              {/* A confirmed job is waiting for the pro to start it */}
+              {/* A job is waiting for the pro to start it */}
               {tab.id === 'active' && activeJobs.some(j => j.status === 'assigned') && (
                 <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-red-500 border-2 border-white" title="Needs your action" />
               )}

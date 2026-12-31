@@ -41,8 +41,8 @@ const TAB_STATUSES: Record<TaskTab, string[]> = {
 };
 
 const EMPTY_MESSAGES: Record<TaskTab, string> = {
-  new: 'No new tasks. Requests you post appear here until a pro is confirmed.',
-  ongoing: 'No ongoing tasks. Jobs move here once you confirm a pro.',
+  new: 'No new tasks. Requests you post appear here until a provider accepts.',
+  ongoing: 'No ongoing tasks. Jobs move here as soon as a provider accepts.',
   history: 'No completed or cancelled tasks yet.',
 };
 
@@ -60,6 +60,12 @@ export default function ClientTasks({ user }: ClientTasksProps) {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [isSyncing, setIsSyncing] = useState(false);
   const [now] = useNow();
+  // Jobs a provider has taken that the client has already seen in Ongoing; new ones show the red dot.
+  const seenKey = `seen_accepted_${user.uid}`;
+  const [seenAccepted, setSeenAccepted] = useState<string[]>(() => {
+    try { return JSON.parse(localStorage.getItem(seenKey) || '[]'); } catch { return []; }
+  });
+  const acceptKey = (r: any) => `${r.id}:${r.providerId}`;
   const [editing, setEditing] = useState<{ request: any; contact: RequestContact | null } | null>(null);
 
   // A request filled in before login is posted once the user lands here signed in.
@@ -107,6 +113,14 @@ export default function ClientTasks({ user }: ClientTasksProps) {
 
     return () => unsubscribe();
   }, [user.uid]);
+
+  useEffect(() => {
+    if (taskViewTab !== 'ongoing') return;
+    const current = requests.filter((r) => r.status === 'assigned').map(acceptKey);
+    if (current.every((key) => seenAccepted.includes(key))) return;
+    setSeenAccepted(current);
+    try { localStorage.setItem(seenKey, JSON.stringify(current)); } catch { /* private browsing: the dot just returns */ }
+  }, [taskViewTab, requests]);
 
   const runAction = async (requestId: string, action: () => Promise<void>, successMessage: string) => {
     setBusyId(requestId);
@@ -211,6 +225,7 @@ export default function ClientTasks({ user }: ClientTasksProps) {
           </RequestCard>
         );
       }
+      // Accepted in an older version of the app, before jobs went straight to Ongoing.
       case 'accepted':
         return (
           <RequestCard fill layout="new" key={request.id} request={request} side="client">
@@ -222,11 +237,21 @@ export default function ClientTasks({ user }: ClientTasksProps) {
             </CardButton>
           </RequestCard>
         );
-      // Ongoing: the same card as New tasks, with each button on its own row above "Message <pro's name>".
+      // Ongoing: the same card as New tasks, with each button on its own row above "Message provider".
       case 'assigned':
         return (
           <RequestCard fill layout="new" key={request.id} request={request} side="client">
-            <CardButton variant="danger" disabled={busy} onClick={() => handleCancel(request)}>Cancel request</CardButton>
+            {/* Side by side, so everything fits on a small phone */}
+            <div className="grid grid-cols-2 gap-2">
+              <CardButton
+                disabled={busy}
+                onClick={() => window.confirm(`Find another pro? ${pro} loses this job and it's offered to other providers.`) &&
+                  runAction(request.id, () => rejectProvider(request.id, request.providerId), 'Offered to other pros – see New Tasks')}
+              >
+                Find another pro
+              </CardButton>
+              <CardButton variant="danger" disabled={busy} onClick={() => handleCancel(request)}>Cancel request</CardButton>
+            </div>
           </RequestCard>
         );
       case 'in-progress':
@@ -269,7 +294,7 @@ export default function ClientTasks({ user }: ClientTasksProps) {
     { id: 'ongoing', label: 'Ongoing', icon: Activity },
     { id: 'history', label: 'History', icon: Receipt },
   ];
-  const needsAction = (r: any) => r.status === 'accepted' || (r.status === 'awaiting-confirmation' && !r.issueReportedAt);
+  const needsAction = (r: any) => r.status === 'accepted' || (r.status === 'assigned' && !seenAccepted.includes(acceptKey(r))) || (r.status === 'awaiting-confirmation' && !r.issueReportedAt);
 
   return (
     <div className="h-[100dvh] max-h-[100dvh] bg-primary-bg p-3 sm:p-6 overflow-hidden flex items-stretch justify-center">
