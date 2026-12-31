@@ -34,7 +34,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { collection, deleteField, doc, onSnapshot, query, serverTimestamp, updateDoc, where } from 'firebase/firestore';
+import { arrayUnion, collection, deleteField, doc, onSnapshot, query, serverTimestamp, updateDoc, where } from 'firebase/firestore';
 import { toast } from 'sonner';
 import * as XLSX from 'xlsx';
 import { db, handleFirestoreError, OperationType } from '../firebase';
@@ -299,6 +299,8 @@ export default function AdminDashboard() {
         : action === 'reopen'
           ? {
               status: 'pending',
+              // Not offered to this provider again; also keeps their chat private from the next one.
+              ...(r.providerId ? { rejectedProviderIds: arrayUnion(r.providerId) } : {}),
               providerId: deleteField(),
               providerName: deleteField(),
               acceptedAt: deleteField(),

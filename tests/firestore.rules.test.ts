@@ -21,6 +21,7 @@ import {
   getDoc,
   getDocs,
   increment,
+  orderBy,
   query,
   serverTimestamp,
   setDoc,
@@ -671,6 +672,36 @@ describe('task chat', () => {
     await assertSucceeds(send('bob', 'provider'));
     await assertSucceeds(getDocs(collection(db('alice'), MSGS)));
     await assertSucceeds(getDocs(collection(db('bob'), MSGS)));
+  });
+
+  test('a new provider sees only the chat since they took the task, not the replaced one\'s', async () => {
+    const at = (ms: number) => Timestamp.fromMillis(ms);
+    const MIN = 60_000, now = Date.now(), accepted = at(now - 10 * MIN);
+    await seed({ status: 'assigned', providerId: 'bob', providerName: 'Bob', acceptedAt: accepted, rejectedProviderIds: ['dave'] });
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const fs = ctx.firestore();
+      for (const [id, when] of [['old', now - 30 * MIN], ['new', now - 5 * MIN]] as const) {
+        await setDoc(doc(fs, `${MSGS}/${id}`), { ...msg('alice', 'client'), timestamp: at(when) });
+      }
+      await setDoc(doc(fs, `${REQ}/photos/1`), { senderId: 'alice', data: 'x', timestamp: at(now - 30 * MIN) });
+      await setDoc(doc(fs, `${REQ}/photos/2`), { senderId: 'alice', data: 'x', timestamp: at(now - 5 * MIN) });
+    });
+    const since = (uid: string, from: Timestamp) => getDocs(query(collection(db(uid), MSGS), where('timestamp', '>=', from), orderBy('timestamp')));
+    const seen = await assertSucceeds(since('bob', accepted));
+    assert.deepEqual(seen.docs.map((d) => d.id), ['new']);
+    await assertFails(getDocs(collection(db('bob'), MSGS)));
+    await assertFails(since('bob', at(now - 60 * MIN)));
+    await assertFails(getDoc(doc(db('bob'), `${MSGS}/old`)));
+    await assertFails(getDoc(doc(db('bob'), `${REQ}/photos/1`)));
+    await assertSucceeds(getDoc(doc(db('bob'), `${REQ}/photos/2`)));
+    // They can't move the cut-off back, and the replaced provider sees nothing.
+    await assertFails(updateDoc(doc(db('bob'), REQ), { acceptedAt: at(now - 60 * MIN), updatedAt: serverTimestamp() }));
+    await assertFails(getDocs(collection(db('dave'), MSGS)));
+    // The client and the admins still see everything, and both sides can write.
+    assert.equal((await assertSucceeds(getDocs(collection(db('alice'), MSGS)))).size, 2);
+    assert.equal((await assertSucceeds(getDocs(collection(admin(), MSGS)))).size, 2);
+    await assertSucceeds(getDoc(doc(db('alice'), `${REQ}/photos/1`)));
+    await assertSucceeds(send('bob', 'provider'));
   });
 
   test('admins can read the thread', async () => {
