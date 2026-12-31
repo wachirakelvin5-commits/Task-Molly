@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { collection, doc, getDoc, onSnapshot, query, where } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, onSnapshot, query, where } from 'firebase/firestore';
 import {
   AlertTriangle,
   CalendarClock,
@@ -18,6 +18,7 @@ import { FEE_TARGET_SHARE, STAGE_LABELS, formatDateTime, formatKES, getStage, no
 import { directionsUrl, isGpsPoint } from '../lib/gpsPoint';
 import { CONTACT_PATH, RequestContact, splitContact } from '../lib/requestContact';
 import { toDate } from '../lib/requestModel';
+import { CHARGE_PAYMENTS } from '../lib/chargePayments';
 import { ChatThread } from './TaskChat';
 
 interface Person {
@@ -76,8 +77,11 @@ function PersonCard({ role, name, uid, profile }: { role: string; name?: string;
 /** Where one side's charge stands, from its payment record: undefined while loading, null if there is none. */
 function paymentText(payment: Record<string, any> | null | undefined): string {
   if (payment === undefined) return 'Loading…';
-  if (payment === null) return 'Not requested yet';
+  if (payment === null) return 'Not paid yet';
   switch (payment.status) {
+    case 'submitted': return `Code ${payment.code}, to check`;
+    case 'received': return `Received (${payment.code})`;
+    case 'not_found': return `Not paid: code ${payment.code} not found`;
     case 'paid': return `Paid${payment.mpesaReceipt ? ` (${payment.mpesaReceipt})` : ''}${payment.extraReceipts?.length ? `, paid again: refund ${payment.extraReceipts.join(', ')}` : ''}`;
     case 'pending': return 'Prompt sent, not paid yet';
     case 'failed': return `Not paid${payment.resultDesc ? `: ${payment.resultDesc}` : ''}`;
@@ -121,7 +125,7 @@ export default function AdminTaskDetails({ requestId, onClose }: { requestId: st
     );
   }, [requestId]);
 
-  // Whether each side has paid its charge (written by server/paymentRoutes.ts; none until M-Pesa is on).
+  // Whether each side has paid its charge (a code they entered, or an M-Pesa prompt from server/paymentRoutes.ts).
   const isCompleted = data?.status === 'completed';
   useEffect(() => {
     setCharges({});
@@ -129,7 +133,15 @@ export default function AdminTaskDetails({ requestId, onClose }: { requestId: st
     let active = true;
     for (const side of ['client', 'provider']) {
       getDoc(doc(db, 'payments', `${requestId}_${side}`))
-        .then((snap) => active && setCharges((c) => ({ ...c, [side]: snap.data() ?? null })))
+        .then(async (snap) => {
+          let payment = snap.data() ?? null;
+          if (!payment) {
+            const codes = (await getDocs(query(collection(db, CHARGE_PAYMENTS), where('requestId', '==', requestId)))).docs
+              .map((d) => ({ ...d.data(), code: d.id }) as Record<string, any>).filter((p) => p.side === side);
+            payment = codes.find((p) => p.status !== 'not_found') ?? codes[0] ?? null;
+          }
+          if (active) setCharges((c) => ({ ...c, [side]: payment }));
+        })
         .catch((err) => {
           console.error('Payment record failed to load:', err);
           if (active) setCharges((c) => ({ ...c, [side]: { status: 'unavailable' } }));

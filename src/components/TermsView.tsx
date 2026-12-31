@@ -137,11 +137,11 @@ export default function TermsView() {
                 },
                 {
                   title: 'Task-Molly service charge (Clients)',
-                  text: `After the Client confirms that a job is complete, Task-Molly sends the Client an M-Pesa payment request for its service charge of KES ${CLIENT_SERVICE_CHARGE_KES}. This is for using the Platform and is separate from the job price. Task-Molly may review the charge from time to time; the charge in force when the Tasker is confirmed applies to that job.`,
+                  text: `After the Client confirms that a job is complete, the Client pays Task-Molly its service charge of KES ${CLIENT_SERVICE_CHARGE_KES} by M-Pesa, to the number shown in the app. This is for using the Platform and is separate from the job price. Task-Molly may review the charge from time to time; the charge in force when the Tasker is confirmed applies to that job.`,
                 },
                 {
                   title: 'Task-Molly platform fee (Taskers)',
-                  text: `After each completed job, Task-Molly sends the Tasker an M-Pesa payment request for its platform fee of KES ${PROVIDER_FEE_KES}, whatever the job price. Task-Molly may review the fee from time to time; the fee in force when the Tasker is confirmed applies to that job.`,
+                  text: `After marking a job complete, the Tasker pays Task-Molly its platform fee of KES ${PROVIDER_FEE_KES} by M-Pesa, to the number shown in the app, whatever the job price. Task-Molly may review the fee from time to time; the fee in force when the Tasker is confirmed applies to that job.`,
                 },
                 {
                   title: 'Taxes',
@@ -149,7 +149,7 @@ export default function TermsView() {
                 },
                 {
                   title: 'Unpaid charges',
-                  text: 'Payment requests are sent through third-party payment services, including M-Pesa. Task-Molly may suspend an account until any unpaid Task-Molly charge is settled.',
+                  text: 'Payments are made through third-party payment services, including M-Pesa. The app stays on an unfinished job, and then on its Task-Molly charge, until the job is marked or confirmed complete and an M-Pesa payment code is entered. A Client may close a job after its scheduled day if the Tasker has not marked it complete, and both charges are then due. Task-Molly may suspend an account until any unpaid Task-Molly charge is settled.',
                 },
               ].map((item) => (
                 <div key={item.title}>

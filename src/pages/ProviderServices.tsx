@@ -17,12 +17,15 @@ import {
   isRequestExpired,
   bookFitting,
   chargeFor,
+  finishOverdueJob,
   markJobComplete,
   startJob,
   toDate,
   whyNotOffered,
   withdrawAcceptance,
 } from '../lib/serviceRequests';
+import { HELD_MESSAGE, PROVIDER_JOB_STATUSES, isHeld } from '../lib/serviceCharge';
+import HeldNotice from '../components/HeldNotice';
 import { localIsoDate } from '../lib/requestForm';
 import { formatFitting, isTailoring, isValidFittingAt, isValidReadyBy } from '../lib/tailoring';
 
@@ -97,7 +100,7 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
     const q = query(
       collection(db, 'serviceRequests'),
       where('providerId', '==', user.uid),
-      where('status', 'in', [...ACTIVE_STATUSES, ...HISTORY_STATUSES])
+      where('status', 'in', PROVIDER_JOB_STATUSES)
     );
     return onSnapshot(q, (snapshot) => {
       setMyJobs(snapshot.docs.map(d => ({ id: d.id, ...d.data() })).sort(byNewest));
@@ -109,7 +112,17 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
   const availableTasks = openRequests.filter(r =>
     !hiddenIds.includes(r.id) && !whyNotOffered(r, user.uid, now)
   );
-  const activeJobs = myJobs.filter(j => ACTIVE_STATUSES.includes(j.status));
+  const unsortedJobs = myJobs.filter(j => ACTIVE_STATUSES.includes(j.status));
+  // A job whose day has passed holds the provider on My Jobs until it's marked complete, and comes
+  // first there (ChargeGate does the other screens).
+  const isHeldJob = (j: any) => isHeld(j, 'provider', now);
+  const held = unsortedJobs.some(isHeldJob);
+  const activeJobs = held ? [...unsortedJobs.filter(isHeldJob), ...unsortedJobs.filter(j => !isHeldJob(j))] : unsortedJobs;
+  useEffect(() => { if (held) setActiveTab('active'); }, [held]);
+  const stopIfHeld = () => {
+    if (held) toast.error(HELD_MESSAGE.provider, { id: 'held' });
+    return held;
+  };
   const historyJobs = myJobs.filter(j => HISTORY_STATUSES.includes(j.status));
   const completedJobs = historyJobs.filter(j => j.status === 'completed');
   const totalFees = completedJobs.reduce((sum, j) => sum + chargeFor(j, 'provider'), 0);
@@ -189,6 +202,15 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
           </RequestCard>
         );
       case 'assigned':
+        if (isHeldJob(job)) {
+          return (
+            <RequestCard fill layout="new" key={job.id} request={job} side="provider">
+              <CardButton variant="primary" disabled={busy} onClick={() => runAction(job.id, () => finishOverdueJob(job.id, job.status), 'Marked as done – waiting for client sign-off')}>
+                Mark job complete
+              </CardButton>
+            </RequestCard>
+          );
+        }
         if (isTailoring(job)) {
           return (
             <RequestCard fill layout="new" key={job.id} request={job} side="provider">
@@ -239,6 +261,7 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
 
   // Back steps through the tabs: Task History → My Jobs → Available Tasks → the pro's profile page.
   const handleBack = () => {
+    if (stopIfHeld()) return;
     if (activeTab === 'history') setActiveTab('active');
     else if (activeTab === 'active') setActiveTab('available');
     else navigate('/provider-dashboard');
@@ -267,6 +290,7 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
           </h1>
         </div>
 
+        {held && <HeldNotice side="provider" />}
         <div className="flex-1 min-h-0 px-3 sm:px-4 py-3 flex flex-col">
           {activeTab === 'available' && (
             openRequestCategories.length === 0
@@ -313,7 +337,7 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
           {activeTab === 'active' && (
             activeJobs.length === 0
               ? emptyState('No jobs yet. Requests you accept show up here.')
-              : <SwipeDeck alwaysShowPosition resetKey="active" items={activeJobs.map(renderJobCard)} />
+              : <SwipeDeck alwaysShowPosition={!held} resetKey={`active${held}`} items={activeJobs.map(renderJobCard)} />
           )}
 
           {activeTab === 'history' && (
@@ -332,7 +356,7 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
           {tabs.map(tab => (
             <button
               key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
+              onClick={() => { if (!stopIfHeld()) setActiveTab(tab.id); }}
               className={`relative flex-auto justify-center px-2 py-2 rounded-xl text-[11px] sm:text-xs font-bold transition-all whitespace-nowrap flex items-center gap-1 shrink-0 cursor-pointer ${
                 activeTab === tab.id
                   ? 'bg-rich-black text-white shadow-md'
@@ -372,7 +396,7 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
             </button>
           )}
           <button
-            onClick={() => navigate('/provider-my-services')}
+            onClick={() => { if (!stopIfHeld()) navigate('/provider-my-services'); }}
             className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wider font-extrabold px-2.5 max-[359px]:px-2 py-1.5 rounded-full bg-accent-gold/15 text-accent-gold border border-accent-gold/30 hover:bg-accent-gold/25 cursor-pointer shrink-0"
           >
             <Sparkles size={12} />

@@ -604,7 +604,7 @@ export default function Dashboard({ user }: DashboardProps) {
         {showRequestModal && <TaskRequestModal onClose={() => setShowRequestModal(false)} />}
       </AnimatePresence>
 
-      <CornerMenu onLogout={handleLogout} />
+      <CornerMenu side="client" onLogout={handleLogout} />
 
       {/* Edit Profile Modal Component */}
       <EditProfileModal

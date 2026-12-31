@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ChevronRight, Compass, FileText, Lightbulb, LogOut, MessageSquare, Phone, Shield, Users } from 'lucide-react';
+import { ChevronRight, Compass, FileText, Lightbulb, LogOut, MessageSquare, Phone, Shield, Users, Wallet } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import InfoCardModal from './InfoCardModal';
+import ServiceChargeModal from './ServiceChargeModal';
+import type { Side } from '../lib/serviceCharge';
 import { INFO_CARDS, type InfoCard } from '../data/infoCards';
 
 const ICONS: Record<string, LucideIcon> = {
@@ -21,11 +23,13 @@ const LABEL = 'text-[11px] font-black uppercase tracking-wider text-rich-black/7
 
 /**
  * The round button at the bottom right of the profile pages. It opens the landing page's
- * placards (Get to Know Us … Fun Facts) and, last, Log Out, which logs out straight away.
+ * placards (Get to Know Us … Fun Facts), then Service Charge (only here, never on the landing
+ * page) and, last, Log Out, which logs out straight away.
  */
-export default function CornerMenu({ onLogout }: { onLogout: () => void }) {
+export default function CornerMenu({ side, onLogout }: { side: Side; onLogout: () => void }) {
   const [open, setOpen] = useState(false);
   const [card, setCard] = useState<InfoCard | null>(null);
+  const [showCharge, setShowCharge] = useState(false);
 
   return (
     <>
@@ -67,6 +71,14 @@ export default function CornerMenu({ onLogout }: { onLogout: () => void }) {
                 );
               })}
 
+              <button onClick={() => { setShowCharge(true); setOpen(false); }} className={ROW}>
+                <div className="flex items-center gap-2.5">
+                  <div className={ICON_BOX}><Wallet size={15} /></div>
+                  <span className={LABEL}>Service Charge</span>
+                </div>
+                <ChevronRight size={14} className="text-rich-black/30 group-hover:text-accent-gold group-hover:translate-x-0.5 transition-all shrink-0" />
+              </button>
+
               <button onClick={onLogout} className={ROW}>
                 <div className="flex items-center gap-2.5">
                   <div className={ICON_BOX}><LogOut size={15} /></div>
@@ -93,6 +105,7 @@ export default function CornerMenu({ onLogout }: { onLogout: () => void }) {
       <AnimatePresence>
         {card && <InfoCardModal key={card.title} card={card} onClose={() => setCard(null)} />}
       </AnimatePresence>
+      {showCharge && <ServiceChargeModal side={side} onClose={() => setShowCharge(false)} />}
     </>
   );
 }
