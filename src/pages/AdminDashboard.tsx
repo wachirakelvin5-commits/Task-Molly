@@ -534,6 +534,12 @@ export default function AdminDashboard() {
             <ShieldCheck size={14} className="text-emerald-600" /> Provider verifications
           </Link>
           <Link
+            to="/admin-charges"
+            className="px-5 py-3 bg-white border border-warm-gray rounded-xl text-xs font-semibold text-rich-black hover:border-rich-black/40 flex items-center gap-2"
+          >
+            <Wallet size={14} className="text-accent-gold" /> Service charges
+          </Link>
+          <Link
             to="/admin-task-check"
             className="px-5 py-3 bg-white border border-warm-gray rounded-xl text-xs font-semibold text-rich-black hover:border-rich-black/40 flex items-center gap-2"
           >

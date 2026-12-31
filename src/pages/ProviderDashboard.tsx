@@ -232,7 +232,7 @@ export default function ProviderDashboard({ user }: ProviderDashboardProps) {
         </motion.div>
       </div>
 
-      <CornerMenu onLogout={handleLogout} />
+      <CornerMenu side="provider" onLogout={handleLogout} />
 
       {/* Edit Profile Modal */}
       <EditProfileModal

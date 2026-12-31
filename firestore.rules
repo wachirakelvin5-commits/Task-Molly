@@ -253,6 +253,12 @@ service cloud.firestore {
         return data.status == 'pending' && posted is timestamp && request.time < posted + duration.value(3, 'h');
       }
 
+      // Midnight in Nairobi (UTC+3) at the end of a YYYY-MM-DD day.
+      function endOfDay(day) {
+        let p = day.split('-');
+        return timestamp.date(int(p[0]), int(p[1]), int(p[2])) + duration.value(21, 'h');
+      }
+
       function clientTransition() {
         let previouslyRejected = existing().get('rejectedProviderIds', []);
         return existing().clientId == request.auth.uid && (
@@ -280,6 +286,10 @@ service cloud.firestore {
           // Sign off completed work
           (fromTo('awaiting-confirmation', 'completed') &&
             changed().hasOnly(['status', 'completedAt', 'providerPhone', 'updatedAt']) && dropsPhoneIfChanged() && stampedNow('completedAt')) ||
+          // Close a job after its scheduled day (midnight in Nairobi) when the pro never marked it complete
+          ((fromTo('assigned', 'completed') || fromTo('in-progress', 'completed')) &&
+            changed().hasOnly(['status', 'completedAt', 'providerPhone', 'updatedAt']) && dropsPhoneIfChanged() && stampedNow('completedAt') &&
+            isDate(existing().get('scheduledDate', '')) && request.time >= endOfDay(existing().scheduledDate)) ||
           // Flag a problem with work marked complete (a complaint is filed separately)
           (fromTo('awaiting-confirmation', 'awaiting-confirmation') &&
             changed().hasOnly(['issueReportedAt', 'updatedAt']) && stampedNow('issueReportedAt')) ||
@@ -491,6 +501,26 @@ service cloud.firestore {
     match /payments/{paymentId} {
       allow read: if isAdmin() || (isSignedIn() && resource.data.payerId == request.auth.uid);
       allow write: if false;
+    }
+
+    // Service charges people send themselves (src/lib/chargePayments.ts) until M-Pesa prompts are on. The
+    // record's id is the M-Pesa code, so a code can be used once. Only an admin says if the money arrived.
+    match /chargePayments/{code} {
+      function job() {
+        return get(/databases/$(database)/documents/serviceRequests/$(request.resource.data.requestId)).data;
+      }
+      allow read: if isAdmin() || (isSignedIn() && resource.data.payerId == request.auth.uid);
+      allow create: if isSignedIn() && !callerIsBlocked() && code.matches('^[A-Z0-9]{10}$') &&
+        incoming().keys().hasOnly(['requestId', 'side', 'payerId', 'amount', 'status', 'createdAt']) &&
+        incoming().payerId == request.auth.uid && incoming().status == 'submitted' &&
+        incoming().createdAt == request.time && isValidId(incoming().requestId) &&
+        ((incoming().side == 'client' && incoming().amount == 45 &&
+            job().clientId == request.auth.uid && job().status == 'completed') ||
+         (incoming().side == 'provider' && incoming().amount == 50 &&
+            job().get('providerId', '') == request.auth.uid && job().status in ['awaiting-confirmation', 'completed']));
+      allow update: if isAdmin() && incoming().status in ['submitted', 'received', 'not_found'] &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'checkedAt', 'checkedBy']);
+      allow delete: if false;
     }
 
     match /health-check/{docId} {

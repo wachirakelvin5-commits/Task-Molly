@@ -30,6 +30,7 @@ const RequestServicePage = lazy(() => import('./pages/RequestServicePage'));
 import { rememberSignIn } from './lib/signedInBefore';
 import Navbar from './components/Navbar';
 import AddPhonePrompt from './components/AddPhonePrompt';
+import ChargeGate from './components/ChargeGate';
 import { InstallPrompt } from './components/InstallPrompt';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'sonner';
@@ -127,6 +128,7 @@ export default function App() {
       <Router>
         <div className="min-h-[100dvh] bg-primary-bg no-scrollbar overflow-y-auto">
           <NavbarWrapper user={user} hideNavbar={hideNavbar} />
+          {user && <ChargeGate user={user} />}
           {user && <AddPhonePrompt user={user} onSaved={(changes) => setUser({ ...user, ...changes })} />}
           <Suspense fallback={
             <div className="flex items-center justify-center min-h-[60vh]">

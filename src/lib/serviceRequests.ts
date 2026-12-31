@@ -149,6 +149,12 @@ export function markJobComplete(requestId: string) {
   return update(requestId, { status: 'awaiting-confirmation', providerCompletedAt: serverTimestamp() });
 }
 
+/** A job past its day that the provider never started in the app: started and marked complete in one tap. */
+export async function finishOverdueJob(requestId: string, status: string) {
+  if (status === 'assigned') await startJob(requestId);
+  await markJobComplete(requestId);
+}
+
 /** Tailoring: the tailor books (or moves) a fitting while the work is in progress. `fittingAt` is YYYY-MM-DDTHH:MM. */
 export function bookFitting(requestId: string, fittingAt: string) {
   if (!isValidFittingAt(fittingAt)) return Promise.reject(new Error('Choose a date and time for the fitting'));
@@ -184,6 +190,7 @@ export function confirmHandover(requestId: string) {
   return update(requestId, { handoverConfirmedAt: serverTimestamp() });
 }
 
+/** Also closes a job whose day has passed when the provider never marked it complete. */
 export function confirmCompletion(requestId: string) {
   return update(requestId, { status: 'completed', completedAt: serverTimestamp(), providerPhone: deleteField() });
 }

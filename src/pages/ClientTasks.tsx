@@ -15,6 +15,8 @@ import SwipeDeck from '../components/SwipeDeck';
 import { collection, query, where, onSnapshot } from 'firebase/firestore';
 import { toast } from 'sonner';
 import { sendChargePrompts } from '../lib/payments';
+import { HELD_MESSAGE, canCloseForProvider, isHeld, isOverdue } from '../lib/serviceCharge';
+import HeldNotice from '../components/HeldNotice';
 import { buildHistoryPdf } from '../lib/historyPdf';
 import { getPendingRequest, finalizePendingRequest as syncPendingRequestService } from '../lib/pendingRequestService';
 import {
@@ -170,7 +172,18 @@ export default function ClientTasks({ user }: ClientTasksProps) {
     runAction(request.id, () => cancelRequest(request.id), 'Request cancelled');
   };
 
-  const tabRequests = (tab: TaskTab) => requests.filter(r => TAB_STATUSES[tab].includes(r.status));
+  // A job marked complete holds the client on Ongoing until they confirm it (ChargeGate does the other screens).
+  const held = requests.some(r => isHeld(r, 'client', now));
+  useEffect(() => { if (held) setTaskViewTab('ongoing'); }, [held]);
+  const stopIfHeld = () => {
+    if (held) toast.error(HELD_MESSAGE.client, { id: 'held' });
+    return held;
+  };
+
+  const tabRequests = (tab: TaskTab) => {
+    const list = requests.filter(r => TAB_STATUSES[tab].includes(r.status));
+    return held ? [...list.filter(r => isHeld(r, 'client', now)), ...list.filter(r => !isHeld(r, 'client', now))] : list;
+  };
   const visibleRequests = tabRequests(taskViewTab);
   const completedRequests = requests.filter(r => r.status === 'completed');
 
@@ -205,6 +218,7 @@ export default function ClientTasks({ user }: ClientTasksProps) {
 
   // Back steps through the tabs: History → Ongoing → New Tasks → the client's profile page.
   const handleBack = () => {
+    if (stopIfHeld()) return;
     if (taskViewTab === 'history') setTaskViewTab('ongoing');
     else if (taskViewTab === 'ongoing') setTaskViewTab('new');
     else navigate('/dashboard');
@@ -213,6 +227,16 @@ export default function ClientTasks({ user }: ClientTasksProps) {
   const renderClientCard = (request: any) => {
     const busy = busyId === request.id;
     const pro = request.providerName || 'Your pro';
+    // Its day has passed and the provider hasn't marked it complete: the client can close it instead.
+    const jobIsDone = canCloseForProvider(request, now) && (
+      <CardButton
+        variant="primary"
+        disabled={busy}
+        onClick={() => window.confirm('Is this job done? It moves to History and your service charge is due.') && signOff(request.id)}
+      >
+        The job is done
+      </CardButton>
+    );
 
     switch (request.status) {
       case 'pending': {
@@ -241,6 +265,8 @@ export default function ClientTasks({ user }: ClientTasksProps) {
         );
       // Ongoing: the same card as New tasks, with each button on its own row above "Message provider".
       case 'assigned':
+        // Once its day has passed it can only be finished, not cancelled or passed on.
+        if (isOverdue(request, now)) return <RequestCard fill layout="new" key={request.id} request={request} side="client">{jobIsDone}</RequestCard>;
         return (
           <RequestCard fill layout="new" key={request.id} request={request} side="client">
             {/* Side by side, so everything fits on a small phone */}
@@ -264,6 +290,7 @@ export default function ClientTasks({ user }: ClientTasksProps) {
                 I handed the garments over
               </CardButton>
             )}
+            {jobIsDone}
           </RequestCard>
         );
       case 'awaiting-confirmation':
@@ -308,7 +335,7 @@ export default function ClientTasks({ user }: ClientTasksProps) {
             Tasks & <span className="text-accent-gold">Requests</span>
           </h1>
           <button
-            onClick={() => setShowCreateModal(true)}
+            onClick={() => { if (!stopIfHeld()) setShowCreateModal(true); }}
             className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wider font-extrabold px-2.5 py-1.5 rounded-full bg-accent-gold/15 text-accent-gold border border-accent-gold/30 hover:bg-accent-gold/25 cursor-pointer shrink-0"
           >
             <Plus size={12} />
@@ -316,6 +343,7 @@ export default function ClientTasks({ user }: ClientTasksProps) {
           </button>
         </div>
 
+        {held && <HeldNotice side="client" />}
         <div className="flex-1 min-h-0 px-3 sm:px-4 pt-3 pb-2">
           {visibleRequests.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center text-center gap-3 px-6">
@@ -327,7 +355,7 @@ export default function ClientTasks({ user }: ClientTasksProps) {
               {visibleRequests.map(renderClientCard)}
             </div>
           ) : (
-            <SwipeDeck alwaysShowPosition resetKey={taskViewTab} items={visibleRequests.map(renderClientCard)} />
+            <SwipeDeck alwaysShowPosition={!held} resetKey={`${taskViewTab}${held}`} items={visibleRequests.map(renderClientCard)} />
           )}
         </div>
 
@@ -339,7 +367,7 @@ export default function ClientTasks({ user }: ClientTasksProps) {
               return (
                 <button
                   key={id}
-                  onClick={() => setTaskViewTab(id)}
+                  onClick={() => { if (!stopIfHeld()) setTaskViewTab(id); }}
                   className={`relative px-2 sm:px-4 py-2 rounded-xl text-[11px] sm:text-xs font-bold whitespace-nowrap transition-all flex items-center gap-1 sm:gap-1.5 cursor-pointer ${
                     active ? 'bg-rich-black text-white shadow-sm' : 'bg-white text-rich-black/60 border border-warm-gray/60 hover:border-accent-gold'
                   }`}

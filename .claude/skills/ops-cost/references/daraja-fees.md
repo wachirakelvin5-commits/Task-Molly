@@ -14,6 +14,12 @@
 prompts, and is **switched off**. It stays off until the `MPESA_*` variables are set on the server and
 `VITE_PAYMENTS_URL` is set for the website build, so no money moves and fees are KES 0 today.
 
+**Until then (2026-12-31):** people send the charge themselves with M-Pesa Send Money to the number in
+`src/lib/serviceCharge.ts`, enter the M-Pesa code in the app (`chargePayments` in Firestore), and an
+admin checks each code on the admin site → Service charges. The app holds them on the pay pop-up
+until a code is entered. Task Molly pays no fee to receive it. When the prompts are switched on,
+remove this pop-up or make it read the `payments` records, or people will be asked twice.
+
 ## How the money works
 
 - **Daraja API itself is free.** Safaricom charges normal M-Pesa transaction fees on the

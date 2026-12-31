@@ -1381,3 +1381,48 @@ describe('suspended and closed accounts (admin site → Accounts)', () => {
     }));
   });
 });
+
+describe('service charges paid by hand', () => {
+  const CODE = 'UA12BC34DE';
+  const pay = (uid: string, side: string, extra: Record<string, any> = {}, code = CODE) => setDoc(doc(db(uid), `chargePayments/${code}`), {
+    requestId: 'req1', side, payerId: uid, amount: side === 'client' ? 45 : 50, status: 'submitted', createdAt: serverTimestamp(), ...extra,
+  });
+  const admin = () => env.authenticatedContext('boss', { email: 'taskmolly254@gmail.com', email_verified: true }).firestore();
+
+  test('each side enters a code for their own finished job, and a code works once', async () => {
+    await seed({ status: 'awaiting-confirmation', providerId: 'bob', providerName: 'Bob' });
+    await assertFails(pay('alice', 'client'));
+    await assertFails(pay('dave', 'provider'));
+    await assertFails(pay('bob', 'provider', { amount: 5 }));
+    await assertFails(pay('bob', 'provider', { status: 'received' }));
+    await assertFails(pay('bob', 'provider', {}, 'short'));
+    await assertSucceeds(pay('bob', 'provider'));
+    await seed({ status: 'completed', providerId: 'bob', providerName: 'Bob' });
+    await assertFails(pay('alice', 'client'));
+    await assertFails(pay('bob', 'provider'));
+    await assertSucceeds(pay('alice', 'client', {}, 'UA99BC34DE'));
+  });
+
+  test('people read their own codes; only an admin checks them', async () => {
+    await seed({ status: 'completed', providerId: 'bob', providerName: 'Bob' });
+    await assertSucceeds(pay('alice', 'client'));
+    const ref = `chargePayments/${CODE}`;
+    await assertSucceeds(getDoc(doc(db('alice'), ref)));
+    await assertFails(getDoc(doc(db('bob'), ref)));
+    await assertFails(updateDoc(doc(db('alice'), ref), { status: 'received' }));
+    await assertSucceeds(updateDoc(doc(admin(), ref), { status: 'not_found', checkedAt: serverTimestamp(), checkedBy: 'x' }));
+    await assertFails(updateDoc(doc(admin(), ref), { amount: 1 }));
+  });
+
+  test('the client can close a job the provider never marked, only after its day', async () => {
+    const close = () => updateDoc(doc(db('alice'), REQ), stamp({ status: 'completed', completedAt: serverTimestamp() }));
+    const day = (ms: number) => new Date(Date.now() + 3 * 36e5 + ms).toISOString().slice(0, 10);
+    for (const status of ['assigned', 'in-progress']) {
+      await seed({ status, providerId: 'bob', providerName: 'Bob', scheduledDate: day(0) });
+      await assertFails(close());
+      await seed({ status, providerId: 'bob', providerName: 'Bob', scheduledDate: day(-864e5) });
+      await assertFails(updateDoc(doc(db('bob'), REQ), stamp({ status: 'completed', completedAt: serverTimestamp() })));
+      await assertSucceeds(close());
+    }
+  });
+});
