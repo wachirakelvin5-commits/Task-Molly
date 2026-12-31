@@ -117,6 +117,10 @@ export default function PrivacyView() {
                 and removed when you sign out.
               </p>
               <p className="text-sm text-rich-black/70 leading-relaxed">
+                When a provider accepts a request, the client and the provider can see each other's phone number until the
+                job is signed off.
+              </p>
+              <p className="text-sm text-rich-black/70 leading-relaxed">
                 Messages, photos and locations you send in a task's chat can be seen by the other person on that task
                 and our admins, and they stay in the chat after the job ends. Your location is only sent when you
                 choose to share it; we don't follow you.

@@ -241,7 +241,17 @@ export default function ClientTasks({ user }: ClientTasksProps) {
       case 'assigned':
         return (
           <RequestCard fill layout="new" key={request.id} request={request} side="client">
-            <CardButton variant="danger" disabled={busy} onClick={() => handleCancel(request)}>Cancel request</CardButton>
+            {/* Side by side, so everything fits on a small phone */}
+            <div className="grid grid-cols-2 gap-2">
+              <CardButton
+                disabled={busy}
+                onClick={() => window.confirm(`Find another pro? ${pro} loses this job and it's offered to other providers.`) &&
+                  runAction(request.id, () => rejectProvider(request.id, request.providerId), 'Offered to other pros – see New Tasks')}
+              >
+                Find another pro
+              </CardButton>
+              <CardButton variant="danger" disabled={busy} onClick={() => handleCancel(request)}>Cancel request</CardButton>
+            </div>
           </RequestCard>
         );
       case 'in-progress':

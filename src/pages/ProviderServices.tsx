@@ -133,6 +133,10 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
       toast.info('This request has expired. The client can post it again.');
       return;
     }
+    const phoneNote = user.phone
+      ? 'The client will see your phone number.'
+      : 'You have no phone number on your profile, so the client can only message you. You can add one under Edit profile.';
+    if (!window.confirm(`Accept this job? Once you accept, it's yours and you can't withdraw. ${phoneNote}`)) return;
     runAction(task.id, () => acceptRequest(task.id, { uid: user.uid, displayName: user.displayName }, readyBy), 'Accepted – the job is yours. Message the client to agree the details.', 'active');
   };
 
@@ -171,22 +175,15 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
 
   const renderJobCard = (job: any) => {
     const busy = busyId === job.id;
-    const withdrawButton = (
-      <CardButton
-        variant="danger"
-        disabled={busy}
-        onClick={() => window.confirm(`Withdraw from this ${job.serviceType} job? It goes back to other providers.`) &&
-          runAction(job.id, () => withdrawAcceptance(job.id), 'You withdrew from this job')}
-      >
-        Withdraw
-      </CardButton>
-    );
 
     switch (job.status) {
+      // Accepted in an older version of the app: still waiting for the client, so not locked in yet.
       case 'accepted':
         return (
           <RequestCard fill layout="new" key={job.id} request={job} side="provider">
-            {withdrawButton}
+            <CardButton variant="danger" disabled={busy} onClick={() => runAction(job.id, () => withdrawAcceptance(job.id), 'You withdrew from this request')}>
+              Withdraw
+            </CardButton>
           </RequestCard>
         );
       case 'assigned':
@@ -196,7 +193,6 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
               <CardButton variant="primary" disabled={busy} onClick={() => runAction(job.id, () => startJob(job.id), 'Garments received – the client will confirm the handover')}>
                 Garments received
               </CardButton>
-              {withdrawButton}
             </RequestCard>
           );
         }
@@ -205,7 +201,6 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
             <CardButton variant="primary" disabled={busy} onClick={() => runAction(job.id, () => startJob(job.id), 'Job started')}>
               Start job
             </CardButton>
-            {withdrawButton}
           </RequestCard>
         );
       case 'in-progress':

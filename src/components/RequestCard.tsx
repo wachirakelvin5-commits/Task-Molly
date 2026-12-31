@@ -7,7 +7,7 @@ import { chatRole } from '../lib/taskChat';
 import { taskRef } from '../lib/taskRef';
 import { isTailoring, tailoringSummary } from '../lib/tailoring';
 import { useRequestContact } from '../hooks/useRequestContact';
-import ClientContactLine from './ClientContactLine';
+import ClientContactLine, { PhoneLink } from './ClientContactLine';
 import { TaskChatModal } from './TaskChat';
 
 const CATEGORY_ICONS: Record<string, typeof Briefcase> = {
@@ -157,6 +157,9 @@ export default function RequestCard({ request, side, badge, note, children, fill
               <span className="truncate">{request.scheduledTime || request.urgency || 'Time not set'}</span>
             </div>
             {side === 'provider' && <ClientContactLine contact={contact} />}
+            {side === 'client' && underWay && request.providerPhone && (
+              <div data-testid="provider-phone"><PhoneLink number={String(request.providerPhone)} /></div>
+            )}
           </div>
 
           {(underWay || side === 'provider') && tailoringChips}

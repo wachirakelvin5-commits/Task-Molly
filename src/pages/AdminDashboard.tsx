@@ -303,12 +303,13 @@ export default function AdminDashboard() {
               providerName: deleteField(),
               acceptedAt: deleteField(),
               confirmedAt: deleteField(),
+              providerPhone: deleteField(),
               // Clears a price left by an older version of the app.
               clientPrice: deleteField(),
               providerPrice: deleteField(),
               postedAt: serverTimestamp(),
             }
-          : { status: 'cancelled', cancelledAt: serverTimestamp(), cancelledBy: 'admin' };
+          : { status: 'cancelled', cancelledAt: serverTimestamp(), cancelledBy: 'admin', providerPhone: deleteField() };
 
     setBusyId(r.id);
     try {
