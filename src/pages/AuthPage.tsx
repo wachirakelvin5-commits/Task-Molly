@@ -19,6 +19,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { UserRole, UserProfile } from '../types';
 import { Phone, Store, Mail, ArrowRight, CheckCircle2, User, ChevronLeft, Lock, UserPlus, Sparkles, X } from 'lucide-react';
 import { toast } from 'sonner';
+import { signedInBefore } from '../lib/signedInBefore';
 import { PHONE_HELP, tidyPhone } from '../lib/phoneNumber';
 import { finalizePendingRequest as syncPendingRequestService } from '../lib/pendingRequestService';
 import { nameFromEmail } from '../lib/authNames';
@@ -63,7 +64,9 @@ export default function AuthPage() {
       setSelectedRole('client');
     }
 
-    if (modeParam === 'signup' || modeParam === 'register') {
+    // The landing page's Client and Provider buttons open on Sign Up until someone has signed in on this phone.
+    const newHere = !modeParam && !!roleParam && !signedInBefore();
+    if (modeParam === 'signup' || modeParam === 'register' || newHere) {
       setAuthMode('signup');
     } else {
       setAuthMode('signin');
