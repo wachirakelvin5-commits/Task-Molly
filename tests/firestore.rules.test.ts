@@ -263,6 +263,21 @@ describe("the client's phone number and exact address", () => {
     await assertFails(deleteDoc(doc(db('alice'), CONTACT)));
   });
 
+  test('the client can add or correct their phone number until the job is over, and nothing else', async () => {
+    const fix = (uid: string, data: Record<string, any>) => setDoc(doc(db(uid), CONTACT), data, { merge: true });
+    for (const status of ['pending', 'assigned', 'in-progress', 'awaiting-confirmation']) {
+      await seedContact({ status, ...(status === 'pending' ? {} : { providerId: 'bob', providerName: 'bob' }) });
+      await assertSucceeds(fix('alice', { clientPhone: '0799 000 111' }));
+      await assertFails(fix('alice', { address: 'Somewhere else' }));
+      await assertFails(fix('eve', { clientPhone: '0799 000 111' }));
+      await assertFails(fix('bob', { clientPhone: '0799 000 111' }));
+      await env.withSecurityRulesDisabled((ctx) => deleteDoc(doc(ctx.firestore(), CONTACT)));
+      await assertSucceeds(fix('alice', { clientPhone: '0799 000 111' }));
+    }
+    await seedContact({ status: 'completed', providerId: 'bob', providerName: 'bob' });
+    await assertFails(fix('alice', { clientPhone: '0799 000 111' }));
+  });
+
   test('an admin can move them off an older request in one batch', async () => {
     await seed({ clientPhone: '0712 345 678', specificAddress: 'Kilimani', unitOrApartment: 'Apt 4B' });
     const fs = admin();
@@ -464,6 +479,21 @@ describe('accepting takes the job at once, without the client confirming', () =>
     await updateDoc(doc(db('bob'), REQ), stamp({ status: 'in-progress', startedAt: serverTimestamp() }));
     await assertFails(reopen('bob'));
     await assertFails(reopen('alice', { rejectedProviderIds: arrayUnion('bob') }));
+  });
+
+  test('the provider can correct their own number while the job is on, matching their profile', async () => {
+    const fix = (uid: string, providerPhone: any, over = {}) => updateDoc(doc(db(uid), REQ), stamp({ providerPhone, ...over }));
+    await env.withSecurityRulesDisabled((ctx) => updateDoc(doc(ctx.firestore(), 'users/bob'), { phone: '0733 000 111' }));
+    for (const status of ['assigned', 'in-progress', 'awaiting-confirmation']) {
+      await seed({ status, providerId: 'bob', providerName: 'bob', providerPhone: '0722 000 111' });
+      await assertFails(fix('bob', '0700 000 000'));
+      await assertFails(fix('bob', deleteField()));
+      await assertFails(fix('bob', '0733 000 111', { description: 'x' }));
+      await assertFails(fix('dave', '0733 000 111'));
+      await assertSucceeds(fix('bob', '0733 000 111'));
+    }
+    await seed({ status: 'completed', providerId: 'bob', providerName: 'bob' });
+    await assertFails(fix('bob', '0733 000 111'));
   });
 
   test('the client can find another pro before work starts, even hours later; the first one loses access', async () => {

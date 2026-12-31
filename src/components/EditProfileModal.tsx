@@ -3,6 +3,8 @@ import { motion, AnimatePresence } from 'motion/react';
 import { X, User, Mail, Phone, MapPin, Camera, Save } from 'lucide-react';
 import { doc, updateDoc } from 'firebase/firestore';
 import { db } from '../firebase';
+import { PHONE_HELP, tidyPhone } from '../lib/phoneNumber';
+import { updatePhoneOnJobs } from '../lib/savePhone';
 import { syncProviderProfile } from '../lib/providerProfile';
 import { toast } from 'sonner';
 import { UserProfile } from '../types';
@@ -27,6 +29,11 @@ export default function EditProfileModal({ isOpen, onClose, user }: EditProfileM
       toast.error("Name cannot be empty");
       return;
     }
+    const tidiedPhone = tidyPhone(phone);
+    if (!tidiedPhone) {
+      toast.error(PHONE_HELP);
+      return;
+    }
 
     setIsSubmitting(true);
     try {
@@ -34,7 +41,7 @@ export default function EditProfileModal({ isOpen, onClose, user }: EditProfileM
       const updatedProfile: Partial<UserProfile> = {
         displayName: name,
         email: email,
-        phone: phone,
+        phone: tidiedPhone,
         location: location,
         photoURL: photoURL || `https://picsum.photos/seed/${user.uid}/200`
       };
@@ -53,6 +60,10 @@ export default function EditProfileModal({ isOpen, onClose, user }: EditProfileM
       try {
         const userDocRef = doc(db, 'users', user.uid);
         await updateDoc(userDocRef, updatedProfile);
+        // The other side of a job under way sees the corrected number too.
+        if (tidiedPhone !== user.phone && !(await updatePhoneOnJobs(user, tidiedPhone))) {
+          toast.info('Your number is saved, but some jobs under way may still show the old one.');
+        }
         if (user.role === 'tasker') {
           await syncProviderProfile(user.uid).catch(err => console.warn('Could not update public profile:', err));
         }
@@ -180,7 +191,7 @@ export default function EditProfileModal({ isOpen, onClose, user }: EditProfileM
                   type="tel"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
-                  placeholder="e.g. +254 712 345 678"
+                  placeholder="e.g. 0712 345 678"
                   className="w-full pl-11 pr-4 py-3 bg-primary-bg/40 border border-warm-gray rounded-xl text-sm focus:outline-none focus:border-accent-gold transition-all font-medium text-rich-black"
                 />
               </div>

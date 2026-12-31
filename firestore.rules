@@ -238,11 +238,13 @@ service cloud.firestore {
       function dropsPhoneIfChanged() {
         return !changed().hasAny(['providerPhone']) || !('providerPhone' in incoming());
       }
-      // On accept it must be the number on the provider's own record.
+      // It must be the number on the provider's own record.
+      function isOwnPhone(phone) {
+        return phone is string && phone.size() <= 40 && phone == callerProfile().get('phone', '');
+      }
       function noPhoneOrOwn() {
         return !('providerPhone' in incoming()) ||
-          (incoming().status == 'assigned' && incoming().providerPhone is string && incoming().providerPhone.size() <= 40 &&
-            incoming().providerPhone == callerProfile().get('phone', ''));
+          (incoming().status == 'assigned' && isOwnPhone(incoming().providerPhone));
       }
 
       // Open = pending and posted (or reposted) within the last 3 hours.
@@ -311,6 +313,9 @@ service cloud.firestore {
           // Start the job
           (fromTo('assigned', 'in-progress') && isAssignedProvider() &&
             changed().hasOnly(['status', 'startedAt', 'updatedAt']) && stampedNow('startedAt')) ||
+          // Correct their phone number while the job is on
+          (existing().status in ['assigned', 'in-progress', 'awaiting-confirmation'] && isAssignedProvider() &&
+            changed().hasOnly(['providerPhone', 'updatedAt']) && isOwnPhone(incoming().get('providerPhone', null))) ||
           // Mark the work done; the client then signs off
           (fromTo('in-progress', 'awaiting-confirmation') && isAssignedProvider() &&
             changed().hasOnly(['status', 'providerCompletedAt', 'updatedAt']) && stampedNow('providerCompletedAt')) ||
@@ -365,6 +370,9 @@ service cloud.firestore {
           return task().get('providerId', '') == request.auth.uid &&
             task().status in ['assigned', 'in-progress', 'awaiting-confirmation'];
         }
+        function isUnderWay() {
+          return task().status in ['accepted', 'assigned', 'in-progress', 'awaiting-confirmation'];
+        }
         // The exact point, in Kenya and good to 300 m (src/lib/gpsPoint.ts).
         function isValidGps(p) {
           return p is map && p.keys().hasOnly(['lat', 'lng', 'accuracy']) && p.keys().hasAll(['lat', 'lng', 'accuracy']) &&
@@ -383,8 +391,12 @@ service cloud.firestore {
           (isSignedIn() && recordId == 'contact' && (task().clientId == request.auth.uid || isConfirmedProvider()));
         allow list: if false;
         allow create: if recordId == 'contact' && isValidContact(request.resource.data) &&
-          (isAdmin() || (isSignedIn() && savedTask().clientId == request.auth.uid && savedTask().status == 'pending'));
-        allow update: if recordId == 'contact' && isValidContact(request.resource.data) && isAdmin();
+          (isAdmin() || (isSignedIn() && savedTask().clientId == request.auth.uid &&
+            (savedTask().status == 'pending' || (isUnderWay() && request.resource.data.keys().hasOnly(['clientPhone'])))));
+        // The client can correct their phone number until the job is signed off; the address stays as posted.
+        allow update: if recordId == 'contact' && isValidContact(request.resource.data) &&
+          (isAdmin() || (isSignedIn() && task().clientId == request.auth.uid && (task().status == 'pending' || isUnderWay()) &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['clientPhone'])));
         allow delete: if isAdmin();
       }
 
