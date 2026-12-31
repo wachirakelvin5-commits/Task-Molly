@@ -142,11 +142,11 @@ export default function TermsView() {
                 },
                 {
                   title: 'Cancelling',
-                  text: "A Tasker cannot withdraw after accepting. The Client can cancel or ask for another Tasker until the Tasker starts the job or its scheduled day passes; after that, the job can only be completed, unless the Tasker did not turn up. Task-Molly does not charge for a cancelled request.",
+                  text: "A Tasker cannot withdraw after accepting. The Client can cancel or ask for another Tasker until the Tasker starts the job or its scheduled day passes; after that, the job can only be completed, unless the Tasker does not turn up (see below). Task-Molly does not charge for a cancelled request.",
                 },
                 {
                   title: 'If a Tasker does not turn up',
-                  text: "If the scheduled day passes and the Tasker did not start the job that day, the Client can report that they did not turn up and post the request again for other Taskers. We look into each report and may suspend the Tasker. A false report breaks these Terms.",
+                  text: "If the Tasker has not arrived 10 minutes after the start time, the Client can report that they did not turn up and post the request again for other Taskers. We look into each report and may suspend the Tasker. A false report breaks these Terms.",
                 },
                 {
                   title: 'Completing a job',

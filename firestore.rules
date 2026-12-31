@@ -259,6 +259,14 @@ service cloud.firestore {
         return timestamp.date(int(p[0]), int(p[1]), int(p[2])) + duration.value(21, 'h');
       }
 
+      // 10 minutes after a job's start, e.g. ("2027-01-01", "11:00 AM"), Nairobi time. Without a clear time, after its day.
+      function noShowFrom(day, slot) {
+        let p = day.split('-');
+        let t = (slot is string && slot.matches('^(1[0-2]|[1-9]):[0-5][0-9] (AM|PM)$') ? slot : '11:59 PM').split('[: ]');
+        return timestamp.date(int(p[0]), int(p[1]), int(p[2])) +
+          duration.value((int(t[0]) % 12 + (t[2] == 'PM' ? 12 : 0) - 3) * 60 + int(t[1]) + 10, 'm');
+      }
+
       function clientTransition() {
         let previouslyRejected = existing().get('rejectedProviderIds', []);
         return existing().clientId == request.auth.uid && (
@@ -270,12 +278,15 @@ service cloud.firestore {
           // Cancel before work starts
           (existing().status in ['pending', 'accepted', 'assigned'] && incoming().status == 'cancelled' &&
             changed().hasOnly(['status', 'cancelledAt', 'providerPhone', 'updatedAt']) && dropsPhoneIfChanged() && stampedNow('cancelledAt')) ||
-          // The pro never turned up: they only tapped Start job after its scheduled day had passed
-          // (src/lib/noShow.ts). A job they never started is an ordinary cancellation, above.
+          // The pro never turned up (src/lib/noShow.ts): from 10 minutes after the start time, even if they
+          // tapped Start job. Once marked complete, only if they started it after its scheduled day.
+          // A job they never started is an ordinary cancellation, above.
           (existing().status in ['in-progress', 'awaiting-confirmation'] && incoming().status == 'cancelled' &&
             changed().hasOnly(['status', 'cancelledAt', 'providerPhone', 'updatedAt']) && dropsPhoneIfChanged() && stampedNow('cancelledAt') &&
-            isDate(existing().get('scheduledDate', '')) && existing().get('startedAt', null) is timestamp &&
-            existing().startedAt >= endOfDay(existing().scheduledDate)) ||
+            isDate(existing().get('scheduledDate', '')) &&
+            (existing().status == 'in-progress'
+              ? request.time >= noShowFrom(existing().scheduledDate, existing().get('scheduledTimeSlot', ''))
+              : existing().get('startedAt', null) is timestamp && existing().startedAt >= endOfDay(existing().scheduledDate))) ||
           // Confirm the pro who accepted (requests from older versions of the app)
           (fromTo('accepted', 'assigned') &&
             changed().hasOnly(['status', 'confirmedAt', 'updatedAt']) && stampedNow('confirmedAt')) ||

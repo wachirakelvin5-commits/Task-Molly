@@ -1480,24 +1480,46 @@ describe('a provider who never turned up', () => {
     })));
   });
 
-  test('also when the provider only tapped Start job after the day had passed', async () => {
-    for (const status of ['in-progress', 'awaiting-confirmation']) {
-      await taken({ status, startedAt: Timestamp.now() });
+  /** A start time this many minutes ago (or ahead), as the app saves it, in Nairobi time. */
+  const startingIn = (minutes: number) => {
+    const d = new Date(Date.now() + 3 * 36e5 + minutes * 6e4);
+    const h = d.getUTCHours();
+    return { scheduledDate: d.toISOString().slice(0, 10), scheduledTimeSlot: `${h % 12 || 12}:${String(d.getUTCMinutes()).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}` };
+  };
+  const reopen = () => env.withSecurityRulesDisabled((ctx) => deleteDoc(doc(ctx.firestore(), 'serviceRequests/req2')));
+
+  test('from 10 minutes after the start time, even when the provider tapped Start job', async () => {
+    await taken({ status: 'in-progress', startedAt: Timestamp.now(), ...startingIn(-8) });
+    await assertFails(report());
+    await taken({ status: 'in-progress', startedAt: Timestamp.now(), ...startingIn(-12) });
+    await assertSucceeds(report());
+    await reopen();
+    // Midnight and noon, and an older request without a clear time.
+    for (const scheduledTimeSlot of ['12:00 AM', '12:00 PM', 'Morning', undefined]) {
+      const slot = scheduledTimeSlot ? { scheduledTimeSlot } : {};
+      await taken({ status: 'in-progress', ...slot });
       await assertSucceeds(report());
-      await env.withSecurityRulesDisabled((ctx) => deleteDoc(doc(ctx.firestore(), 'serviceRequests/req2')));
+      await reopen();
+      await taken({ status: 'in-progress', scheduledDate: day(1), ...slot });
+      await assertFails(report());
     }
   });
 
-  test('not when the work was started on its day, has no start, or is someone else\'s job', async () => {
-    for (const status of ['in-progress', 'awaiting-confirmation']) {
-      await taken({ status, startedAt: Timestamp.fromMillis(Date.now() - 2 * 864e5) });
-      await assertFails(report());
-      await taken({ status });
-      await assertFails(report());
-      await taken({ status, scheduledDate: day(0), startedAt: Timestamp.now() });
+  test('once marked complete, only when it was started after its day', async () => {
+    await taken({ status: 'awaiting-confirmation', startedAt: Timestamp.now() });
+    await assertSucceeds(report());
+    await reopen();
+    for (const fields of [{ startedAt: Timestamp.fromMillis(Date.now() - 2 * 864e5) }, {}, { scheduledDate: day(0), startedAt: Timestamp.now() }]) {
+      await taken({ status: 'awaiting-confirmation', ...fields });
       await assertFails(report());
     }
+  });
+
+  test('only by the client of that job', async () => {
     await taken({ status: 'assigned' });
     await assertFails(report('eve'));
+    await taken({ status: 'in-progress' });
+    await assertFails(report('eve'));
+    await assertFails(updateDoc(doc(db('bob'), REQ), stamp({ status: 'cancelled', cancelledAt: serverTimestamp() })));
   });
 });
