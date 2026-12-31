@@ -6,12 +6,13 @@ import { submitChargeCode } from '../lib/chargePayments';
 import { amountFor, findMpesaCode, type Side, type UnpaidCharge } from '../lib/serviceCharge';
 
 /** Shown over everything until the person enters the M-Pesa code for this job's charge. It can't be closed. */
-export default function PayChargePopup({ charge, side, payerId, count }: {
+export default function PayChargePopup({ charge, side, payerId, count, onPaid }: {
   charge: UnpaidCharge;
   side: Side;
   payerId: string;
   /** How many charges this person owes, this one included. */
   count: number;
+  onPaid: () => void;
   key?: string;
 }) {
   const [typed, setTyped] = useState('');
@@ -29,6 +30,7 @@ export default function PayChargePopup({ charge, side, payerId, count }: {
     try {
       await submitChargeCode(found, charge.job.id, side, payerId);
       toast.success('Thank you! We’ll check your payment code.');
+      onPaid();
     } catch (err) {
       console.error('Could not save the payment code:', err);
       setProblem((err as { code?: string })?.code === 'permission-denied'

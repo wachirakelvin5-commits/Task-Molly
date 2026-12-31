@@ -8,6 +8,8 @@ import { HELD_MESSAGE, PROVIDER_JOB_STATUSES, isHeld, unpaidCharges, type Charge
 import { useNow } from '../hooks/useNow';
 import type { UserProfile } from '../types';
 import PayChargePopup from './PayChargePopup';
+import ReviewPopup from './ReviewPopup';
+import { shouldAskForReview } from '../lib/reviews';
 
 /** Keeps a signed-in client or provider on an unfinished job, then on its service charge (src/lib/serviceCharge.ts). */
 export default function ChargeGate({ user }: { user: UserProfile }) {
@@ -21,6 +23,9 @@ function Gate({ uid, side }: { uid: string; side: Side; key?: string }) {
   const [jobs, setJobs] = useState<Record<string, any>[]>([]);
   // null = not known (still loading, or the rules for this list aren't published yet): nobody is asked to pay.
   const [payments, setPayments] = useState<ChargePayment[] | null>(null);
+
+  // The job the client has just paid for: asked once to review its provider.
+  const [toReview, setToReview] = useState<Record<string, any> | null>(null);
 
   // The same list the tasks page follows, so having both open costs no extra reads.
   useEffect(() => onSnapshot(
@@ -55,9 +60,13 @@ function Gate({ uid, side }: { uid: string; side: Side; key?: string }) {
     if (sendBack) toast.error(HELD_MESSAGE[side], { id: 'held' });
   }, [sendBack, side]);
 
+  if (toReview) return <ReviewPopup job={toReview} clientId={uid} onClose={() => setToReview(null)} />;
   if (unpaid.length > 0) {
     const charge = unpaid[0];
-    return <PayChargePopup key={charge.job.id} charge={charge} side={side} payerId={uid} count={unpaid.length} />;
+    const onPaid = async () => {
+      if (side === 'client' && (await shouldAskForReview(charge.job))) setToReview(charge.job);
+    };
+    return <PayChargePopup key={charge.job.id} charge={charge} side={side} payerId={uid} count={unpaid.length} onPaid={onPaid} />;
   }
   return sendBack ? <Navigate to={home} replace /> : null;
 }

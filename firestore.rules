@@ -523,6 +523,27 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // The client's review of the provider after a finished job (src/lib/reviews.ts). The record's id is
+    // the job's, so each job is reviewed once. Read by the two of them and the admins.
+    match /reviews/{requestId} {
+      function job() {
+        return get(/databases/$(database)/documents/serviceRequests/$(requestId)).data;
+      }
+      // No record yet can be looked up too: that is how the app knows whether to ask.
+      allow get: if isSignedIn() && (resource == null || isAdmin() ||
+        resource.data.providerId == request.auth.uid || resource.data.clientId == request.auth.uid);
+      allow list: if isAdmin() || (isSignedIn() && resource.data.providerId == request.auth.uid);
+      allow create: if isSignedIn() && !callerIsBlocked() &&
+        incoming().keys().hasOnly(['providerId', 'clientId', 'serviceType', 'rating', 'comment', 'createdAt']) &&
+        incoming().rating is int && incoming().rating >= 1 && incoming().rating <= 5 &&
+        (!('comment' in incoming()) || (incoming().comment is string && incoming().comment.size() <= 500)) &&
+        incoming().createdAt == request.time &&
+        job().status == 'completed' && job().clientId == request.auth.uid && incoming().clientId == request.auth.uid &&
+        incoming().providerId == job().providerId && incoming().serviceType == job().serviceType;
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+
     match /health-check/{docId} {
       allow read: if true;
       allow write: if isAdmin();
