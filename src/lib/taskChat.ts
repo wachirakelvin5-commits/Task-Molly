@@ -3,9 +3,9 @@
  * serviceRequests/{requestId}/messages. firestore.rules lets only the two of them (and the
  * admins) read the thread, and only the two of them write, while the task is active.
  */
-import { addDoc, collection, doc, getDoc, onSnapshot, orderBy, query, serverTimestamp, writeBatch } from 'firebase/firestore';
+import { Timestamp, addDoc, collection, doc, getDoc, onSnapshot, orderBy, query, serverTimestamp, where, writeBatch } from 'firebase/firestore';
 import { db } from '../firebase';
-import { PHOTO_TEXT } from './chatAttachments';
+import { MAX_PHOTOS_PER_TASK, PHOTO_TEXT } from './chatAttachments';
 import { toDate } from './requestModel';
 
 export type ChatRole = 'client' | 'provider';
@@ -52,14 +52,23 @@ export function normalizeMessage(id: string, data: Record<string, any>): ChatMes
   };
 }
 
-/** Live list of a task's messages, oldest first. Returns the unsubscribe function. */
+/** True when an earlier provider was replaced: their chat with the client is hidden from the new one (firestore.rules). */
+export function hidesEarlierChat(request: { rejectedProviderIds?: string[] }, role: ChatRole | undefined): boolean {
+  return role === 'provider' && (request.rejectedProviderIds?.length ?? 0) > 0;
+}
+
+/**
+ * Live list of a task's messages, oldest first. Returns the unsubscribe function.
+ * `since` leaves out earlier messages; needed when hidesEarlierChat, as the rules refuse the full list.
+ */
 export function watchMessages(
   requestId: string,
+  since: Timestamp | null,
   onMessages: (messages: ChatMessage[]) => void,
   onError: (error: Error) => void,
 ) {
   return onSnapshot(
-    query(collection(db, 'serviceRequests', requestId, 'messages'), orderBy('timestamp', 'asc')),
+    query(collection(db, 'serviceRequests', requestId, 'messages'), ...(since ? [where('timestamp', '>=', since)] : []), orderBy('timestamp', 'asc')),
     { includeMetadataChanges: false },
     (snap) => onMessages(snap.docs.map((d) => normalizeMessage(d.id, d.data({ serverTimestamps: 'estimate' })))),
     onError,
@@ -88,7 +97,7 @@ export function sendPhoto(
   sender: { uid: string; role: ChatRole; name: string },
   photo: { slot: string; data: string },
   text = '',
-) {
+): Promise<void> {
   const task = doc(db, 'serviceRequests', requestId);
   const batch = writeBatch(db);
   batch.set(doc(task, 'photos', photo.slot), { senderId: sender.uid, data: photo.data, timestamp: serverTimestamp() });
@@ -101,6 +110,27 @@ export function sendPhoto(
     timestamp: serverTimestamp(),
   });
   return batch.commit();
+}
+
+/**
+ * sendPhoto for a provider who can't see the earlier provider's photos: photo numbers are never
+ * reused, so a taken one is refused and the next is tried. False when all of them are taken.
+ */
+export async function sendPhotoInFreeSlot(
+  requestId: string,
+  sender: { uid: string; role: ChatRole; name: string },
+  photo: { slot: string; data: string },
+  text = '',
+): Promise<boolean> {
+  for (let slot = Number(photo.slot); slot <= MAX_PHOTOS_PER_TASK; slot++) {
+    try {
+      await sendPhoto(requestId, sender, { ...photo, slot: String(slot) }, text);
+      return true;
+    } catch (err) {
+      if ((err as { code?: string }).code !== 'permission-denied') throw err;
+    }
+  }
+  return false;
 }
 
 // Photos never change, so each is downloaded once while the app is open.

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import type { Timestamp } from 'firebase/firestore';
 import { ImagePlus, MapPin, MessageSquare, Navigation, Send, X } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -6,9 +7,11 @@ import {
   ChatRole,
   MAX_MESSAGE_LENGTH,
   canSendMessages,
+  hidesEarlierChat,
   loadPhoto,
   sendMessage,
   sendPhoto,
+  sendPhotoInFreeSlot,
   watchMessages,
 } from '../lib/taskChat';
 import { MAX_PHOTOS_PER_TASK, PHOTO_TEXT, locationLink, locationMessage, nextPhotoSlot, shrinkPhoto } from '../lib/chatAttachments';
@@ -65,6 +68,8 @@ function ChatPhoto({ requestId, slot }: { requestId: string; slot: string }) {
   );
 }
 
+type ChatRequest = { id: string; status?: string; acceptedAt?: Timestamp | null; rejectedProviderIds?: string[] };
+
 /** What was picked but not sent yet. */
 type Attachment = { kind: 'photo'; data: string } | { kind: 'location'; point: GpsPoint };
 
@@ -78,7 +83,7 @@ export function ChatThread({
   me,
   className = '',
 }: {
-  request: { id: string; status?: string };
+  request: ChatRequest;
   me?: { uid: string; role: ChatRole; name: string };
   className?: string;
 }) {
@@ -92,10 +97,15 @@ export function ChatThread({
   const fileRef = useRef<HTMLInputElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
 
+  const onlyMine = hidesEarlierChat(request, me?.role);
+  const since = onlyMine ? request.acceptedAt ?? null : null;
+
   useEffect(() => {
     setLoading(true);
+    if (onlyMine && !since) return; // Just accepted: the time is there once the acceptance is saved.
     return watchMessages(
       request.id,
+      since,
       (list) => {
         setMessages(list);
         setError(null);
@@ -111,7 +121,7 @@ export function ChatThread({
         setLoading(false);
       },
     );
-  }, [request.id]);
+  }, [request.id, onlyMine, since?.toMillis()]);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: 'end' });
@@ -155,11 +165,13 @@ export function ChatThread({
     try {
       if (attachment?.kind === 'photo') {
         const slot = nextPhotoSlot(messages);
-        if (!slot) {
+        const sent = slot && (onlyMine
+          ? await sendPhotoInFreeSlot(request.id, me, { slot, data: attachment.data }, text)
+          : await sendPhoto(request.id, me, { slot, data: attachment.data }, text).then(() => true));
+        if (!sent) {
           toast.error(`This chat already has ${MAX_PHOTOS_PER_TASK} photos, which is the most a task can have.`);
           return;
         }
-        await sendPhoto(request.id, me, { slot, data: attachment.data }, text);
       } else {
         if (attachment) {
           await sendMessage(request.id, me, locationMessage(attachment.point));
@@ -310,7 +322,7 @@ export function TaskChatModal({
   otherName,
   onClose,
 }: {
-  request: { id: string; status?: string; serviceType?: string };
+  request: ChatRequest & { serviceType?: string };
   me: { uid: string; role: ChatRole; name: string };
   otherName: string;
   onClose: () => void;

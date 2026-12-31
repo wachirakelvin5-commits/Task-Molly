@@ -409,8 +409,12 @@ service cloud.firestore {
         }
         function isClient() { return isSignedIn() && task().clientId == request.auth.uid; }
         function isProvider() { return isSignedIn() && task().get('providerId', '') == request.auth.uid; }
+        // When an earlier provider was replaced, their chat with the client stays private from the new one.
+        function isFromTheirTime() {
+          return task().get('rejectedProviderIds', []).size() == 0 || resource.data.timestamp >= task().acceptedAt;
+        }
 
-        allow read: if isAdmin() || isClient() || isProvider();
+        allow read: if isAdmin() || isClient() || (isProvider() && isFromTheirTime());
 
         allow create: if !callerIsBlocked() &&
           task().status in ['accepted', 'assigned', 'in-progress', 'awaiting-confirmation'] &&
@@ -440,7 +444,9 @@ service cloud.firestore {
           return isSignedIn() && (task().clientId == request.auth.uid || task().get('providerId', '') == request.auth.uid);
         }
 
-        allow get: if isAdmin() || isPartOfTask();
+        // As for messages: a new provider can't open photos from before they took the task.
+        allow get: if isAdmin() || (isPartOfTask() && (task().clientId == request.auth.uid ||
+          task().get('rejectedProviderIds', []).size() == 0 || resource.data.timestamp >= task().acceptedAt));
         allow list: if false;
         allow create: if isPartOfTask() && !callerIsBlocked() &&
           task().status in ['accepted', 'assigned', 'in-progress', 'awaiting-confirmation'] &&
