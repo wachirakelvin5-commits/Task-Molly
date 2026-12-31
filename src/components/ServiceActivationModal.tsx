@@ -588,7 +588,7 @@ export default function ServiceActivationModal({
                     type="button"
                     onClick={handleDeactivate}
                     disabled={isSubmitting}
-                    className="w-full sm:w-auto py-3 px-4 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50"
+                    className="w-full sm:w-auto py-3 px-4 bg-white hover:bg-neutral-50 text-rich-black border border-warm-gray hover:border-accent-gold rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50"
                   >
                     <Trash2 size={14} />
                     <span>Deactivate Service</span>

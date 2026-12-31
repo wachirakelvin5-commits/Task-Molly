@@ -29,7 +29,7 @@ export default function TermsView() {
           Terms of <span className="text-accent-gold font-medium">Service</span>
         </h1>
         <p className="text-sm text-rich-black/60 max-w-xl leading-relaxed">
-          Last Updated: November 2026. Please read these terms carefully before using the Task-Molly platform.
+          Last Updated: 1 January 2027. Please read these terms carefully before using the Task-Molly platform.
         </p>
       </section>
 
@@ -49,7 +49,7 @@ export default function TermsView() {
                 Welcome to Task-Molly, operated by TaskMolly Kenya Limited ("Task-Molly," "we," "us," or "our"). These Terms of Service ("Terms") constitute a legally binding agreement between you ("User," "you," or "your") and Task-Molly governing your access to and use of the Task-Molly website, mobile application, and related services (collectively, the "Platform").
               </p>
               <p className="mt-4">
-                By registering for an account, clicking "I Agree," or using the Platform in any manner, you acknowledge that you have read, understood, and agree to be bound by these Terms and our Privacy Policy. If you do not agree to these Terms, you must not access or use the Platform.
+                By registering for an account, continuing to sign in, or using the Platform in any manner, you acknowledge that you have read, understood, and agree to be bound by these Terms and our Privacy Policy. If you do not agree to these Terms, you must not access or use the Platform.
               </p>
             </div>
           </section>
@@ -65,7 +65,7 @@ export default function TermsView() {
             <div className={`grid grid-cols-1 md:grid-cols-2 gap-4 ${isPhone ? 'pl-4' : 'pl-8 md:pl-14'}`}>
               {[
                 { term: 'Client', def: 'A User who uses the Platform to seek, book, and pay for Services.' },
-                { term: 'Tasker', def: 'A User who uses the Platform to offer, provide, and receive payment for Services as an independent contractor.' },
+                { term: 'Tasker', def: 'A User who uses the Platform to offer, provide, and receive payment for Services as an independent contractor. The app also calls them providers or pros.' },
                 { term: 'Services', def: 'The domestic, professional, or other tasks offered by Taskers and requested by Clients through the Platform.' },
                 { term: 'Service Contract', def: 'The direct agreement between a Client and a Tasker for the provision of a specific Service.' }
               ].map((item, i) => (
@@ -89,6 +89,9 @@ export default function TermsView() {
               <p>
                 Task-Molly is a technology platform that facilitates connections between Clients and independent Taskers. Task-Molly is not an employer, agency, or insurer. We do not provide the Services, employ, recommend, endorse, or control the Taskers. Taskers are independent contractors solely responsible for the manner, means, and quality of the Services they provide.
               </p>
+              <p className="mt-4">
+                Before a Tasker can take jobs in a service, they send us a selfie, an identity document and a permit, licence or certificate, and we look at these before approving them. "Verified" or "approved" means only that. It is not a background, criminal-record or reference check, and it is not a promise about how a Tasker will behave or how good their work will be. Clients should take sensible care, especially with children, older people, keys, cash and valuables.
+              </p>
             </div>
           </section>
 
@@ -105,7 +108,9 @@ export default function TermsView() {
                 'You must be at least 18 years old and have the legal capacity to enter into a contract.',
                 'You must provide accurate, current, and complete information during registration.',
                 'You are responsible for safeguarding your password and for all activities under your account.',
-                'You may only hold one account, and you may not create an account for anyone else.'
+                'You may only hold one account, and you may not create an account for anyone else.',
+                'Taskers must send genuine, current documents and hold any licence their work legally requires.',
+                'We may suspend or close an account that breaks these Terms, uses false documents or payment codes, does not turn up for jobs, or puts others at risk. You may ask us to close your account once you have no job under way.'
               ].map((text, i) => (
                 <li key={i} className="flex gap-3 text-sm text-rich-black/70">
                   <span className="text-accent-gold font-bold">4.{i+1}</span>
@@ -132,24 +137,52 @@ export default function TermsView() {
               </div>
               {[
                 {
+                  title: 'How a booking works',
+                  text: "A request is offered for 3 hours to Taskers approved for that service or, for unlisted tasks, a related one. The Client can change it while it is waiting, and repost or cancel it if nobody accepts. When a Tasker accepts, the job is theirs, the Service Contract is between the two of them, and each can see the other's phone number until the job is signed off.",
+                },
+                {
+                  title: 'Cancelling',
+                  text: "A Tasker cannot withdraw after accepting. The Client can cancel until the Tasker starts the job or its scheduled day passes; after that, the job can only be completed, unless the Tasker does not turn up (see below). Task-Molly does not charge for a cancelled request.",
+                },
+                {
+                  title: 'If a Tasker does not turn up',
+                  text: "If the Tasker has not arrived 10 minutes after the start time, the Client can report that they did not turn up and post the request again for other Taskers. We look into each report and may suspend the Tasker. A false report breaks these Terms.",
+                },
+                {
+                  title: 'Completing a job',
+                  text: "The Tasker marks the job complete and the Client confirms it. The Client can report an issue before confirming. Reporting an issue tells us about it, but does not cancel the job or the Task-Molly charges.",
+                },
+                {
+                  title: 'Premium requests',
+                  text: "A Premium request covers a plan of 1, 3, 6 or 12 months and is one job. The Client and the Tasker agree the price and how it is paid over the plan. The Task-Molly charges below are due once, when the plan is completed.",
+                },
+                {
+                  title: 'Shopping and errands',
+                  text: "Money for goods, bills or errands passes directly between the Client and the Tasker. Task-Molly never holds it. Agree the amount and how receipts are shared before any money is sent.",
+                },
+                {
                   title: 'Paying the Tasker',
                   text: "The Client pays the Tasker's price directly to the Tasker, as agreed between them under the Service Contract. Task-Molly does not collect, hold, advance or pay out this money, and is not a party to the Service Contract. Any refund of the job price is between the Client and the Tasker.",
                 },
                 {
                   title: 'Task-Molly service charge (Clients)',
-                  text: `After the Client confirms that a job is complete, the Client pays Task-Molly its service charge of KES ${CLIENT_SERVICE_CHARGE_KES} by M-Pesa, to the number shown in the app. This is for using the Platform and is separate from the job price. Task-Molly may review the charge from time to time; the charge in force when the Tasker is confirmed applies to that job.`,
+                  text: `After the Client confirms that a job is complete, the Client pays Task-Molly its service charge of KES ${CLIENT_SERVICE_CHARGE_KES} by M-Pesa, to the number shown in the app. This is for using the Platform and is separate from the job price. Task-Molly may review the charge from time to time; the charge in force when the Tasker accepts applies to that job.`,
                 },
                 {
                   title: 'Task-Molly platform fee (Taskers)',
-                  text: `After marking a job complete, the Tasker pays Task-Molly its platform fee of KES ${PROVIDER_FEE_KES} by M-Pesa, to the number shown in the app, whatever the job price. Task-Molly may review the fee from time to time; the fee in force when the Tasker is confirmed applies to that job.`,
+                  text: `After marking a job complete, the Tasker pays Task-Molly its platform fee of KES ${PROVIDER_FEE_KES} by M-Pesa, to the number shown in the app, whatever the job price. Task-Molly may review the fee from time to time; the fee in force when the Tasker accepts applies to that job.`,
                 },
                 {
                   title: 'Taxes',
                   text: "Taskers are independent contractors and are responsible for all taxes on the job price and their earnings, including VAT where it applies. Task-Molly is responsible for the taxes on its own charges only. If Task-Molly becomes registered for VAT, its charges will include VAT or have it added, and the receipt will show it.",
                 },
                 {
+                  title: 'M-Pesa payment codes',
+                  text: "You pay by M-Pesa Send Money and enter the code from your M-Pesa message. Check the number and name before you send, because we cannot reverse M-Pesa payments. We check the codes afterwards. If we cannot find a payment, the app asks for it again. Entering a false code or someone else's code breaks these Terms.",
+                },
+                {
                   title: 'Unpaid charges',
-                  text: 'Payments are made through third-party payment services, including M-Pesa. The app stays on an unfinished job, and then on its Task-Molly charge, until the job is marked or confirmed complete and an M-Pesa payment code is entered. A Client may close a job after its scheduled day if the Tasker has not marked it complete, and both charges are then due. Task-Molly may suspend an account until any unpaid Task-Molly charge is settled.',
+                  text: 'Payments are made through third-party payment services, including M-Pesa. The app stays on an unfinished job, and then on its Task-Molly charge, until the job is marked or confirmed complete and an M-Pesa payment code is entered. A Client may close a job after its scheduled day if the Tasker has not marked it complete, and both charges are then due. Neither is due for a visit the Client has reported as missed. Task-Molly may suspend an account until any unpaid Task-Molly charge is settled.',
                 },
               ].map((item) => (
                 <div key={item.title}>
@@ -176,6 +209,8 @@ export default function TermsView() {
                   'Interfere with Platform operation',
                   'Harass or harm another User',
                   'Avoid Task-Molly charges on jobs found through the Platform',
+                  'Enter false payment codes, documents or reviews',
+                  "Share another User's phone number, address or photos without their consent",
                   'Use the Platform for illegal purposes'
                 ].map((item, i) => (
                   <div key={i} className="flex items-center gap-3 p-3 bg-red-50 text-red-700 rounded-xl text-xs font-medium">
@@ -184,6 +219,25 @@ export default function TermsView() {
                   </div>
                 ))}
               </div>
+              {[
+                {
+                  title: 'Reviews',
+                  text: "After paying the service charge, a Client may review the Tasker once for that job. Reviews must be honest and about that job. They are shown to the Tasker and our admins and cannot be changed after sending. They are the Client's opinion, not ours, and we may remove a review that breaks these Terms.",
+                },
+                {
+                  title: 'Open Forum',
+                  text: "Posts and comments in the Open Forum are public and show no name. Do not post anything unlawful, abusive or false, or anyone's personal details. Posts are the views of the people who write them, not ours or professional advice, and we may remove any of them.",
+                },
+                {
+                  title: 'Messages',
+                  text: "Messages, photos and locations sent in a task's chat can be seen by the other person on that task and by our admins, who may use them to look into a problem.",
+                },
+              ].map((item) => (
+                <div key={item.title}>
+                  <h4 className="text-sm font-bold text-rich-black mb-1">{item.title}</h4>
+                  <p className="text-sm text-rich-black/70 leading-relaxed">{item.text}</p>
+                </div>
+              ))}
             </div>
           </section>
 
@@ -195,10 +249,42 @@ export default function TermsView() {
               </div>
               <h3 className="text-xl font-medium">7. Disclaimers and Limitation of Liability</h3>
             </div>
-            <div className={`prose prose-sm text-rich-black/70 leading-relaxed ${isPhone ? 'pl-4' : 'pl-8 md:pl-14'}`}>
-              <p>
-                To the maximum extent permitted by Kenyan law, Task-Molly's total liability shall be limited to the greater of (a) the total Service Charges you paid in the 6 months prior, or (b) Five Thousand Kenya Shillings (KES 5,000).
-              </p>
+            <div className={`space-y-4 ${isPhone ? 'pl-4' : 'pl-8 md:pl-14'}`}>
+              {[
+                {
+                  title: 'What we are responsible for',
+                  text: "We are responsible for running the Platform with reasonable care and skill, and for our own Task-Molly charges.",
+                },
+                {
+                  title: 'What we are not responsible for',
+                  text: "The Service Contract is between the Client and the Tasker. As far as Kenyan law allows, Task-Molly is not responsible for the quality, safety, timing or legality of a Tasker's work; for a Client or Tasker who does not turn up, pay or behave properly; for loss, theft or damage to homes, garments, goods or money that a User causes; for deals or payments made directly between Users; or for what Users write in chats, reviews or the Open Forum.",
+                },
+                {
+                  title: 'Responsibility between Users',
+                  text: "The Tasker is responsible to the Client for their work and for any loss, damage or injury they cause. The Client is responsible to the Tasker for paying the agreed price, giving accurate details and providing a reasonably safe place to work.",
+                },
+                {
+                  title: 'No insurance',
+                  text: "Task-Molly does not insure jobs, homes, belongings, Clients or Taskers. Each User should arrange any cover they need.",
+                },
+                {
+                  title: 'Availability',
+                  text: "The Platform may sometimes be slow, unavailable or contain mistakes, and it relies on outside services such as M-Pesa, Google and internet providers. We do not promise that a request will find a Tasker or that a Tasker will get jobs.",
+                },
+                {
+                  title: 'Limit of liability',
+                  text: "To the maximum extent permitted by Kenyan law, Task-Molly's total liability to you shall be limited to the greater of (a) the total Task-Molly charges you paid in the 6 months before the claim, or (b) Five Thousand Kenya Shillings (KES 5,000).",
+                },
+                {
+                  title: 'What these Terms do not limit',
+                  text: "Nothing in these Terms limits liability for fraud, for death or personal injury caused by our negligence, or for anything else that the law does not allow us to limit. Your rights under the Consumer Protection Act, 2012, the Data Protection Act, 2019 and other Kenyan law still apply.",
+                },
+              ].map((item) => (
+                <div key={item.title}>
+                  <h4 className="text-sm font-bold text-rich-black mb-1">{item.title}</h4>
+                  <p className="text-sm text-rich-black/70 leading-relaxed">{item.text}</p>
+                </div>
+              ))}
             </div>
           </section>
 
@@ -210,10 +296,30 @@ export default function TermsView() {
               </div>
               <h3 className="text-xl font-medium">8. Dispute Resolution</h3>
             </div>
-            <div className={`prose prose-sm text-rich-black/70 leading-relaxed ${isPhone ? 'pl-4' : 'pl-8 md:pl-14'}`}>
-              <p>
-                Task-Molly encourages Clients and Taskers to resolve disputes directly and amicably. We may, at our sole discretion, attempt to facilitate a resolution but are under no obligation to do so.
-              </p>
+            <div className={`space-y-4 ${isPhone ? 'pl-4' : 'pl-8 md:pl-14'}`}>
+              {[
+                {
+                  title: 'Between Clients and Taskers',
+                  text: "Task-Molly encourages Clients and Taskers to resolve disputes directly and amicably. We may, at our sole discretion, attempt to facilitate a resolution but are under no obligation to do so.",
+                },
+                {
+                  title: 'With Task-Molly',
+                  text: "If you have a problem with the Platform or a Task-Molly charge, tap Get help or WhatsApp us on 0706220959 first, so we can try to put it right.",
+                },
+                {
+                  title: 'Governing law',
+                  text: "These Terms are governed by the laws of Kenya, and disputes that cannot be settled go to the courts of Kenya.",
+                },
+                {
+                  title: 'Changes to these Terms',
+                  text: "We may update these Terms. The date at the top shows the latest version. A change applies to jobs accepted after it is published, not to jobs already accepted.",
+                },
+              ].map((item) => (
+                <div key={item.title}>
+                  <h4 className="text-sm font-bold text-rich-black mb-1">{item.title}</h4>
+                  <p className="text-sm text-rich-black/70 leading-relaxed">{item.text}</p>
+                </div>
+              ))}
             </div>
           </section>
         </div>

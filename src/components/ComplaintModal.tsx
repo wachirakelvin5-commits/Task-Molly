@@ -151,7 +151,7 @@ export default function ComplaintModal({
               <button 
                 onClick={handleSubmit}
                 disabled={isSubmitting || !reason || !comment}
-                className="w-full bg-red-600 text-white py-4 rounded-full font-bold hover:bg-red-700 transition-all shadow-xl shadow-red-200 disabled:opacity-50 disabled:shadow-none flex items-center justify-center gap-2"
+                className="w-full bg-rich-black text-accent-gold py-4 rounded-full font-bold hover:bg-black transition-all shadow-xl disabled:opacity-50 disabled:shadow-none flex items-center justify-center gap-2"
               >
                 {isSubmitting ? (
                   <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />

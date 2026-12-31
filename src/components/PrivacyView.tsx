@@ -53,7 +53,7 @@ export default function PrivacyView() {
               <div className="space-y-4">
                 <h4 className="text-xs font-bold uppercase tracking-widest text-rich-black/40">Directly Provided</h4>
                 <ul className="space-y-2">
-                  {['Account Details', 'Verification Docs', 'Transaction Info', 'Communications'].map((item, i) => (
+                  {['Account Details', 'Verification Docs', 'M-Pesa Payment Codes', 'Communications', 'Reviews'].map((item, i) => (
                     <li key={i} className="flex items-center gap-2 text-sm text-rich-black/70">
                       <div className="w-1.5 h-1.5 bg-accent-gold rounded-full" /> {item}
                     </li>
@@ -85,7 +85,7 @@ export default function PrivacyView() {
               {[
                 'Operate & Secure Platform',
                 'Facilitate Matches',
-                'Process Payments',
+                'Check Task-Molly Payments',
                 'Verify Identities',
                 'Send Security Alerts',
                 'Legal Compliance'
@@ -124,6 +124,23 @@ export default function PrivacyView() {
                 Messages, photos and locations you send in a task's chat can be seen by the other person on that task
                 and our admins, and they stay in the chat after the job ends. Your location is only sent when you
                 choose to share it; we don't follow you.
+              </p>
+              <p className="text-sm text-rich-black/70 leading-relaxed">
+                Providers send us a selfie, an identity document and a permit or certificate so we can approve them.
+                Only that provider and our admins can see these. Clients can't.
+              </p>
+              <p className="text-sm text-rich-black/70 leading-relaxed">
+                When you pay a Task-Molly charge, we save your M-Pesa code with the job, the amount and the date, and
+                our admins use it to find the payment. If you paste your whole M-Pesa message, only the code is saved.
+              </p>
+              <p className="text-sm text-rich-black/70 leading-relaxed">
+                A client's review can be seen by the provider it is about and our admins. It shows the service and the
+                date, not the client's name, though the provider may be able to tell who wrote it. Open Forum posts are
+                public and are saved without your name or account.
+              </p>
+              <p className="text-sm text-rich-black/70 leading-relaxed">
+                Your account and job records are kept with Google (Firebase), and Sentry receives technical error
+                reports so we can fix problems. These companies may keep data outside Kenya.
               </p>
               <p className="text-sm text-rich-black/70 leading-relaxed">
                 To count visits to our website we use Cloudflare Web Analytics. It records which pages are viewed, the

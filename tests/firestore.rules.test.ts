@@ -35,6 +35,7 @@ import { buildConciergeRequest } from '../src/lib/conciergeRequest';
 import { REQUEST_SERVICES, getCatalogServiceCategory } from '../src/data/serviceCatalog';
 import { SERVICE_CATEGORIES, getServiceCategory } from '../src/lib/requestModel';
 import { journeyFields } from '../src/lib/requestJourney';
+import { noShowComplaint } from '../src/lib/noShow';
 import { CONTACT_FIELDS, splitContact } from '../src/lib/requestContact';
 
 let env: RulesTestEnvironment;
@@ -1455,5 +1456,70 @@ describe('reviews', () => {
     await assertFails(getDocs(query(collection(db('dave'), 'reviews'), where('providerId', '==', 'bob'))));
     await assertFails(getDoc(doc(db('dave'), 'reviews/req1')));
     await assertFails(getDoc(doc(db(), 'reviews/req1')));
+  });
+});
+
+describe('a provider who never turned up', () => {
+  const day = (offset: number) => new Date(Date.now() + 3 * 36e5 + offset * 864e5).toISOString().slice(0, 10);
+  const taken = (fields: Record<string, any>) => seed({ providerId: 'bob', providerName: 'Bob', scheduledDate: day(-2), ...fields });
+  /** Cancels the job, posts it again and files the report in one save, as createServiceRequest does. */
+  const report = (uid = 'alice') => {
+    const fs = db(uid);
+    const batch = writeBatch(fs);
+    batch.set(doc(fs, 'serviceRequests/req2'), newRequest(uid, { rejectedProviderIds: ['bob'] }));
+    batch.update(doc(fs, REQ), stamp({ status: 'cancelled', cancelledAt: serverTimestamp(), providerPhone: deleteField() }));
+    batch.set(doc(collection(fs, 'complaints')), { ...noShowComplaint({ id: 'req1', providerId: 'bob', serviceType: 'Indoor Cleaning', scheduledDate: day(-2) }, uid), timestamp: serverTimestamp() });
+    return batch.commit();
+  };
+
+  test('the client can report it and post the job again, and that provider cannot take it', async () => {
+    await taken({ status: 'assigned', providerPhone: '0722 000 111' });
+    await assertSucceeds(report());
+    await assertFails(updateDoc(doc(db('bob'), 'serviceRequests/req2'), stamp({
+      status: 'assigned', providerId: 'bob', providerName: 'Bob', acceptedAt: serverTimestamp(),
+    })));
+  });
+
+  /** A start time this many minutes ago (or ahead), as the app saves it, in Nairobi time. */
+  const startingIn = (minutes: number) => {
+    const d = new Date(Date.now() + 3 * 36e5 + minutes * 6e4);
+    const h = d.getUTCHours();
+    return { scheduledDate: d.toISOString().slice(0, 10), scheduledTimeSlot: `${h % 12 || 12}:${String(d.getUTCMinutes()).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}` };
+  };
+  const reopen = () => env.withSecurityRulesDisabled((ctx) => deleteDoc(doc(ctx.firestore(), 'serviceRequests/req2')));
+
+  test('from 10 minutes after the start time, even when the provider tapped Start job', async () => {
+    await taken({ status: 'in-progress', startedAt: Timestamp.now(), ...startingIn(-8) });
+    await assertFails(report());
+    await taken({ status: 'in-progress', startedAt: Timestamp.now(), ...startingIn(-12) });
+    await assertSucceeds(report());
+    await reopen();
+    // Midnight and noon, and an older request without a clear time.
+    for (const scheduledTimeSlot of ['12:00 AM', '12:00 PM', 'Morning', undefined]) {
+      const slot = scheduledTimeSlot ? { scheduledTimeSlot } : {};
+      await taken({ status: 'in-progress', ...slot });
+      await assertSucceeds(report());
+      await reopen();
+      await taken({ status: 'in-progress', scheduledDate: day(1), ...slot });
+      await assertFails(report());
+    }
+  });
+
+  test('once marked complete, only when it was started after its day', async () => {
+    await taken({ status: 'awaiting-confirmation', startedAt: Timestamp.now() });
+    await assertSucceeds(report());
+    await reopen();
+    for (const fields of [{ startedAt: Timestamp.fromMillis(Date.now() - 2 * 864e5) }, {}, { scheduledDate: day(0), startedAt: Timestamp.now() }]) {
+      await taken({ status: 'awaiting-confirmation', ...fields });
+      await assertFails(report());
+    }
+  });
+
+  test('only by the client of that job', async () => {
+    await taken({ status: 'assigned' });
+    await assertFails(report('eve'));
+    await taken({ status: 'in-progress' });
+    await assertFails(report('eve'));
+    await assertFails(updateDoc(doc(db('bob'), REQ), stamp({ status: 'cancelled', cancelledAt: serverTimestamp() })));
   });
 });

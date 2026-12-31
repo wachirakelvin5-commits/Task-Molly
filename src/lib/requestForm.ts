@@ -77,7 +77,9 @@ export async function submitServiceRequest(
   /** Remembered on this device, so the next request is one tap. */
   address?: SavedAddress,
   /** Re-edit: the open request this one takes the place of. */
-  replaces?: Parameters<typeof createServiceRequest>[2]
+  replaces?: Parameters<typeof createServiceRequest>[2],
+  /** The provider never turned up for this job: report it and post it again. */
+  missedJob?: Parameters<typeof createServiceRequest>[3]
 ): Promise<'created' | 'needs-login'> {
   const user = auth.currentUser;
   if (address) saveAddress(address.location, address.unit);
@@ -85,6 +87,6 @@ export async function submitServiceRequest(
     savePendingRequest(payload);
     return 'needs-login';
   }
-  await createServiceRequest(user.uid, payload, replaces);
+  await createServiceRequest(user.uid, payload, replaces, missedJob);
   return 'created';
 }

@@ -31,7 +31,12 @@ interface TaskRequestModalProps {
   /** 'modal' (default): a pop-up over the page. 'page': fills the page it's on (the Premium page). */
   layout?: 'modal' | 'page';
   /** Re-edit: an open request to change. The form opens filled in, on the details step. */
-  editing?: { request: Record<string, any>; contact: RequestContact | null };
+  editing?: {
+    request: Record<string, any>;
+    contact: RequestContact | null;
+    /** The provider never turned up: saving reports that and posts the job again. */
+    noShow?: boolean;
+  };
 }
 
 // The request journey: choose a service → make it yours (tailored services) →
@@ -97,7 +102,7 @@ export default function TaskRequestModal({
 
   // Scheduling (ASAP removed, schedule date kept)
   const [scheduledDate, setScheduledDate] = useState(() => saved?.scheduledDate ?? localIsoDate());
-  const [time, setTime] = useState(saved?.time ?? '');
+  const [time, setTime] = useState(editing?.noShow ? '' : saved?.time ?? '');
   // Tailoring only: how the garments get to and from the tailor.
   const [handover, setHandover] = useState<Handover>(saved?.handover ?? 'drop_off');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -211,13 +216,21 @@ export default function TaskRequestModal({
     if (editing) {
       try {
         const { id, taskNumber, rejectedProviderIds } = editing.request;
-        await submitServiceRequest(requestPayload, { location: locationData, unit: unitOrApartment }, { id, taskNumber, rejectedProviderIds });
-        toast.success('Changes saved. Pros can see your updated request.');
+        const address = { location: locationData, unit: unitOrApartment };
+        if (editing.noShow) {
+          await submitServiceRequest(requestPayload, address, undefined, editing.request);
+          toast.success('Reported. Your request is back with other pros – see New Tasks.');
+        } else {
+          await submitServiceRequest(requestPayload, address, { id, taskNumber, rejectedProviderIds });
+          toast.success('Changes saved. Pros can see your updated request.');
+        }
         onClose();
       } catch (error) {
         // Nothing was changed, so keep the form open with what they typed.
         console.error('Error saving the edited request:', error);
-        toast.error('Your changes were not saved. A pro may have just accepted this task; check it and try again.');
+        toast.error(editing.noShow
+          ? 'Your request was not posted again. Please try once more, or use Get help to reach us.'
+          : 'Your changes were not saved. A pro may have just accepted this task; check it and try again.');
       } finally {
         setIsSubmitting(false);
       }
@@ -631,7 +644,7 @@ export default function TaskRequestModal({
                       ) : (
                         <>
                           <Send size={14} className="text-accent-gold" />
-                          <span>{editing ? 'Save changes' : 'Ask Molly'}</span>
+                          <span>{editing?.noShow ? 'Post again' : editing ? 'Save changes' : 'Ask Molly'}</span>
                           <ArrowRight size={14} className="text-accent-gold" />
                         </>
                       )}
