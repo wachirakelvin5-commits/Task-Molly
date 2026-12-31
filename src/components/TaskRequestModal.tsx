@@ -116,6 +116,8 @@ export default function TaskRequestModal({
   const steps = stepsFor(selectedService?.id, premium);
   const stepIndex = Math.max(0, steps.indexOf(step));
   const hasChoices = Object.keys(preferences).length > 0 || tailorNotes.trim().length > 0;
+  // Tapped choices can stand in for a description, except where the list itself is the job.
+  const descriptionOptional = hasChoices && !selectedService?.listRequired;
   const goNext = () => setStep(steps[Math.min(stepIndex + 1, steps.length - 1)]);
   const goBack = () => setStep(steps[Math.max(stepIndex - 1, 0)]);
 
@@ -152,8 +154,8 @@ export default function TaskRequestModal({
       return;
     }
 
-    if (!taskDescription.trim() && !hasChoices) {
-      toast.error(isNotepad ? 'Please type your list' : `Please fill in: ${descriptionPrompt}`);
+    if (!taskDescription.trim() && !descriptionOptional) {
+      toast.error(isNotepad ? 'Please type your list' : selectedService.listRequired ? 'Please list your errands' : `Please fill in: ${descriptionPrompt}`);
       return;
     }
 
@@ -553,15 +555,15 @@ export default function TaskRequestModal({
 
                   {/* 1. Task description (or the list, for shopping and errands) */}
                   <textarea
-                    rows={isNotepad ? 9 : hasChoices ? 3 : 6}
-                    required={!hasChoices}
+                    rows={isNotepad ? 9 : descriptionOptional ? 3 : 6}
+                    required={!descriptionOptional}
                     value={taskDescription}
                     onChange={(e) => setTaskDescription(e.target.value)}
-                    placeholder={hasChoices ? `${descriptionPrompt} (optional)` : descriptionPrompt}
+                    placeholder={descriptionOptional ? `${descriptionPrompt} (optional)` : descriptionPrompt}
                     aria-label={descriptionPrompt}
                     className={isNotepad
                       ? 'w-full px-4 pt-[7px] pb-2 bg-[#FFFBEB] border border-accent-gold/40 rounded-xl text-sm text-rich-black placeholder:text-rich-black/40 focus:outline-none focus:border-accent-gold transition-all resize-y font-medium'
-                      : `${BOX} resize-y leading-relaxed ${hasChoices ? 'min-h-[5rem]' : 'min-h-[9rem]'}`}
+                      : `${BOX} resize-y leading-relaxed ${descriptionOptional ? 'min-h-[5rem]' : 'min-h-[9rem]'}`}
                     style={isNotepad ? {
                       lineHeight: '28px',
                       backgroundImage: 'repeating-linear-gradient(to bottom, transparent 0, transparent 27px, rgba(174,149,115,0.35) 27px, rgba(174,149,115,0.35) 28px)',

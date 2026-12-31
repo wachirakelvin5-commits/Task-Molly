@@ -47,6 +47,8 @@ export interface ServiceItem {
   descriptionPrompt?: string;
   /** Show the description box as a lined notepad (for lists). */
   notepad?: boolean;
+  /** The list must be typed even when choices were tapped: nobody can shop or run errands without it. */
+  listRequired?: boolean;
 }
 
 /**
@@ -55,9 +57,9 @@ export interface ServiceItem {
  * "Other" is always last.
  */
 export const REQUEST_SERVICES: ServiceItem[] = [
-  { id: 'errand_runner', name: 'Errand Runner', category: 'general', IconComponent: ErrandRunnerIcon, descriptionPrompt: 'List your errands' },
+  { id: 'errand_runner', name: 'Errand Runner', category: 'general', IconComponent: ErrandRunnerIcon, descriptionPrompt: 'List your errands', listRequired: true },
   { id: 'shopping', name: 'Shopping', category: 'general', IconComponent: ShoppingIcon, descriptionPrompt: 'Type your list', notepad: true },
-  { id: 'grocery_shopping', name: 'Grocery & Fruits Shopping', category: 'general', IconComponent: GroceryIcon, descriptionPrompt: 'Type your list', notepad: true },
+  { id: 'grocery_shopping', name: 'Grocery & Fruits Shopping', category: 'general', IconComponent: GroceryIcon, descriptionPrompt: 'Type your list', notepad: true, listRequired: true },
   { id: 'mama_fua', name: 'Mama Fua Care', category: 'cleaning', IconComponent: MamaFuaIcon },
   { id: 'carpet_sofa_cleaning', name: 'Carpet & Sofa Cleaning', category: 'cleaning', IconComponent: SofaCarpetIcon },
   { id: 'cook_meal', name: 'Cook & Meal Preparation', category: 'care', IconComponent: CookMealIcon },
