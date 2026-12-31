@@ -27,6 +27,7 @@ const ClientTasks = lazy(() => import('./pages/ClientTasks'));
 const RequestServicePage = lazy(() => import('./pages/RequestServicePage'));
 
 // Components
+import { rememberSignIn } from './lib/signedInBefore';
 import Navbar from './components/Navbar';
 import AddPhonePrompt from './components/AddPhonePrompt';
 import { InstallPrompt } from './components/InstallPrompt';
@@ -75,6 +76,7 @@ export default function App() {
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
       try {
         if (firebaseUser) {
+          rememberSignIn();
           const userDoc = await getDoc(doc(db, 'users', firebaseUser.uid));
           if (userDoc.exists()) {
             const profile = userDoc.data() as UserProfile;
