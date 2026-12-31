@@ -15,6 +15,7 @@ import { ALL_SERVICES_CATALOG, PROVIDER_LIST_SERVICES, ServiceItem, getCatalogSe
 import { serviceStanding } from '../lib/providerServices';
 import { getProviderVerifications, subscribeProviderVerifications } from '../lib/verificationService';
 import ServiceActivationModal from '../components/ServiceActivationModal';
+import ProviderAgreements from '../components/ProviderAgreements';
 import { useGoBack } from '../lib/useGoBack';
 
 interface ProviderMyServicesProps {
@@ -173,6 +174,9 @@ export default function ProviderMyServices({ user }: ProviderMyServicesProps) {
             );
           })}
         </div>
+
+        {/* Agreements: download-only copies of what providers accepted at sign-up */}
+        <ProviderAgreements />
 
         {/* Bottom Left Back Button */}
         <div className="pt-6 pb-2 flex items-center justify-start">
