@@ -37,7 +37,9 @@ export async function createServiceRequest(
   request: NewServiceRequest,
   replaces?: { id: string; taskNumber?: unknown; rejectedProviderIds?: unknown }
 ): Promise<string> {
-  const { contact, publicFields } = splitContact(request);
+  // The number on their profile, which every account has (AddPhonePrompt.tsx); the forms don't ask for one.
+  const phone = await getDoc(doc(db, 'users', clientId)).then((d) => String(d.data()?.phone || ''), () => '');
+  const { contact, publicFields } = splitContact(phone ? { ...request, clientPhone: phone } : request);
   // Job prices are between the client and the provider: drop any that an older saved form still carries.
   const { budget: _b, clientPrice: _c, providerPrice: _p, location, description, ...rest } = publicFields;
 

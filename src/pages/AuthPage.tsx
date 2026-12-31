@@ -19,6 +19,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { UserRole, UserProfile } from '../types';
 import { Phone, Mail, ArrowRight, CheckCircle2, User, ChevronLeft, Lock, UserPlus, Sparkles, X } from 'lucide-react';
 import { toast } from 'sonner';
+import { PHONE_HELP, tidyPhone } from '../lib/phoneNumber';
 import { finalizePendingRequest as syncPendingRequestService } from '../lib/pendingRequestService';
 import { nameFromEmail } from '../lib/authNames';
 
@@ -120,7 +121,7 @@ export default function AuthPage() {
         const userData: UserProfile = {
           uid: user.uid,
           email: user.email || email || '',
-          phone: user.phoneNumber || phoneNumber || '',
+          phone: tidyPhone(user.phoneNumber || phoneNumber) || '',
           role: role,
           displayName: providedName || user.displayName || `User_${user.uid.slice(0, 5)}`,
           photoURL: user.photoURL || `https://picsum.photos/seed/${user.uid}/200`,
@@ -199,6 +200,10 @@ export default function AuthPage() {
     }
     if (password.length < 6) {
       toast.error("Password must be at least 6 characters");
+      return;
+    }
+    if (authMode === 'signup' && !tidyPhone(phoneNumber)) {
+      toast.error(PHONE_HELP);
       return;
     }
 
@@ -587,6 +592,28 @@ export default function AuthPage() {
                   </div>
                 </div>
 
+                {/* Phone number: new accounts only */}
+                {authMode === 'signup' && (
+                  <div className="text-left">
+                    <div className="relative">
+                      <Phone className="absolute left-4 top-1/2 -translate-y-1/2 text-rich-black/30" size={18} />
+                      <input
+                        type="tel"
+                        placeholder="Phone number, e.g. 0712 345 678"
+                        aria-label="Phone number"
+                        autoComplete="tel"
+                        value={phoneNumber}
+                        onChange={(e) => setPhoneNumber(e.target.value)}
+                        required
+                        className="w-full bg-primary-bg border border-warm-gray rounded-2xl py-3.5 pl-12 pr-4 text-xs md:text-sm text-rich-black focus:outline-none focus:border-accent-gold transition-all"
+                      />
+                    </div>
+                    <p className="mt-1.5 px-1 text-[11px] text-rich-black/50">
+                      Only shared with the {selectedRole === 'tasker' ? 'client whose job you accept' : 'provider who accepts your request'}.
+                    </p>
+                  </div>
+                )}
+
                 {/* Password: the label is inside the box */}
                 <div className="text-left">
                   <div className="relative">
@@ -614,7 +641,7 @@ export default function AuthPage() {
                 {/* Submit Action */}
                 <button 
                   type="submit"
-                  disabled={loading || !email || !password}
+                  disabled={loading || !email || !password || (authMode === 'signup' && !phoneNumber)}
                   className="w-full mt-2 bg-rich-black hover:bg-black text-white hover:text-accent-gold py-4 rounded-full font-bold uppercase tracking-wider text-xs shadow-lg transition-all disabled:opacity-40 flex items-center justify-center gap-2 cursor-pointer"
                 >
                   {loading ? (
