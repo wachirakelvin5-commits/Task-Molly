@@ -15,6 +15,7 @@ import CornerMenu from '../components/CornerMenu';
 import HeroVideo from '../components/HeroVideo';
 import { collection, query, where, onSnapshot, orderBy } from 'firebase/firestore';
 import { toast } from 'sonner';
+import { usePhoneOnJobs } from '../hooks/usePhoneOnJobs';
 import { getPendingRequest, finalizePendingRequest as syncPendingRequestService } from '../lib/pendingRequestService';
 import { CLIENT_SERVICE_CHARGE_KES, cancelRequest } from '../lib/serviceRequests';
 
@@ -45,6 +46,7 @@ export default function Dashboard({ user }: DashboardProps) {
   const [showForum, setShowForum] = useState(false);
   const [complaintJob, setComplaintJob] = useState<any>(null);
   const [realJobs, setRealJobs] = useState<any[]>([]);
+  usePhoneOnJobs(user, realJobs);
   const [loading, setLoading] = useState(true);
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncStatus, setSyncStatus] = useState<'idle' | 'checking' | 'syncing' | 'done'>('idle');

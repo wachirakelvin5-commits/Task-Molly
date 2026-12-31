@@ -1,33 +1,20 @@
 import { useEffect, useState } from 'react';
-import { doc, getDoc } from 'firebase/firestore';
+import { doc, getDoc, onSnapshot } from 'firebase/firestore';
 import { auth, db } from '../firebase';
 import { CONTACT_PATH, RequestContact, mayReadContact, splitContact } from '../lib/requestContact';
-
-// One read per request while the app is open: the details don't change once posted.
-const loaded = new Map<string, Promise<RequestContact | null>>();
-
-function loadContact(requestId: string, uid: string): Promise<RequestContact | null> {
-  const key = `${uid}/${requestId}`;
-  const known = loaded.get(key);
-  if (known) return known;
-  const loading = getDoc(doc(db, 'serviceRequests', requestId, ...CONTACT_PATH)).then((snap) =>
-    snap.exists() ? (snap.data() as RequestContact) : null,
-  );
-  loaded.set(key, loading);
-  loading.catch(() => loaded.delete(key)); // Try again next time it is shown.
-  return loading;
-}
 
 /** The client's own contact details for one of their requests, or null when there are none. */
 export async function fetchOwnContact(request: Record<string, any>): Promise<RequestContact | null> {
   const uid = auth.currentUser?.uid;
   if (!uid) return null;
-  return (await loadContact(request.id, uid)) || splitContact(request).contact;
+  const saved = await getDoc(doc(db, 'serviceRequests', request.id, ...CONTACT_PATH));
+  return (saved.data() as RequestContact | undefined) || splitContact(request).contact;
 }
 
 /**
  * The client's phone number and exact address, when the signed-in person may see them: the client
- * themselves, or the provider once the client has confirmed them. Null for everyone else.
+ * themselves, or the provider who took the job. Null for everyone else. Stays up to date while it
+ * is shown, so a number that is added or corrected appears without reopening the app.
  */
 export function useRequestContact(request: Record<string, any> | null): RequestContact | null {
   const [contact, setContact] = useState<RequestContact | null>(null);
@@ -39,13 +26,23 @@ export function useRequestContact(request: Record<string, any> | null): RequestC
 
   useEffect(() => {
     setContact(null);
-    if (!allowed || older || !request?.id) return;
-    let stale = false;
-    loadContact(request.id, uid)
-      .then((found) => !stale && setContact(found))
-      .catch((err) => console.warn('Could not load the contact details:', err));
-    return () => { stale = true; };
-  }, [request?.id, uid, allowed, !!older]);
+    if (!allowed || !request?.id) return;
+    let stop = () => {};
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    const listen = (triesLeft: number) => {
+      stop = onSnapshot(
+        doc(db, 'serviceRequests', request.id, ...CONTACT_PATH),
+        (snap) => setContact(snap.exists() ? (snap.data() as RequestContact) : null),
+        (err) => {
+          // Just after accepting, this can be asked for before the acceptance has been saved.
+          if (triesLeft > 0) retry = setTimeout(() => listen(triesLeft - 1), 2000);
+          else console.warn('Could not load the contact details:', err);
+        },
+      );
+    };
+    listen(2);
+    return () => { clearTimeout(retry); stop(); };
+  }, [request?.id, uid, allowed]);
 
-  return older || contact;
+  return older || contact ? { ...older, ...contact } : null;
 }

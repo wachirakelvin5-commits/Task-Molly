@@ -5,6 +5,7 @@ import { db } from '../firebase';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { collection, query, where, onSnapshot, doc } from 'firebase/firestore';
+import { usePhoneOnJobs } from '../hooks/usePhoneOnJobs';
 import { buildHistoryPdf } from '../lib/historyPdf';
 import RequestCard, { CardButton } from '../components/RequestCard';
 import { useNow } from '../hooks/useNow';
@@ -43,6 +44,7 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
   const [activeTab, setActiveTab] = useState<ProviderTab>('available');
   const [openRequests, setOpenRequests] = useState<any[]>([]);
   const [myJobs, setMyJobs] = useState<any[]>([]);
+  usePhoneOnJobs(user, myJobs);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [now, refreshNow] = useNow();
   const [hiddenIds, setHiddenIds] = useState<string[]>(() => {
