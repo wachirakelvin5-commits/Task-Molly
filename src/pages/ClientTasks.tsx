@@ -30,6 +30,7 @@ import {
 } from '../lib/serviceRequests';
 import { isPastSchedule } from '../lib/clockTime';
 import { isTailoring } from '../lib/tailoring';
+import { useNow } from '../hooks/useNow';
 
 type TaskTab = 'new' | 'ongoing' | 'history';
 
@@ -58,14 +59,8 @@ export default function ClientTasks({ user }: ClientTasksProps) {
   const [complaintJob, setComplaintJob] = useState<any>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [isSyncing, setIsSyncing] = useState(false);
-  const [now, setNow] = useState(Date.now());
+  const [now] = useNow();
   const [editing, setEditing] = useState<{ request: any; contact: RequestContact | null } | null>(null);
-
-  // Check every minute whether a request has gone 3 hours without a pro.
-  useEffect(() => {
-    const interval = setInterval(() => setNow(Date.now()), 60000);
-    return () => clearInterval(interval);
-  }, []);
 
   // A request filled in before login is posted once the user lands here signed in.
   useEffect(() => {
@@ -206,10 +201,10 @@ export default function ClientTasks({ user }: ClientTasksProps) {
     switch (request.status) {
       case 'pending': {
         // Pros stop seeing a request after 3 hours (REQUEST_EXPIRY_MS).
-        const noProFound = isRequestExpired(request, now);
+        const notFound = isRequestExpired(request, now);
         return (
-          <RequestCard fill layout="new" key={request.id} request={request} side="client" badge={noProFound ? 'No pro found' : undefined}>
-            {noProFound
+          <RequestCard fill layout="new" key={request.id} request={request} side="client" badge={notFound ? 'Provider not found' : undefined}>
+            {notFound
               ? <CardButton variant="primary" disabled={busy} onClick={() => handleRepost(request)}>Repost</CardButton>
               : <CardButton variant="primary" disabled={busy} onClick={() => handleEdit(request)}>Re-edit</CardButton>}
             <CardButton variant="danger" disabled={busy} onClick={() => handleCancel(request)}>Cancel request</CardButton>

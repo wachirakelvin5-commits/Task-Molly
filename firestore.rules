@@ -507,6 +507,42 @@ service cloud.firestore {
       }
     }
 
+    // Photos approved providers post to the Open Forum's video page (src/lib/forumPosts.ts), numbered
+    // 1 to 30 per provider. Anyone can see them. The name, picture and trade must match the
+    // provider's public profile, and a post and its photo are always saved together.
+    match /forumPosts/{postId} {
+      function me() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+      function myProfile() { return get(/databases/$(database)/documents/providerProfiles/$(request.auth.uid)).data; }
+      function isMyPostId() { return postId.matches('^' + request.auth.uid + '_([1-9]|[12][0-9]|30)$'); }
+
+      allow read: if true;
+      allow create: if isSignedIn() && isMyPostId() &&
+        me().role == 'tasker' && !isBlockedUser(me()) &&
+        incoming().keys().hasOnly(['providerId', 'name', 'avatar', 'trade', 'caption', 'timestamp']) &&
+        incoming().providerId == request.auth.uid &&
+        incoming().name == myProfile().name &&
+        incoming().avatar == myProfile().get('photo', '') &&
+        incoming().trade in me().get('services', []) &&
+        incoming().caption is string && incoming().caption.size() <= 300 &&
+        incoming().timestamp == request.time &&
+        existsAfter(/databases/$(database)/documents/forumPosts/$(postId)/media/photo);
+      allow update: if false;
+      allow delete: if isAdmin() || (isSignedIn() && existing().providerId == request.auth.uid);
+
+      match /media/photo {
+        allow get: if true;
+        allow list: if false;
+        allow create: if isSignedIn() && isMyPostId() &&
+          !exists(/databases/$(database)/documents/forumPosts/$(postId)) &&
+          existsAfter(/databases/$(database)/documents/forumPosts/$(postId)) &&
+          request.resource.data.keys().hasOnly(['data']) &&
+          request.resource.data.data is string && request.resource.data.data.size() <= 200000 &&
+          request.resource.data.data.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$');
+        allow update: if false;
+        allow delete: if isAdmin() || (isSignedIn() && isMyPostId());
+      }
+    }
+
     // Complaints: exactly what src/components/ComplaintModal.tsx sends, filed by the reporter.
     match /complaints/{complaintId} {
       function isValidComplaint(d) {

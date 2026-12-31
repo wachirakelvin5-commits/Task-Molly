@@ -1,4 +1,4 @@
-import { useState, useEffect, type FormEvent } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef, type FormEvent } from 'react';
 import { MessageCircle, Send } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -89,6 +89,19 @@ export default function RandomFeed() {
     );
   }, []);
 
+  // Stay on the newest post as others arrive, unless the reader has scrolled up to older ones.
+  const feedRef = useRef<HTMLDivElement>(null);
+  const atBottom = useRef(true);
+  const trackBottom = () => {
+    const el = feedRef.current;
+    if (el) atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
+  };
+  const newestId = posts[0]?.id;
+  useLayoutEffect(() => {
+    const el = feedRef.current;
+    if (el && atBottom.current) el.scrollTop = el.scrollHeight;
+  }, [newestId, loading]);
+
   const handlePost = async (e: FormEvent) => {
     e.preventDefault();
     const text = draft.trim();
@@ -103,6 +116,8 @@ export default function RandomFeed() {
       try {
         await setDoc(doc(db, 'forum', randomId), buildRandomPost(randomId, text, serverTimestamp()));
         setDraft('');
+        atBottom.current = true;
+        feedRef.current?.scrollTo({ top: feedRef.current.scrollHeight });
         toast.success(`Posted as ${randomLabel(randomId)}`);
         setPosting(false);
         return;
@@ -140,8 +155,27 @@ export default function RandomFeed() {
 
   return (
     <div className="flex flex-col h-full w-full bg-white overflow-hidden">
-      {/* New post */}
-      <form onSubmit={handlePost} className="p-3 md:p-4 border-b border-warm-gray/50 shrink-0 space-y-2">
+      {/* Feed: oldest at the top, newest just above the text box */}
+      <div ref={feedRef} onScroll={trackBottom} data-testid="forum-chat" className="flex-1 overflow-y-auto px-3 md:px-4 py-3 space-y-3 no-scrollbar min-h-0">
+        {loading && <p className="text-center text-xs text-rich-black/40 py-10">Loading the Open Forum…</p>}
+        {!loading && posts.length === 0 && (
+          <p className="text-center text-xs text-rich-black/40 py-10">No posts yet. Be the first to post.</p>
+        )}
+        {[...posts].reverse().map((post) => (
+          <div key={post.id}>
+            <RandomCard
+              post={post}
+              reaction={reactions[post.id] || null}
+              onReact={(r) => handleReact(post, r)}
+              commentsOpen={openComments === post.id}
+              onToggleComments={() => setOpenComments(openComments === post.id ? null : post.id)}
+            />
+          </div>
+        ))}
+      </div>
+
+      {/* New post: at the bottom, like a chat */}
+      <form onSubmit={handlePost} className="p-3 md:p-4 border-t border-warm-gray/50 shrink-0 space-y-2">
         <textarea
           value={draft}
           onChange={(e) => setDraft(e.target.value.slice(0, RANDOM_MAX_LENGTH))}
@@ -161,25 +195,6 @@ export default function RandomFeed() {
           </button>
         </div>
       </form>
-
-      {/* Feed */}
-      <div className="flex-1 overflow-y-auto px-3 md:px-4 py-3 space-y-3 no-scrollbar min-h-0">
-        {loading && <p className="text-center text-xs text-rich-black/40 py-10">Loading the Open Forum…</p>}
-        {!loading && posts.length === 0 && (
-          <p className="text-center text-xs text-rich-black/40 py-10">No posts yet. Be the first to post.</p>
-        )}
-        {posts.map((post) => (
-          <div key={post.id}>
-            <RandomCard
-              post={post}
-              reaction={reactions[post.id] || null}
-              onReact={(r) => handleReact(post, r)}
-              commentsOpen={openComments === post.id}
-              onToggleComments={() => setOpenComments(openComments === post.id ? null : post.id)}
-            />
-          </div>
-        ))}
-      </div>
     </div>
   );
 }
@@ -252,6 +267,11 @@ function RandomComments({ postId }: { postId: string }) {
   const [comments, setComments] = useState<RandomComment[] | null>(null);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
+  // The newest post sits at the bottom, so bring its comments into view when they open.
+  const boxRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (comments) boxRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [comments === null]);
 
   useEffect(() => {
     let cancelled = false;
@@ -295,7 +315,7 @@ function RandomComments({ postId }: { postId: string }) {
   };
 
   return (
-    <div className="mt-3 pt-3 border-t border-warm-gray/40 space-y-2">
+    <div ref={boxRef} className="mt-3 pt-3 border-t border-warm-gray/40 space-y-2">
       {comments === null && <p className="text-[11px] text-rich-black/40">Loading comments…</p>}
       {comments && comments.length === 0 && (
         <p className="text-[11px] text-rich-black/40">No comments yet.</p>

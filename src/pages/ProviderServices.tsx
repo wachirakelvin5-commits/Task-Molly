@@ -7,11 +7,13 @@ import { toast } from 'sonner';
 import { collection, query, where, onSnapshot, doc } from 'firebase/firestore';
 import { buildHistoryPdf } from '../lib/historyPdf';
 import RequestCard, { CardButton } from '../components/RequestCard';
+import { useNow } from '../hooks/useNow';
 import HistoryCard from '../components/HistoryCard';
 import SwipeDeck from '../components/SwipeDeck';
 import {
   SERVICE_CATEGORIES,
   acceptRequest,
+  isRequestExpired,
   bookFitting,
   chargeFor,
   markJobComplete,
@@ -42,7 +44,7 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
   const [openRequests, setOpenRequests] = useState<any[]>([]);
   const [myJobs, setMyJobs] = useState<any[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [now, setNow] = useState(Date.now());
+  const [now, refreshNow] = useNow();
   const [hiddenIds, setHiddenIds] = useState<string[]>(() => {
     try {
       return JSON.parse(localStorage.getItem(`ignored_tasks_${user.uid}`) || '[]');
@@ -50,11 +52,6 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
       return [];
     }
   });
-
-  useEffect(() => {
-    const interval = setInterval(() => setNow(Date.now()), 60000);
-    return () => clearInterval(interval);
-  }, []);
 
   // Follow the saved profile (the user prop can be stale after edits, or after an admin
   // approves a verification). Categories are granted by an admin, so only read them here.
@@ -127,6 +124,16 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
     } finally {
       setBusyId(null);
     }
+  };
+
+  const acceptTask = (task: any, readyBy?: string) => {
+    // Its 3 hours may have run out since the list was last checked: take it off the list and say so.
+    if (isRequestExpired(task)) {
+      refreshNow();
+      toast.info('This request has expired. The client can post it again.');
+      return;
+    }
+    runAction(task.id, () => acceptRequest(task.id, { uid: user.uid, displayName: user.displayName }, readyBy), 'Accepted – waiting for the client to confirm you', 'active');
   };
 
   const hideRequest = (requestId: string) => {
@@ -288,7 +295,7 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
                         <AcceptTask
                           needsReadyBy={isTailoring(task)}
                           busy={busyId === task.id}
-                          onAccept={(readyBy) => runAction(task.id, () => acceptRequest(task.id, { uid: user.uid, displayName: user.displayName }, readyBy), 'Accepted – waiting for the client to confirm you', 'active')}
+                          onAccept={(readyBy) => acceptTask(task, readyBy)}
                           onSkip={() => hideRequest(task.id)}
                         />
                       </RequestCard>

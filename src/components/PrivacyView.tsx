@@ -122,6 +122,10 @@ export default function PrivacyView() {
                 choose to share it; we don't follow you.
               </p>
               <p className="text-sm text-rich-black/70 leading-relaxed">
+                Photos a provider posts to the Open Forum are public: anyone visiting the site can see them with the
+                provider's name, profile picture and service. The provider or our admins can remove them.
+              </p>
+              <p className="text-sm text-rich-black/70 leading-relaxed">
                 To count visits to our website we use Cloudflare Web Analytics. It records which pages are viewed, the
                 type of device and browser, and the approximate country, without cookies and without identifying you.
               </p>
