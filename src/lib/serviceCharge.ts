@@ -100,8 +100,19 @@ export function unpaidCharges(jobs: Record<string, any>[], payments: ChargePayme
     .map((job) => ({ job, rejectedCode: payments.find((p) => p.requestId === job.id && p.side === side)?.code }));
 }
 
-/** The 10-character M-Pesa code in capitals, or null when it isn't one. */
-export function tidyMpesaCode(typed: string): string | null {
-  const code = typed.replace(/\s+/g, '').toUpperCase();
-  return /^(?=.*\d)(?=.*[A-Z])[A-Z0-9]{10}$/.test(code) ? code : null;
+/**
+ * The 10-character M-Pesa code, in capitals, from what was typed or pasted: the code alone or the
+ * whole message ("UA12BC34DE Confirmed. Ksh45.00 sent to…"). Null when there isn't one.
+ */
+export function findMpesaCode(typed: string): string | null {
+  const text = typed.trim().toUpperCase();
+  // Messages start with the code, sometimes with no space before "Confirmed". A code can be all letters.
+  const start = text.match(/^([A-Z0-9]{10})(?=CONFIRMED|[^A-Z0-9]|$)/)?.[1];
+  if (start && /[A-Z]/.test(start)) return start;
+  // Something was copied before it, e.g. "MPESA: UA12BC34DE Confirmed": the first word that looks like a code.
+  const inside = text.match(/\b(?=[A-Z]*\d)(?=\d*[A-Z])[A-Z0-9]{10}(?=CONFIRMED|\b)/)?.[0];
+  if (inside) return inside;
+  // The code alone, typed with spaces.
+  const joined = text.replace(/\s+/g, '');
+  return /^(?=.*\d)(?=.*[A-Z])[A-Z0-9]{10}$/.test(joined) ? joined : null;
 }

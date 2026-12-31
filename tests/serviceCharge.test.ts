@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { amountFor, canCloseForProvider, dueDay, isHeld, isOverdue, owesCharge, tidyMpesaCode, unpaidCharges, type ChargePayment } from '../src/lib/serviceCharge';
+import { amountFor, canCloseForProvider, dueDay, isHeld, isOverdue, owesCharge, findMpesaCode, unpaidCharges, type ChargePayment } from '../src/lib/serviceCharge';
 
 const at = (s: string) => Date.parse(s);
 const job = { id: 'j1', status: 'assigned', scheduledDate: '2027-02-10' };
@@ -48,7 +48,11 @@ test('a code clears the charge until an admin says it was not found', () => {
   assert.equal(unpaidCharges(jobs, pay('not_found'), 'client')[0].rejectedCode, 'UA12BC34DE');
 });
 
-test('M-Pesa codes', () => {
-  assert.equal(tidyMpesaCode(' ua12bc34de '), 'UA12BC34DE');
-  for (const bad of ['', '0706220959', 'ABCDEFGHIJ', 'UA12BC34D', 'UA12BC34DEF', 'UA12-C34DE']) assert.equal(tidyMpesaCode(bad), null);
+test('finds the M-Pesa code in a whole message or typed alone', () => {
+  const rest = 'Ksh45.00 sent to MOREEN  MWANGI 0706220959 on 1/1/27 at 9:30 AM. New M-PESA balance is Ksh1,200.00. Transaction cost, Ksh0.00.';
+  for (const typed of [' ua12bc34de ', 'UA12 BC34 DE', `UA12BC34DE Confirmed. ${rest}`, `UA12BC34DE Confirmed.${rest}`, `ua12bc34deConfirmed. ${rest}`, `MPESA: UA12BC34DE Confirmed. ${rest}`, `\n"UA12BC34DE Confirmed." ${rest}`]) {
+    assert.equal(findMpesaCode(typed), 'UA12BC34DE', typed);
+  }
+  assert.equal(findMpesaCode(`UAVBCQRSDE Confirmed. ${rest}`), 'UAVBCQRSDE');
+  for (const bad of ['', '0706220959', 'UA12BC34D', 'UA12BC34DEF', 'UA12-C34DE', rest, 'I have already paid']) assert.equal(findMpesaCode(bad), null, bad);
 });
