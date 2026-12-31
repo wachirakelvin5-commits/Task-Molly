@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { LayoutDashboard, Pen } from 'lucide-react';
+import { LayoutDashboard, PenLine } from 'lucide-react';
 import { UserProfile } from '../types';
 
 
@@ -18,7 +18,7 @@ export default function Navbar({ user }: NavbarProps) {
       isPhone ? 'flex justify-between px-4 py-3' : 'grid grid-cols-3 px-6 py-4'
     }`}>
       <div className="flex items-center">
-        {/* The pen, right at the edge of the screen: the negative margin cancels the bar's own side
+        {/* The pen with its line, right at the edge of the screen: the negative margin cancels the bar's own side
             padding. It opens the premium page. */}
         <Link
           to="/premium"
@@ -26,7 +26,7 @@ export default function Navbar({ user }: NavbarProps) {
           aria-label="task-molly premium"
           title="Premium"
         >
-          <Pen size={isPhone ? 20 : 22} className="transform rotate-[-15deg] shrink-0" />
+          <PenLine size={isPhone ? 20 : 22} className="transform rotate-[-15deg] shrink-0" />
         </Link>
       </div>
 
