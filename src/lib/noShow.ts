@@ -6,7 +6,7 @@
 import { toDate } from './requestModel';
 import { PAY_TO_NUMBER, nairobiDay } from './serviceCharge';
 
-export const NO_SHOW_REASON = 'Provider didn’t turn up';
+export const NO_SHOW_REASON = 'Pro did not show';
 
 /** How long after the start time the client can say the provider didn't turn up. */
 export const NO_SHOW_WAIT_MS = 10 * 60 * 1000;

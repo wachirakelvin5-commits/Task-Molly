@@ -170,7 +170,7 @@ export default function ClientTasks({ user }: ClientTasksProps) {
 
   // The provider never came: pick a new date and time, and it goes to other pros. Nothing is saved until they post it.
   const handleNoShow = (request: any) => {
-    if (!window.confirm(`${request.providerName || 'Your provider'} didn't turn up? Choose a new date and time, and we'll offer your request to other providers. You won't be charged for the missed visit, and we'll look into it.`)) return;
+    if (!window.confirm(`${request.providerName || 'Your provider'} did not show? Choose a new date and time, and we'll offer your request to other providers. You won't be charged for the missed visit, and we'll look into it.`)) return;
     handleEdit(request, true);
   };
 
@@ -245,7 +245,7 @@ export default function ClientTasks({ user }: ClientTasksProps) {
     );
 
     const noShow = canReportNoShow(request, now) && (
-      <CardButton disabled={busy} onClick={() => handleNoShow(request)}>Provider didn’t turn up</CardButton>
+      <CardButton disabled={busy} onClick={() => handleNoShow(request)}>Pro did not show</CardButton>
     );
 
     switch (request.status) {
