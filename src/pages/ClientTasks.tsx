@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router-dom';
 import ComplaintModal from '../components/ComplaintModal';
 import CreateRequestModal from '../components/CreateRequestModal';
 import TaskRequestModal from '../components/TaskRequestModal';
+import { usePhoneOnJobs } from '../hooks/usePhoneOnJobs';
 import { fetchOwnContact } from '../hooks/useRequestContact';
 import type { RequestContact } from '../lib/requestContact';
 import RequestCard, { CardButton } from '../components/RequestCard';
@@ -53,6 +54,7 @@ interface ClientTasksProps {
 export default function ClientTasks({ user }: ClientTasksProps) {
   const navigate = useNavigate();
   const [requests, setRequests] = useState<any[]>([]);
+  usePhoneOnJobs(user, requests);
   const [loading, setLoading] = useState(true);
   const [taskViewTab, setTaskViewTab] = useState<TaskTab>('new');
   const [showCreateModal, setShowCreateModal] = useState(false);
