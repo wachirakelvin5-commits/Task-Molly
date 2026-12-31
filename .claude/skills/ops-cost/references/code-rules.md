@@ -71,7 +71,6 @@ too. Those show an error to the user rather than failing silently.
 |---|---|---|
 | `src/pages/AdminAnalytics.tsx` — "Visit history" loads up to 10,000 old `analytics` docs | Up to 10,000 reads, but only when an admin clicks "Load history" (fixed 2026-11; it used to be a live query on every open). | Fine as is. If the history is no longer needed, export it and delete the collection. |
 | ~~Firestore visit tracking~~ | Removed 2026-11: visits moved to Cloudflare Web Analytics, so no more writes or growth from page views. | — |
-| Open Forum photos (`src/lib/forumPosts.ts`): up to 20 post reads per visit to `/blog`, plus 1 read (up to ~200 KB) per photo swiped near | Photos stay in Firestore on the free plan: ~200 KB each, 30 per provider, and downloads count towards 10 GiB/month (about 50,000 full-size photo views) | Loaded once, not live, one photo ahead. If photo views or storage grow, move photos to file storage; video needs that anyway. |
 | 13 files use `onSnapshot` (dashboards, chat, forum, complaints, admin) | Reads scale with users × open screens | Review each against rule 2. |
 
 ## Cloud Run (`server.ts`)

@@ -174,7 +174,7 @@ export default function App() {
               <Route path="/chat/:jobId" element={<Navigate to="/dashboard" replace />} />
               <Route 
                 path="/blog" 
-                element={<BlogPage user={user} />} 
+                element={<BlogPage />} 
               />
               {/* The admin screens live on the separate admin site (admin/), not in this app. */}
               <Route path="*" element={<Navigate to="/" replace />} />

@@ -1,4 +1,4 @@
-import { useState, useRef, useLayoutEffect, useEffect } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   Heart, 
@@ -14,19 +14,12 @@ import {
   ArrowLeft,
   Send, 
   Sparkles, 
-  CheckCircle2,
-  Plus,
-  Trash2
+  CheckCircle2
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { auth } from '../firebase';
 import { toast } from 'sonner';
 import { useGoBack } from '../lib/useGoBack';
-import type { UserProfile } from '../types';
-import ForumPhoto from '../components/ForumPhoto';
-import ForumPostSheet from '../components/ForumPostSheet';
-import { canPostToForum, type ForumPost } from '../lib/forumPosts';
-import { loadForumPosts, removeForumPost } from '../lib/forumPostStore';
 
 interface ForumComment {
   id: string;
@@ -55,8 +48,6 @@ interface ForumVideoPost {
   verified: boolean;
   /** Swiped right to left within the post. Most posts have one. */
   videos: ForumVideo[];
-  /** Set when this is a provider's photo instead of videos. */
-  photo?: ForumPost;
   likesCount: number;
   initialCommentsCount: number;
   commentary: {
@@ -286,30 +277,9 @@ Implementation guidelines:
   }
 ];
 
-/** A provider's photo post, in the same shape as the videos so it swipes in the same feed. */
-const photoToFeed = (post: ForumPost): ForumVideoPost => ({
-  id: post.id,
-  title: post.caption,
-  author: post.name,
-  avatar: post.avatar,
-  proRole: post.trade,
-  proProfileTag: '',
-  verified: false,
-  videos: [],
-  photo: post,
-  likesCount: 0,
-  initialCommentsCount: 0,
-  commentary: { summary: '', fullText: '', keyTakeaways: [] },
-  comments: [],
-});
-
-export default function BlogPage({ user }: { user: UserProfile | null }) {
+export default function BlogPage() {
   const goBack = useGoBack(auth.currentUser ? '/dashboard' : '/');
   const [currentVideoIndex, setCurrentVideoIndex] = useState(0);
-  // Providers' photos come first, newest on top, then the videos.
-  const [photoPosts, setPhotoPosts] = useState<ForumVideoPost[]>([]);
-  const feed = [...photoPosts, ...FORUM_VIDEOS];
-  const [isPosting, setIsPosting] = useState(false);
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   const [isCommentaryExpanded, setIsCommentaryExpanded] = useState(false);
   const [isMuted, setIsMuted] = useState(true);
@@ -342,49 +312,6 @@ export default function BlogPage({ user }: { user: UserProfile | null }) {
     setPostLikesCount(initialLikes);
   }, []);
 
-  // The post to show once the list has changed. Without this the browser keeps its place on the
-  // old post when photos are added above it.
-  const showIndex = useRef<number | null>(null);
-  const refreshPhotos = async (toTop = false) => {
-    try {
-      const next = (await loadForumPosts()).map(photoToFeed);
-      const el = scrollContainerRef.current;
-      const seen = el && el.clientHeight ? Math.round(el.scrollTop / el.clientHeight) : 0;
-      // Someone already swiping stays on the post they're looking at.
-      showIndex.current = toTop || seen === 0 ? 0 : Math.max(0, seen + next.length - photoCount.current);
-      photoCount.current = next.length;
-      setPhotoPosts(next);
-    } catch (err) {
-      console.warn("Could not load providers' photos:", err);
-    }
-  };
-  const photoCount = useRef(0);
-  useEffect(() => { refreshPhotos(); }, []);
-  useLayoutEffect(() => {
-    const el = scrollContainerRef.current;
-    if (!el || showIndex.current === null) return;
-    el.scrollTo({ top: showIndex.current * el.clientHeight, behavior: 'instant' });
-    setCurrentVideoIndex(showIndex.current);
-    showIndex.current = null;
-  }, [photoPosts]);
-
-  const handlePosted = () => {
-    setIsPosting(false);
-    refreshPhotos(true);
-  };
-
-  const handleRemovePhoto = async (post: ForumPost) => {
-    if (!window.confirm('Remove this post from the Open Forum?')) return;
-    try {
-      await removeForumPost(post.id);
-      toast.success('Post removed');
-      await refreshPhotos();
-    } catch (err) {
-      console.error('Could not remove the post:', err);
-      toast.error('Could not remove the post. Please try again.');
-    }
-  };
-
   // Only the video on screen plays.
   useEffect(() => {
     const activeKey = `${currentVideoIndex}-${activeClip}`;
@@ -401,7 +328,7 @@ export default function BlogPage({ user }: { user: UserProfile | null }) {
       }
     });
     return () => { stale = true; };
-  }, [currentVideoIndex, activeClip, photoPosts.length]);
+  }, [currentVideoIndex, activeClip]);
 
   useEffect(() => {
     setIsSheetOpen(false);
@@ -453,7 +380,7 @@ export default function BlogPage({ user }: { user: UserProfile | null }) {
     e.preventDefault();
     if (!newCommentText.trim()) return;
 
-    const currentPost = feed[currentVideoIndex];
+    const currentPost = FORUM_VIDEOS[currentVideoIndex];
     const userProfileStr = localStorage.getItem('taskmolly_mock_user');
     let userName = 'Kelvin Wachira';
     let userAvatar = 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?q=80&w=120&auto=format&fit=crop';
@@ -500,7 +427,7 @@ export default function BlogPage({ user }: { user: UserProfile | null }) {
   };
 
   const handleLikeComment = (commentId: string) => {
-    const currentPost = feed[currentVideoIndex];
+    const currentPost = FORUM_VIDEOS[currentVideoIndex];
     setPostComments(prev => {
       const currentList = prev[currentPost.id] || [];
       const updated = currentList.map(c => {
@@ -526,7 +453,7 @@ export default function BlogPage({ user }: { user: UserProfile | null }) {
     const container = scrollContainerRef.current;
     if (!container || container.clientHeight === 0) return;
     const index = Math.round(container.scrollTop / container.clientHeight);
-    if (index >= 0 && index < feed.length && index !== currentVideoIndex) setCurrentVideoIndex(index);
+    if (index >= 0 && index < FORUM_VIDEOS.length && index !== currentVideoIndex) setCurrentVideoIndex(index);
   };
 
   const handleClipScroll = (postIndex: number, el: HTMLElement) => {
@@ -535,7 +462,7 @@ export default function BlogPage({ user }: { user: UserProfile | null }) {
     setClipIndexes(prev => ((prev[postIndex] ?? 0) === clip ? prev : { ...prev, [postIndex]: clip }));
   };
 
-  const currentActivePost = feed[currentVideoIndex] || feed[0];
+  const currentActivePost = FORUM_VIDEOS[currentVideoIndex];
   const activeComments = postComments[currentActivePost.id] || currentActivePost.comments;
 
   return (
@@ -561,7 +488,7 @@ export default function BlogPage({ user }: { user: UserProfile | null }) {
           data-testid="forum-feed"
           className="h-full overflow-y-auto overscroll-y-contain snap-y snap-mandatory no-scrollbar"
         >
-        {feed.map((post, index) => {
+        {FORUM_VIDEOS.map((post, index) => {
           const isPostLiked = likedPosts[post.id] || false;
           const likesCount = postLikesCount[post.id] ?? post.likesCount;
           const commentsCount = (postComments[post.id] || post.comments).length;
@@ -572,14 +499,10 @@ export default function BlogPage({ user }: { user: UserProfile | null }) {
               key={post.id}
               className="w-full h-full snap-start snap-always relative rounded-[2.5rem] overflow-hidden bg-black shadow-[0_20px_50px_rgba(0,0,0,0.15)] border-2 border-warm-gray/60 flex flex-col justify-end"
             >
-              {post.photo && (
-                <ForumPhoto post={post.photo} load={Math.abs(index - currentVideoIndex) <= 1} className="absolute inset-0 w-full h-full object-contain" />
-              )}
-
               {/* The post's videos, side by side */}
               <div
                 onScroll={(e) => handleClipScroll(index, e.currentTarget)}
-                className={`absolute inset-0 z-0 overflow-x-auto overscroll-x-contain snap-x snap-mandatory no-scrollbar bg-black ${post.photo ? 'hidden' : 'flex'}`}
+                className="absolute inset-0 z-0 flex overflow-x-auto overscroll-x-contain snap-x snap-mandatory no-scrollbar bg-black"
               >
                 {post.videos.map((video, v) => {
                   const key = `${index}-${v}`;
@@ -638,7 +561,7 @@ export default function BlogPage({ user }: { user: UserProfile | null }) {
               ))}
 
               {/* Mute control */}
-              {!post.photo && <div className="absolute top-4 right-4 z-10 text-white">
+              <div className="absolute top-4 right-4 z-10 text-white">
                 <button
                   onClick={toggleMute}
                   className="w-9 h-9 rounded-full bg-black/40 backdrop-blur-md border border-white/20 flex items-center justify-center text-white hover:bg-black/60 transition-all cursor-pointer shadow-md"
@@ -646,12 +569,10 @@ export default function BlogPage({ user }: { user: UserProfile | null }) {
                 >
                   {isMuted ? <VolumeX size={16} /> : <Volume2 size={16} />}
                 </button>
-              </div>}
+              </div>
 
               {/* Right Action Bar */}
               <div className="absolute right-3 bottom-24 z-20 flex flex-col items-center gap-4 text-white">
-                {/* Likes and comments here aren't saved, so providers' real posts don't show them */}
-                {!post.photo && <>
                 {/* Like Button */}
                 <button
                   onClick={() => handleLikeToggle(post.id)}
@@ -687,7 +608,6 @@ export default function BlogPage({ user }: { user: UserProfile | null }) {
                     {commentsCount}
                   </span>
                 </button>
-                </>}
 
                 {/* Share Button */}
                 <button
@@ -708,41 +628,25 @@ export default function BlogPage({ user }: { user: UserProfile | null }) {
                 </button>
 
                 {/* Save Bookmark Button */}
-                {!post.photo && <button
+                <button
                   onClick={() => toast.success("Saved to your forum bookmarks!")}
                   className="flex flex-col items-center gap-1 group cursor-pointer"
                 >
                   <div className="w-11 h-11 rounded-full bg-black/40 backdrop-blur-md border border-white/20 flex items-center justify-center text-white hover:bg-black/60 transition-all">
                     <Bookmark size={18} />
                   </div>
-                </button>}
-
-                {post.photo && post.photo.providerId === user?.uid && (
-                  <button
-                    onClick={() => post.photo && handleRemovePhoto(post.photo)}
-                    className="flex flex-col items-center gap-1 cursor-pointer"
-                  >
-                    <div className="w-11 h-11 rounded-full bg-black/40 backdrop-blur-md border border-white/20 flex items-center justify-center text-white hover:bg-black/60 transition-all">
-                      <Trash2 size={18} />
-                    </div>
-                    <span className="text-[10px] font-semibold drop-shadow-md">Remove</span>
-                  </button>
-                )}
+                </button>
               </div>
 
               {/* Video Metadata */}
               <div className="relative z-10 p-4 md:p-5 w-full pr-16 text-white space-y-2 pointer-events-none">
                 {/* Creator Profile */}
                 <div className="flex items-center gap-2.5">
-                  {post.avatar ? (
-                    <img
-                      src={post.avatar}
-                      alt={post.author}
-                      className="w-9 h-9 rounded-full object-cover border-2 border-accent-gold"
-                    />
-                  ) : (
-                    <span className="w-9 h-9 rounded-full bg-accent-gold text-white font-black flex items-center justify-center">{post.author.charAt(0).toUpperCase()}</span>
-                  )}
+                  <img 
+                    src={post.avatar} 
+                    alt={post.author} 
+                    className="w-9 h-9 rounded-full object-cover border-2 border-accent-gold"
+                  />
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
                       <span className="text-xs font-bold truncate text-white">{post.author}</span>
@@ -780,10 +684,6 @@ export default function BlogPage({ user }: { user: UserProfile | null }) {
           );
         })}
         </div>
-
-        <AnimatePresence>
-          {isPosting && user && <ForumPostSheet uid={user.uid} onClose={() => setIsPosting(false)} onPosted={handlePosted} />}
-        </AnimatePresence>
 
         {/* Half-Page Sliding Drawer for Commentary & Comments */}
         <AnimatePresence>
@@ -1028,17 +928,6 @@ export default function BlogPage({ user }: { user: UserProfile | null }) {
           <ArrowLeft size={16} className="text-accent-gold group-hover:-translate-x-1 transition-transform" />
           <span>Back</span>
         </button>
-        {user?.role === 'tasker' && (
-          <button
-            onClick={() => canPostToForum(user)
-              ? setIsPosting((open) => !open)
-              : toast.info('You can post here once Task Molly approves one of your services.')}
-            className="flex items-center gap-2 px-4 py-2 bg-accent-gold hover:bg-accent-gold/90 text-white rounded-full text-xs font-bold uppercase tracking-wider shadow-sm transition-all active:scale-95 cursor-pointer"
-          >
-            <Plus size={16} />
-            <span>Post</span>
-          </button>
-        )}
       </footer>
 
     </div>
