@@ -141,12 +141,13 @@ export default function AdminTaskCheck() {
             <h2 className="text-sm font-bold text-rich-black mb-2">Open tasks by category</h2>
             <div className="grid grid-cols-2 md:grid-cols-3 gap-2 mb-6">
               {coverage.map((c) => {
-                const uncovered = c.open > 0 && c.providers === 0;
+                const uncovered = c.unseen > 0;
                 return (
                   <div key={c.category} className={`rounded-xl border p-3 min-w-0 ${uncovered ? 'bg-red-50 border-red-200' : 'bg-white border-warm-gray'}`}>
                     <p className="text-xs font-bold text-rich-black">{c.category}</p>
                     <p className={`text-xs mt-1 ${uncovered ? 'text-red-700 font-semibold' : 'text-rich-black/60'}`}>
                       {plural(c.open, 'open task')} · {c.providers === 0 ? 'no pros' : plural(c.providers, 'pro')}
+                      {c.unseen > 0 && c.providers > 0 && <> · {plural(c.unseen, 'task')} no pro offers</>}
                     </p>
                   </div>
                 );
@@ -191,7 +192,7 @@ export default function AdminTaskCheck() {
                   </div>
 
                   <p className="text-xs text-rich-black/60 mt-1">
-                    {c.blocked ? 'Suspended, so they can’t take tasks until you reactivate them.' : c.categories.length ? <>Gets tasks in: <b className="text-rich-black">{c.categories.join(', ')}</b></> : 'No categories saved, so no tasks reach them.'}
+                    {c.blocked ? 'Suspended, so they can’t take tasks until you reactivate them.' : c.active.length ? <>Gets tasks for: <b className="text-rich-black">{c.services.filter((s) => s.standing === 'active').map((s) => s.name).join(', ')}</b></> : 'No approved services, so no tasks reach them.'}
                   </p>
                   {!c.blocked && (c.leftOut.expired > 0 || c.leftOut.turnedDown > 0 || c.leftOut.own > 0) && (
                     <p className="text-xs text-rich-black/60 mt-1">

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { BadgeCheck, ChevronLeft, CheckCircle2, XCircle, FileText, Lock, LockOpen, ShieldCheck } from 'lucide-react';
+import { activeServiceIds } from '../lib/serviceMatch';
 import { arrayRemove, arrayUnion, collection, doc, getDoc, onSnapshot, serverTimestamp, writeBatch, deleteField } from 'firebase/firestore';
 import { toast } from 'sonner';
 import { auth, db } from '../firebase';
@@ -152,6 +153,13 @@ export default function AdminVerifications() {
 
   const reviewer = () => auth.currentUser?.email || 'admin';
 
+  // Every service this provider has active once `row` gets its new status (src/lib/serviceMatch.ts).
+  const activeAfter = (row: Row, status: Row['status'], user: any, granted: string[]) => activeServiceIds({
+    ...(user?.serviceVerifications || {}),
+    ...Object.fromEntries(rows.filter((r) => r.uid === row.uid).map((r) => [r.serviceId, r])),
+    [row.serviceId]: { status },
+  }, granted);
+
   const approve = async (row: Row) => {
     const category = categoryForService(row.serviceId);
     if (!category) {
@@ -169,7 +177,10 @@ export default function AdminVerifications() {
         reviewedBy: reviewer(),
         rejectionReason: deleteField(),
       });
-      batch.update(doc(db, 'users', row.uid), { services: arrayUnion(category) });
+      batch.update(doc(db, 'users', row.uid), {
+        services: arrayUnion(category),
+        activeServices: activeAfter(row, 'verified', user, [...(user.services || []), category]),
+      });
       // A suspended provider stays hidden from clients until reactivated (Accounts page).
       if (!isBlockedAccount(user)) {
         batch.set(
@@ -184,7 +195,7 @@ export default function AdminVerifications() {
         );
       }
       await batch.commit();
-      toast.success(`Approved. ${row.providerName || 'The provider'} can now take ${category} jobs.`);
+      toast.success(`Approved. ${row.providerName || 'The provider'} can now take ${row.serviceName || category} jobs.`);
     } catch (err) {
       console.error('Approve failed:', err);
       toast.error('Could not approve this verification');
@@ -203,6 +214,7 @@ export default function AdminVerifications() {
       const stillCovered = rows.some(
         (r) => r.uid === row.uid && r.id !== row.id && r.status === 'verified' && categoryForService(r.serviceId) === category,
       );
+      const user = (await getDoc(doc(db, 'users', row.uid))).data();
       const batch = writeBatch(db);
       batch.update(doc(db, VERIFICATIONS, row.id), {
         status: 'rejected',
@@ -210,8 +222,14 @@ export default function AdminVerifications() {
         reviewedAt: new Date().toISOString(),
         reviewedBy: reviewer(),
       });
-      if (category && !stillCovered) {
-        batch.update(doc(db, 'users', row.uid), { services: arrayRemove(category) });
+      const dropsCategory = !!category && !stillCovered;
+      if (user) {
+        batch.update(doc(db, 'users', row.uid), {
+          activeServices: activeAfter(row, 'rejected', user, user.services || []),
+          ...(dropsCategory ? { services: arrayRemove(category) } : {}),
+        });
+      }
+      if (dropsCategory) {
         batch.set(
           doc(db, PROVIDER_PROFILES, row.uid),
           { uid: row.uid, services: arrayRemove(category), updatedAt: serverTimestamp() },
@@ -238,7 +256,7 @@ export default function AdminVerifications() {
           <ShieldCheck size={22} className="text-accent-gold" /> Provider verifications
         </h1>
         <p className="text-sm text-rich-black/60 mb-5">
-          Providers can only take jobs in a category after you approve their documents here.
+          Providers only see and take jobs for a service after you approve their documents here.
         </p>
 
         {onlyUid && (

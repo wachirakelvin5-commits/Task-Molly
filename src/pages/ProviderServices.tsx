@@ -24,6 +24,9 @@ import {
   whyNotOffered,
   withdrawAcceptance,
 } from '../lib/serviceRequests';
+import { isForServices } from '../lib/serviceMatch';
+import { saveActiveServices } from '../lib/verificationService';
+import { findService } from '../data/serviceCatalog';
 import { HELD_MESSAGE, PROVIDER_JOB_STATUSES, isHeld } from '../lib/serviceCharge';
 import HeldNotice from '../components/HeldNotice';
 import { localIsoDate } from '../lib/requestForm';
@@ -44,6 +47,8 @@ interface ProviderServicesProps {
 export default function ProviderServices({ user }: ProviderServicesProps) {
   const navigate = useNavigate();
   const [savedServices, setSavedServices] = useState<string[]>(() => user.services || []);
+  // The services an admin approved. null = not known yet.
+  const [activeServices, setActiveServices] = useState<string[] | null>(() => user.activeServices ?? null);
   const [activeTab, setActiveTab] = useState<ProviderTab>('available');
   const [openRequests, setOpenRequests] = useState<any[]>([]);
   const [myJobs, setMyJobs] = useState<any[]>([]);
@@ -65,6 +70,8 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
     return onSnapshot(doc(db, 'users', user.uid), (snapshot) => {
       const services: string[] = snapshot.data()?.services || [];
       setSavedServices(services);
+      const active = snapshot.data()?.activeServices;
+      setActiveServices(Array.isArray(active) ? active : null);
     }, (err) => console.warn('Could not load provider profile:', err));
   }, [user.uid]);
 
@@ -74,6 +81,17 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
   const openRequestCategories = SERVICE_CATEGORIES.filter(c => savedServices.includes(c));
   const [loadFailed, setLoadFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  // Approved before the list of services was kept on their record: work it out once and save it.
+  const needsActiveServices = activeServices === null && openRequestCategories.length > 0;
+  useEffect(() => {
+    if (!user.uid || !needsActiveServices) return;
+    saveActiveServices(user.uid, savedServices).catch((err) => {
+      console.warn('Could not work out active services:', err);
+      setLoadFailed(true);
+    });
+  }, [user.uid, needsActiveServices, attempt]);
+  const noneActive = openRequestCategories.length === 0 || activeServices?.length === 0;
+
   useEffect(() => {
     if (!user.uid || openRequestCategories.length === 0) {
       setOpenRequests([]);
@@ -110,7 +128,7 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
   }, [user.uid]);
 
   const availableTasks = openRequests.filter(r =>
-    !hiddenIds.includes(r.id) && !whyNotOffered(r, user.uid, now)
+    isForServices(r, activeServices || []) && !hiddenIds.includes(r.id) && !whyNotOffered(r, user.uid, now)
   );
   const unsortedJobs = myJobs.filter(j => ACTIVE_STATUSES.includes(j.status));
   // A job whose day has passed holds the provider on My Jobs until it's marked complete, and comes
@@ -293,7 +311,7 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
         {held && <HeldNotice side="provider" />}
         <div className="flex-1 min-h-0 px-3 sm:px-4 py-3 flex flex-col">
           {activeTab === 'available' && (
-            openRequestCategories.length === 0
+            noneActive
               ? (
                 <div className="h-full flex flex-col items-center justify-center text-center gap-3 px-6 py-6">
                   <div className="w-14 h-14 rounded-full bg-accent-gold/10 border border-accent-gold/20 flex items-center justify-center text-accent-gold">
@@ -318,8 +336,10 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
                     <CardButton onClick={() => setAttempt(a => a + 1)}>Try again</CardButton>
                   </div>
                 )
+              : !activeServices
+                ? emptyState('Loading your tasks…')
               : availableTasks.length === 0
-                ? emptyState(`No open requests in ${openRequestCategories.join(', ')} right now. New ones appear here automatically.`)
+                ? emptyState(`No open requests for ${activeServices.map((id) => findService(id)?.name || id).join(', ')} right now. New ones appear here automatically.`)
                 : (
                   <SwipeDeck alwaysShowPosition resetKey="available" items={availableTasks.map(task => (
                       <RequestCard fill layout="new" key={task.id} request={task} side="provider" badge="Open request">
