@@ -1,21 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { clockTime, isPastSchedule, normalizeClock, to12Hour } from '../src/lib/clockTime';
+import { HOURS_OF_DAY, isPastSchedule, to12Hour } from '../src/lib/clockTime';
 
-test('a typed time is tidied to h:mm', () => {
-  for (const [typed, want] of [['9', '9:00'], ['930', '9:30'], ['9:30', '9:30'], ['09.30', '9:30'], [' 12 05 ', '12:05'], ['1245', '12:45']]) {
-    assert.equal(normalizeClock(typed), want);
-  }
-});
-
-test('anything that is not a 12-hour time is refused', () => {
-  for (const typed of ['', '0:30', '13:00', '1430', '9:60', '9:3', 'nine', '9:30pm']) assert.equal(normalizeClock(typed), null, typed);
-});
-
-test('AM or PM must be chosen', () => {
-  assert.equal(clockTime('930', null), null);
-  assert.equal(clockTime('930', 'PM'), '9:30 PM');
-  assert.equal(clockTime('14:00', 'PM'), null);
+test('the time list has every hour of the day, midnight to 11 PM', () => {
+  assert.equal(new Set(HOURS_OF_DAY).size, 24);
+  assert.deepEqual([0, 1, 11, 12, 13, 23].map((h) => HOURS_OF_DAY[h]), ['12:00 AM', '1:00 AM', '11:00 AM', '12:00 PM', '1:00 PM', '11:00 PM']);
 });
 
 test('saved 24-hour times are shown on the 12-hour clock', () => {

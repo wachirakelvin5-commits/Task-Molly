@@ -445,7 +445,7 @@ export function ShoppingIcon({ className = '', size = 56 }: IconProps) {
   );
 }
 
-// 29. Grocery Shopping (basket with produce)
+// 29. Grocery & Fruits Shopping (basket with produce)
 export function GroceryIcon({ className = '', size = 56 }: IconProps) {
   return (
     <svg width={size} height={size} viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg" className={className}>

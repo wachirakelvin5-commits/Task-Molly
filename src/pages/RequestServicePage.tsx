@@ -11,10 +11,9 @@ import {
 } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { auth } from '../firebase';
-import { clockTime, type Meridiem } from '../lib/clockTime';
 import { buildRequestPayload, localIsoDate, submitServiceRequest } from '../lib/requestForm';
 import HandoverPicker from '../components/HandoverPicker';
-import TimeEntry from '../components/TimeEntry';
+import TimePicker from '../components/TimePicker';
 import type { Handover } from '../lib/tailoring';
 import { toast } from 'sonner';
 import { savePendingRequest } from '../lib/pendingRequestService';
@@ -63,7 +62,6 @@ export default function RequestServicePage({ initialServiceId, isModal = false, 
   // Schedule Date (ASAP removed, schedule date kept)
   const [scheduledDate, setScheduledDate] = useState(() => localIsoDate());
   const [time, setTime] = useState('');
-  const [meridiem, setMeridiem] = useState<Meridiem | null>(null);
   // Tailoring only: how the garments get to and from the tailor.
   const [handover, setHandover] = useState<Handover>('drop_off');
 
@@ -139,9 +137,8 @@ export default function RequestServicePage({ initialServiceId, isModal = false, 
       return;
     }
 
-    const scheduledTimeSlot = clockTime(time, meridiem);
-    if (!scheduledTimeSlot) {
-      toast.error(clockTime(time, 'AM') ? 'Please choose AM or PM' : 'Please type a time from 1:00 to 12:59, e.g. 9:30');
+    if (!time) {
+      toast.error('Please choose a time');
       return;
     }
 
@@ -156,7 +153,7 @@ export default function RequestServicePage({ initialServiceId, isModal = false, 
       unitOrApartment,
       description: taskDescription,
       scheduledDate,
-      scheduledTimeSlot,
+      scheduledTimeSlot: time,
       handover,
     });
 
@@ -490,9 +487,11 @@ export default function RequestServicePage({ initialServiceId, isModal = false, 
                         <Clock size={11} className="text-accent-gold" />
                         <span>Arrival Time</span>
                       </label>
-                      <div className="w-full px-3 py-2 min-h-[46px] flex items-center bg-primary-bg/40 border border-warm-gray rounded-2xl text-xs sm:text-sm focus-within:border-accent-gold">
-                        <TimeEntry time={time} onTimeChange={setTime} meridiem={meridiem} onMeridiemChange={setMeridiem} />
-                      </div>
+                      <TimePicker
+                        value={time}
+                        onChange={setTime}
+                        className="w-full px-3 py-2 min-h-[46px] flex items-center bg-primary-bg/40 border border-warm-gray rounded-2xl text-xs sm:text-sm text-left focus:outline-none focus:border-accent-gold"
+                      />
                     </div>
                   </div>
                 </div>
