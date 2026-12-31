@@ -11,6 +11,9 @@ import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { getMessaging } from "firebase-admin/messaging";
 import { getAuth } from "firebase-admin/auth";
 import { registerPaymentRoutes } from "./server/paymentRoutes.ts";
+import { getServiceCategory } from "./src/lib/requestModel.ts";
+import { isBlockedAccount } from "./src/lib/accountStatus.ts";
+import { isForServices } from "./src/lib/serviceMatch.ts";
 
 // Load Firebase config safely
 const configPath = path.join(process.cwd(), "firebase-applet-config.json");
@@ -256,12 +259,13 @@ async function startServer() {
       // Notify relevant taskers (Non-blocking)
       (async () => {
         try {
-          const taskersSnapshot = await db.collection('users').where('role', '==', 'tasker').get();
-          console.log(`[API] Found ${taskersSnapshot.size} taskers. Sending notifications...`);
+          // Only providers who activated this service hear about it, the same rule as Available Tasks.
+          const asked = { serviceType, serviceCategory: getServiceCategory(serviceType) };
+          const taskersSnapshot = await db.collection('users').where('services', 'array-contains', asked.serviceCategory).get();
           
           const notificationPromises = taskersSnapshot.docs.map(async (docSnapshot) => {
             const tasker = docSnapshot.data();
-            if (tasker.fcmToken) {
+            if (tasker.fcmToken && tasker.role === 'tasker' && !isBlockedAccount(tasker) && isForServices(asked, tasker.activeServices || [])) {
               console.log(`[API] Notifying Tasker ${docSnapshot.id} via FCM...`);
               return sendNotification(
                 tasker.fcmToken,

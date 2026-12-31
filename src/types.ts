@@ -44,6 +44,8 @@ export interface UserProfile {
   createdAt: string;
   walletBalance?: number;
   services?: string[];
+  /** Ids of the services an admin approved (src/lib/serviceMatch.ts). Missing until first worked out. */
+  activeServices?: string[];
   location?: string;
   serviceVerifications?: Record<string, ServiceVerification>;
 }

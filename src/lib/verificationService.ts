@@ -4,6 +4,7 @@ import {
 import { auth, db } from '../firebase';
 import { syncProviderProfile } from './providerProfile';
 import { ServiceVerification, UserProfile } from '../types';
+import { activeServiceIds } from './serviceMatch';
 import { getCatalogServiceCategory, ALL_SERVICES_CATALOG } from '../data/serviceCatalog';
 
 export const STORAGE_KEY_PREFIX = 'taskmolly_provider_verifications_';
@@ -75,6 +76,14 @@ export async function getProviderVerifications(uid: string): Promise<Record<stri
     console.warn('Could not load verifications:', err);
     return legacy;
   }
+}
+
+/** Works out and saves which services a provider has active, for accounts approved before this was kept on their record. */
+export async function saveActiveServices(uid: string, granted: string[]): Promise<void> {
+  // Unlike getProviderVerifications, a failed load is an error here: it must not be saved as "none".
+  const legacy = (await getDoc(doc(db, 'users', uid))).data()?.serviceVerifications || {};
+  const snap = await getDocs(query(collection(db, VERIFICATIONS), where('uid', '==', uid)));
+  await updateDoc(doc(db, 'users', uid), { activeServices: activeServiceIds({ ...legacy, ...byService(snap.docs) }, granted) });
 }
 
 /** Follows a provider's verifications live (status changes when an admin reviews them). */
@@ -162,11 +171,16 @@ export async function deactivateService(
     console.warn('Could not remove verification:', err),
   );
 
-  if (category && !stillCovered) {
-    const userRef = doc(db, 'users', uid);
-    const services: string[] = (await getDoc(userRef)).data()?.services || currentUser.services || [];
-    if (services.includes(category)) {
-      await updateDoc(userRef, { services: services.filter(s => s !== category) });
+  const userRef = doc(db, 'users', uid);
+  const saved = (await getDoc(userRef)).data();
+  const services: string[] = saved?.services || currentUser.services || [];
+  const dropsCategory = !!category && !stillCovered && services.includes(category);
+  if (dropsCategory || saved?.activeServices?.includes(serviceId)) {
+    await updateDoc(userRef, {
+      ...(dropsCategory ? { services: services.filter(s => s !== category) } : {}),
+      ...(saved?.activeServices ? { activeServices: saved.activeServices.filter((id: string) => id !== serviceId) } : {}),
+    });
+    if (dropsCategory) {
       await syncProviderProfile(uid).catch(err => console.warn('Could not update public profile:', err));
     }
   }

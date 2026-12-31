@@ -3,6 +3,7 @@
 import type { ServiceVerification } from '../types';
 import { findService, getCatalogServiceCategory } from '../data/serviceCatalog';
 import { isBlockedAccount, type AccountRecord } from './accountStatus';
+import { isForServices } from './serviceMatch';
 import { serviceStanding, type ServiceStanding } from './providerServices';
 import { SERVICE_CATEGORIES, isRequestExpired, whyNotOffered, type ServiceCategory } from './requestModel';
 
@@ -10,6 +11,8 @@ export interface CheckedRequest {
   id: string;
   status?: string;
   serviceCategory?: string;
+  serviceType?: string;
+  serviceId?: string;
   clientId?: string;
   rejectedProviderIds?: string[];
   postedAt?: any;
@@ -30,7 +33,9 @@ export interface ProviderCheck {
   name: string;
   blocked: boolean;
   services: CheckedService[];
-  /** Categories whose requests reach them. */
+  /** Services whose requests reach them. */
+  active: string[];
+  /** Groups saved on their record. */
   categories: ServiceCategory[];
   /** Approved services whose category isn't saved: no requests reach them for these. */
   problems: CheckedService[];
@@ -62,10 +67,11 @@ export function checkProvider(
     return { id: v.serviceId, name: item?.name || v.serviceName || v.serviceId, category, old, standing: serviceStanding(v, category, saved) };
   }).filter((s) => s.standing !== 'none');
 
+  const active = services.filter((s) => s.standing === 'active').map((s) => s.id);
   const leftOut = { expired: 0, turnedDown: 0, own: 0 };
   let visible = 0;
   for (const r of requests) {
-    if (r.status !== 'pending' || !(categories as string[]).includes(r.serviceCategory || '')) continue;
+    if (r.status !== 'pending' || !(categories as string[]).includes(r.serviceCategory || '') || !isForServices(r, active)) continue;
     const why = whyNotOffered(r, user.uid, now);
     if (why) leftOut[why]++;
     else if (!blocked) visible++;
@@ -76,6 +82,7 @@ export function checkProvider(
     name: user.displayName || 'No name',
     blocked,
     services,
+    active,
     categories,
     problems: services.filter((s) => s.standing === 'resend'),
     visible,
@@ -83,11 +90,16 @@ export function checkProvider(
   };
 }
 
-/** Per category: open tasks now, and how many active providers can see them. */
+/** Per category: open tasks now, active providers in it, and open tasks for a service none of them has activated. */
 export function categoryCoverage(checks: ProviderCheck[], requests: CheckedRequest[], now = Date.now()) {
-  return SERVICE_CATEGORIES.map((category) => ({
-    category,
-    open: requests.filter((r) => r.status === 'pending' && r.serviceCategory === category && !isRequestExpired(r, now)).length,
-    providers: checks.filter((c) => !c.blocked && c.categories.includes(category)).length,
-  }));
+  return SERVICE_CATEGORIES.map((category) => {
+    const open = requests.filter((r) => r.status === 'pending' && r.serviceCategory === category && !isRequestExpired(r, now));
+    const pros = checks.filter((c) => !c.blocked && c.categories.includes(category));
+    return {
+      category,
+      open: open.length,
+      providers: pros.filter((c) => c.services.some((s) => s.standing === 'active' && s.category === category)).length,
+      unseen: open.filter((r) => !pros.some((c) => isForServices(r, c.active))).length,
+    };
+  });
 }

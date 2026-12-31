@@ -44,5 +44,5 @@ test('suspended pros see nothing and do not count as cover for a category', () =
   const bob = checkProvider({ uid: 'bob', services: ['Cleaning & Domestic'], suspended: true }, [], requests, now);
   assert.equal(bob.visible, 0);
   const cover = categoryCoverage([bob], requests, now).find((c) => c.category === 'Cleaning & Domestic');
-  assert.deepEqual(cover, { category: 'Cleaning & Domestic', open: 1, providers: 0 });
+  assert.deepEqual(cover, { category: 'Cleaning & Domestic', open: 1, providers: 0, unseen: 1 });
 });
