@@ -75,7 +75,7 @@ export default function NoShowActions({ clientId, providerId, serviceType, taskL
           <p className="flex items-center justify-center rounded-xl border border-warm-gray px-4 py-3 text-xs text-rich-black/50">No email on file for the client</p>
         )}
         {state === 'active' ? (
-          <button type="button" onClick={suspend} disabled={busy} className="flex items-center justify-center gap-2 rounded-xl border border-red-200 text-red-600 px-4 py-3 text-xs font-bold hover:bg-red-50 disabled:opacity-50 cursor-pointer">
+          <button type="button" onClick={suspend} disabled={busy} className="flex items-center justify-center gap-2 rounded-xl bg-rich-black text-accent-gold px-4 py-3 text-xs font-bold hover:bg-black disabled:opacity-50 cursor-pointer">
             <Ban size={14} /> Suspend provider
           </button>
         ) : (

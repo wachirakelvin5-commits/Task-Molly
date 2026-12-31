@@ -146,7 +146,7 @@ export default function TaskAcceptanceModal({
               {canCancel() && (
                 <button 
                   onClick={onCancel}
-                  className="py-4 rounded-full border border-red-200 text-red-500 text-xs font-bold uppercase tracking-widest hover:bg-red-50 transition-all order-2 sm:order-1"
+                  className="py-4 rounded-full border border-warm-gray text-rich-black text-xs font-bold uppercase tracking-widest hover:border-accent-gold transition-all order-2 sm:order-1"
                 >
                   Cancel task
                 </button>

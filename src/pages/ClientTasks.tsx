@@ -245,7 +245,7 @@ export default function ClientTasks({ user }: ClientTasksProps) {
     );
 
     const noShow = canReportNoShow(request, now) && (
-      <CardButton variant="danger" disabled={busy} onClick={() => handleNoShow(request)}>Provider didn’t turn up</CardButton>
+      <CardButton disabled={busy} onClick={() => handleNoShow(request)}>Provider didn’t turn up</CardButton>
     );
 
     switch (request.status) {
@@ -257,7 +257,7 @@ export default function ClientTasks({ user }: ClientTasksProps) {
             {notFound
               ? <CardButton variant="primary" disabled={busy} onClick={() => handleRepost(request)}>Repost</CardButton>
               : <CardButton variant="primary" disabled={busy} onClick={() => handleEdit(request)}>Re-edit</CardButton>}
-            <CardButton variant="danger" disabled={busy} onClick={() => handleCancel(request)}>Cancel request</CardButton>
+            <CardButton disabled={busy} onClick={() => handleCancel(request)}>Cancel request</CardButton>
           </RequestCard>
         );
       }
@@ -279,17 +279,7 @@ export default function ClientTasks({ user }: ClientTasksProps) {
         if (isOverdue(request, now)) return <RequestCard fill layout="new" key={request.id} request={request} side="client">{jobIsDone}{noShow}</RequestCard>;
         return (
           <RequestCard fill layout="new" key={request.id} request={request} side="client">
-            {/* Side by side, so everything fits on a small phone */}
-            <div className="grid grid-cols-2 gap-2">
-              <CardButton
-                disabled={busy}
-                onClick={() => window.confirm(`Find another pro? ${pro} loses this job and it's offered to other providers.`) &&
-                  runAction(request.id, () => rejectProvider(request.id, request.providerId), 'Offered to other pros – see New Tasks')}
-              >
-                Find another pro
-              </CardButton>
-              <CardButton variant="danger" disabled={busy} onClick={() => handleCancel(request)}>Cancel request</CardButton>
-            </div>
+            <CardButton disabled={busy} onClick={() => handleCancel(request)}>Cancel request</CardButton>
             {noShow}
           </RequestCard>
         );
@@ -313,7 +303,7 @@ export default function ClientTasks({ user }: ClientTasksProps) {
               {isTailoring(request) ? "I have them back – sign off" : 'Confirm completion'}
             </CardButton>
             {!request.issueReportedAt && (
-              <CardButton variant="danger" disabled={busy} onClick={() => setComplaintJob(request)}>Report issue</CardButton>
+              <CardButton disabled={busy} onClick={() => setComplaintJob(request)}>Report issue</CardButton>
             )}
             {noShow}
           </RequestCard>

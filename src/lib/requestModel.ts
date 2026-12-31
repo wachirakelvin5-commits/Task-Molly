@@ -8,7 +8,7 @@
  *
  *   pending ──(provider accepts)──▶ assigned
  *      ▲                              │
- *      └──(client finds another pro before work starts)
+ *      └──(older versions of the app: client turns the pro down)
  *
  *   accepted: only from older versions of the app, where the client confirmed or turned down the
  *   provider first (accepted ──▶ assigned, or back to pending).

@@ -290,7 +290,7 @@ service cloud.firestore {
           // Confirm the pro who accepted (requests from older versions of the app)
           (fromTo('accepted', 'assigned') &&
             changed().hasOnly(['status', 'confirmedAt', 'updatedAt']) && stampedNow('confirmedAt')) ||
-          // Find another pro before work starts: reopen and never offer it to this one again. Every
+          // Turn the pro down before work starts (older versions of the app): reopen and never offer it to this one again. Every
           // provider can read an open request, so the departing one's phone number must go.
           ((fromTo('assigned', 'pending') || fromTo('accepted', 'pending')) &&
             !('providerPhone' in incoming()) && !('confirmedAt' in incoming()) &&

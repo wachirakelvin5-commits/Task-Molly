@@ -268,7 +268,6 @@ export default function RequestCard({ request, side, badge, note, children, fill
 const BUTTON_STYLES = {
   primary: 'bg-rich-black hover:bg-black text-accent-gold border-rich-black',
   secondary: 'bg-white hover:bg-neutral-50 text-rich-black border-warm-gray hover:border-accent-gold',
-  danger: 'bg-white hover:bg-red-50 text-red-600 border-red-200',
 };
 
 export function CardButton({

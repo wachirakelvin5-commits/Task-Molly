@@ -423,7 +423,7 @@ export default function Dashboard({ user }: DashboardProps) {
                                 handleCancelTask(job.id); 
                               }
                             }}
-                            className={`flex-1 py-3 border border-red-100 text-red-500 rounded-2xl font-bold text-[10px] uppercase tracking-widest hover:bg-red-50 transition-all ${optimisticHiddenIds.has(job.id) ? 'opacity-50 cursor-not-allowed' : ''}`}
+                            className={`flex-1 py-3 border border-warm-gray text-rich-black rounded-2xl font-bold text-[10px] uppercase tracking-widest hover:border-accent-gold transition-all ${optimisticHiddenIds.has(job.id) ? 'opacity-50 cursor-not-allowed' : ''}`}
                           >
                             {optimisticHiddenIds.has(job.id) ? 'Cancelling...' : 'Cancel Request'}
                           </button>

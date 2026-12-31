@@ -214,7 +214,7 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
       case 'accepted':
         return (
           <RequestCard fill layout="new" key={job.id} request={job} side="provider">
-            <CardButton variant="danger" disabled={busy} onClick={() => runAction(job.id, () => withdrawAcceptance(job.id), 'You withdrew from this request')}>
+            <CardButton disabled={busy} onClick={() => runAction(job.id, () => withdrawAcceptance(job.id), 'You withdrew from this request')}>
               Withdraw
             </CardButton>
           </RequestCard>

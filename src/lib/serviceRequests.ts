@@ -181,7 +181,7 @@ export function confirmProvider(requestId: string) {
   return update(requestId, { status: 'assigned', confirmedAt: serverTimestamp() });
 }
 
-/** The client finds another pro before work starts: offered to the others again for a fresh 3 hours, never to this one. */
+/** Only for requests accepted in an older version of the app: the client turns the pro down. It is offered to the others again for a fresh 3 hours, never to this one. */
 export function rejectProvider(requestId: string, providerId: string) {
   return update(requestId, {
     status: 'pending',
