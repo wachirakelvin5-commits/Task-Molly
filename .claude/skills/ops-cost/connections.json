@@ -155,6 +155,7 @@
       ],
       "env": [
         "MPESA_*",
+        "VITE_PAYMENTS_URL",
         "DARAJA_*"
       ],
       "outsideRepo": true

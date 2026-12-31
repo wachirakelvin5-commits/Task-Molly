@@ -63,7 +63,6 @@ export function buildRequestPayload(input: RequestFormInput) {
     scheduledTimeSlot: input.scheduledTimeSlot,
     scheduledTime: `${formatScheduledDate(input.scheduledDate)} • ${input.scheduledTimeSlot}`,
     date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
-    paymentStatus: 'pending',
     // The rules require a handover choice on tailoring requests, and refuse it on others.
     ...(serviceCategory === TAILORING_CATEGORY ? { handover: input.handover ?? 'drop_off' } : {}),
   };

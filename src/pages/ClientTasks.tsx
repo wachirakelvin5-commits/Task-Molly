@@ -13,6 +13,7 @@ import HistoryCard from '../components/HistoryCard';
 import SwipeDeck from '../components/SwipeDeck';
 import { collection, query, where, onSnapshot } from 'firebase/firestore';
 import { toast } from 'sonner';
+import { sendChargePrompts } from '../lib/payments';
 import { buildHistoryPdf } from '../lib/historyPdf';
 import { getPendingRequest, finalizePendingRequest as syncPendingRequestService } from '../lib/pendingRequestService';
 import {
@@ -119,6 +120,12 @@ export default function ClientTasks({ user }: ClientTasksProps) {
       setBusyId(null);
     }
   };
+
+  // Signing off is what makes Task Molly's charges due, so the M-Pesa prompts follow it.
+  const signOff = (requestId: string) => runAction(requestId, async () => {
+    await confirmCompletion(requestId);
+    void sendChargePrompts(requestId).then((message) => { if (message) toast.info(message, { duration: 10000 }); });
+  }, 'Job signed off – thank you!');
 
   // Opens the request form filled in with this request. Saving also puts it back in front of pros.
   const handleEdit = async (request: any) => {
@@ -236,7 +243,7 @@ export default function ClientTasks({ user }: ClientTasksProps) {
         return (
           <RequestCard fill layout="new" key={request.id} request={request} side="client"
             badge={request.issueReportedAt ? 'Issue reported' : undefined}>
-            <CardButton variant="primary" disabled={busy} onClick={() => runAction(request.id, () => confirmCompletion(request.id), 'Job signed off – thank you!')}>
+            <CardButton variant="primary" disabled={busy} onClick={() => signOff(request.id)}>
               {isTailoring(request) ? "I have them back – sign off" : 'Confirm completion'}
             </CardButton>
             {!request.issueReportedAt && (
