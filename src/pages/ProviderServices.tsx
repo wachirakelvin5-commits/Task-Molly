@@ -1,3 +1,4 @@
+import { hasStartTime, liveStatus } from '../lib/jobStart';
 import { useState, useEffect } from 'react';
 import { UserProfile } from '../types';
 import { ArrowLeft, Download, Inbox, Sparkles } from 'lucide-react';
@@ -17,7 +18,7 @@ import {
   isRequestExpired,
   bookFitting,
   chargeFor,
-  finishOverdueJob,
+  finishJob,
   markJobComplete,
   startJob,
   toDate,
@@ -219,11 +220,14 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
             </CardButton>
           </RequestCard>
         );
-      case 'assigned':
-        if (isHeldJob(job)) {
+      case 'assigned': {
+        // In progress from its start time, without the provider tapping anything.
+        const status = liveStatus(job, now);
+        const live = { ...job, status };
+        if (isHeldJob(job) || (status === 'in-progress' && !isTailoring(job))) {
           return (
-            <RequestCard fill layout="new" key={job.id} request={job} side="provider">
-              <CardButton variant="primary" disabled={busy} onClick={() => runAction(job.id, () => finishOverdueJob(job.id, job.status), 'Marked as done – waiting for client sign-off')}>
+            <RequestCard fill layout="new" key={job.id} request={live} side="provider">
+              <CardButton variant="primary" disabled={busy} onClick={() => runAction(job.id, () => finishJob(job.id, job.status), 'Marked as done – waiting for client sign-off')}>
                 Mark job complete
               </CardButton>
             </RequestCard>
@@ -231,7 +235,7 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
         }
         if (isTailoring(job)) {
           return (
-            <RequestCard fill layout="new" key={job.id} request={job} side="provider">
+            <RequestCard fill layout="new" key={job.id} request={live} side="provider">
               <CardButton variant="primary" disabled={busy} onClick={() => runAction(job.id, () => startJob(job.id), 'Garments received – the client will confirm the handover')}>
                 Garments received
               </CardButton>
@@ -239,12 +243,15 @@ export default function ProviderServices({ user }: ProviderServicesProps) {
           );
         }
         return (
-          <RequestCard fill layout="new" key={job.id} request={job} side="provider">
-            <CardButton variant="primary" disabled={busy} onClick={() => runAction(job.id, () => startJob(job.id), 'Job started')}>
-              Start job
-            </CardButton>
+          <RequestCard fill layout="new" key={job.id} request={live} side="provider">
+            {!hasStartTime(job) && (
+              <CardButton variant="primary" disabled={busy} onClick={() => runAction(job.id, () => startJob(job.id), 'Job started')}>
+                Start job
+              </CardButton>
+            )}
           </RequestCard>
         );
+      }
       case 'in-progress':
         if (isTailoring(job)) {
           return (

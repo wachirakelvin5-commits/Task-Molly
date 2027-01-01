@@ -162,8 +162,8 @@ export function markJobComplete(requestId: string) {
   return update(requestId, { status: 'awaiting-confirmation', providerCompletedAt: serverTimestamp() });
 }
 
-/** A job past its day that the provider never started in the app: started and marked complete in one tap. */
-export async function finishOverdueJob(requestId: string, status: string) {
+/** Marks a job complete. One that went in progress by itself at its start time (jobStart.ts) is saved as started first. */
+export async function finishJob(requestId: string, status: string) {
   if (status === 'assigned') await startJob(requestId);
   await markJobComplete(requestId);
 }

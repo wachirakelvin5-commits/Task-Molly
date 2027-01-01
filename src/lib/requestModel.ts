@@ -13,7 +13,7 @@
  *   accepted: only from older versions of the app, where the client confirmed or turned down the
  *   provider first (accepted ──▶ assigned, or back to pending).
  *
- *   assigned ──(provider starts)──▶ in-progress ──(provider marks done)──▶ awaiting-confirmation
+ *   assigned ──(start time, see jobStart.ts)──▶ in-progress ──(provider marks done)──▶ awaiting-confirmation
  *   awaiting-confirmation ──(client signs off)──▶ completed
  *
  *   pending | accepted | assigned ──(client cancels)──▶ cancelled
