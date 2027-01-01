@@ -566,7 +566,7 @@ export default function AdminDashboard() {
         hint: live.oldestOpenMs !== null ? `Oldest waiting ${formatDuration(live.oldestOpenMs)}` : 'None waiting',
       },
       { stage: 'accepted', tone: 'neutral', hint: 'Client must confirm the pro' },
-      { stage: 'assigned', tone: 'neutral', hint: 'Waiting for the pro to start' },
+      { stage: 'assigned', tone: 'neutral', hint: 'Waiting for the start time' },
       { stage: 'in-progress', tone: 'neutral', hint: 'Work underway' },
       { stage: 'awaiting-confirmation', tone: 'neutral', hint: 'Pro marked it done' },
     ];
@@ -748,7 +748,7 @@ export default function AdminDashboard() {
                           {['open', 'expiring', 'expired'].includes(r.stage) && (
                             <ActionButton icon={RefreshCw} label="Repost" disabled={busyId === r.id} onClick={() => runAction(r, 'repost')} />
                           )}
-                          {['accepted', 'assigned'].includes(r.stage) && (
+                          {['accepted', 'assigned'].includes(r.status) && (
                             <ActionButton icon={UserX} label="Reopen" disabled={busyId === r.id} onClick={() => runAction(r, 'reopen')} />
                           )}
                           {ACTIVE_STAGES.includes(r.stage) && (

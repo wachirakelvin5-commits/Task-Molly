@@ -1,5 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { hasStartTime, liveStatus } from '../src/lib/jobStart';
+import { getStage, normalizeRequest, stageSince } from '../src/lib/adminMetrics';
 import { NO_SHOW_REASON, apologyMailto, canReportNoShow, noShowComplaint } from '../src/lib/noShow';
 
 const at = (s: string) => Date.parse(`2027-02-${s}+03:00`);
@@ -44,12 +46,38 @@ test('the report names the job and both people, and fits the rules', () => {
   const report = noShowComplaint(job, 'alice');
   assert.deepEqual([report.taskId, report.reporterId, report.targetId, report.reason, report.status], ['j1', 'alice', 'bob', NO_SHOW_REASON, 'new']);
   assert.ok(report.comment.length <= 1000);
-  assert.match(report.comment, /had not tapped Start job/);
-  assert.match(noShowComplaint({ ...job, startedAt: new Date(at('10T11:05:00')) }, 'alice').comment, /tapped Start job on 10 Feb, 11:05/);
+  assert.match(report.comment, /had not marked it complete/);
+  assert.match(noShowComplaint({ ...job, status: 'awaiting-confirmation' }, 'alice').comment, /had marked it complete/);
 });
 
 test('the apology opens ready written, with awkward characters kept safe', () => {
   const url = new URL(apologyMailto('a+b@example.com', 'Ann & Joe', 'Indoor Cleaning'));
   assert.equal(decodeURIComponent(url.pathname), 'a+b@example.com');
   assert.match(url.searchParams.get('body') || '', /^Hello Ann & Joe,\r\n\r\nWe are sorry/);
+});
+
+test('an accepted job is in progress from its start time, and only then', () => {
+  assert.deepEqual([liveStatus(job, at('10T10:59:59')), liveStatus(job, at('10T11:00:00'))], ['assigned', 'in-progress']);
+  assert.equal(liveStatus({ ...job, acceptedAt: new Date(at('10T11:30:00')) }, at('10T11:30:00')), 'in-progress');
+  for (const status of ['pending', 'accepted', 'awaiting-confirmation', 'completed', 'cancelled']) assert.equal(liveStatus({ ...job, status }, at('12T09:00:00')), status);
+  // Dropped-off garments wait for the tailor; no date, nothing to go by.
+  assert.equal(liveStatus({ ...job, handover: 'drop_off' }, at('12T09:00:00')), 'assigned');
+  assert.equal(liveStatus({ ...job, scheduledDate: undefined }, at('12T09:00:00')), 'assigned');
+  assert.deepEqual([hasStartTime(job), hasStartTime({ ...job, scheduledTimeSlot: 'Morning' })], [true, false]);
+});
+
+test('never reportable while the job still shows as accepted', () => {
+  for (const extra of [{}, { handover: 'drop_off' }, { handover: 'collect' }, { scheduledTimeSlot: undefined }, { scheduledDate: undefined }]) {
+    for (let m = 0; m < 3 * 24 * 60; m += 5) {
+      const now = at('09T12:00:00') + m * 6e4;
+      if (liveStatus({ ...job, ...extra }, now) === 'assigned') assert.equal(canReportNoShow({ ...job, ...extra }, now), false);
+    }
+  }
+});
+
+test('the admin site shows it in progress from the same moment', () => {
+  const r = normalizeRequest('j1', job);
+  assert.deepEqual([getStage(r, at('10T10:59:00')), getStage(r, at('10T11:00:00'))], ['assigned', 'in-progress']);
+  assert.equal(stageSince(r, at('10T12:00:00'))?.getTime(), at('10T11:00:00'));
+  assert.equal(normalizeRequest('j1', { ...job, status: 'completed', startedAt: new Date(at('10T14:00:00')) }).startedAt?.getTime(), at('10T11:00:00'));
 });

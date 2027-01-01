@@ -16,6 +16,7 @@ import { collection, query, where, onSnapshot } from 'firebase/firestore';
 import { toast } from 'sonner';
 import { sendChargePrompts } from '../lib/payments';
 import { HELD_MESSAGE, canCloseForProvider, isHeld, isOverdue } from '../lib/serviceCharge';
+import { liveStatus } from '../lib/jobStart';
 import { canReportNoShow } from '../lib/noShow';
 import HeldNotice from '../components/HeldNotice';
 import { buildHistoryPdf } from '../lib/historyPdf';
@@ -248,7 +249,9 @@ export default function ClientTasks({ user }: ClientTasksProps) {
       <CardButton disabled={busy} onClick={() => handleNoShow(request)}>Pro did not show</CardButton>
     );
 
-    switch (request.status) {
+    // An accepted job is in progress from its start time, and can't be cancelled from then on.
+    const status = liveStatus(request, now);
+    switch (status) {
       case 'pending': {
         // Pros stop seeing a request after 3 hours (REQUEST_EXPIRY_MS).
         const notFound = isRequestExpired(request, now);
@@ -276,17 +279,16 @@ export default function ClientTasks({ user }: ClientTasksProps) {
       // Ongoing: the same card as New tasks, with each button on its own row above "Message provider".
       case 'assigned':
         // Once its day has passed it can only be finished, not cancelled or passed on.
-        if (isOverdue(request, now)) return <RequestCard fill layout="new" key={request.id} request={request} side="client">{jobIsDone}{noShow}</RequestCard>;
+        if (isOverdue(request, now)) return <RequestCard fill layout="new" key={request.id} request={request} side="client">{jobIsDone}</RequestCard>;
         return (
           <RequestCard fill layout="new" key={request.id} request={request} side="client">
             <CardButton disabled={busy} onClick={() => handleCancel(request)}>Cancel request</CardButton>
-            {noShow}
           </RequestCard>
         );
       case 'in-progress':
         return (
-          <RequestCard fill layout="new" key={request.id} request={request} side="client">
-            {isTailoring(request) && !request.handoverConfirmedAt && (
+          <RequestCard fill layout="new" key={request.id} request={{ ...request, status }} side="client">
+            {isTailoring(request) && request.status === 'in-progress' && !request.handoverConfirmedAt && (
               <CardButton variant="primary" disabled={busy} onClick={() => runAction(request.id, () => confirmHandover(request.id), 'Thanks – handover confirmed')}>
                 I handed the garments over
               </CardButton>

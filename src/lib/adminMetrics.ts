@@ -8,6 +8,8 @@
  * Money note: job prices are between the client and the provider and are never tracked. "Income" is
  * Task Molly's own charges due on completed jobs, not money actually collected (M-Pesa is off).
  */
+import { jobStartsAt } from './jobStart';
+import { isTailoring } from './tailoring';
 import {
   REQUEST_EXPIRY_MS,
   RequestStatus,
@@ -124,6 +126,8 @@ export interface AdminRequest {
   acceptedAt: Date | null;
   confirmedAt: Date | null;
   startedAt: Date | null;
+  /** When an accepted job goes in progress by itself (jobStart.ts). */
+  startsAt: Date | null;
   providerCompletedAt: Date | null;
   completedAt: Date | null;
   cancelledAt: Date | null;
@@ -162,6 +166,10 @@ export function normalizeRequest(id: string, data: Record<string, any>): AdminRe
     ? (data.serviceCategory as ServiceCategory)
     : getServiceCategory(data.serviceType);
 
+  const start = jobStartsAt(data);
+  const startsAt = start === null ? null : new Date(start);
+  const started = toDate(data.startedAt);
+
   return {
     id,
     ref: taskRef({ taskNumber: data.taskNumber, location: data.location }),
@@ -183,7 +191,8 @@ export function normalizeRequest(id: string, data: Record<string, any>): AdminRe
     postedAt: toDate(data.postedAt) || toDate(data.createdAt),
     acceptedAt: toDate(data.acceptedAt),
     confirmedAt: toDate(data.confirmedAt),
-    startedAt: toDate(data.startedAt),
+    startedAt: startsAt && started && !isTailoring(data) && startsAt < started ? startsAt : started,
+    startsAt,
     providerCompletedAt: toDate(data.providerCompletedAt),
     completedAt: toDate(data.completedAt),
     cancelledAt: toDate(data.cancelledAt),
@@ -206,6 +215,7 @@ export function getStage(r: AdminRequest, now = Date.now()): LiveStage {
     return 'open';
   }
   if (r.status === 'awaiting-confirmation' && r.issueReportedAt) return 'issue';
+  if (r.status === 'assigned' && r.startsAt && r.startsAt.getTime() <= now) return 'in-progress';
   return r.status;
 }
 
@@ -222,7 +232,7 @@ export function stageSince(r: AdminRequest, now = Date.now()): Date | null {
     case 'assigned':
       return r.confirmedAt || r.acceptedAt;
     case 'in-progress':
-      return r.startedAt;
+      return r.status === 'assigned' ? r.startsAt : r.startedAt;
     case 'awaiting-confirmation':
       return r.providerCompletedAt;
     case 'issue':
