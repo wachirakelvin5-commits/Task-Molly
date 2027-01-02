@@ -26,6 +26,7 @@ import {
   CarWashIcon,
   TvMountingIcon,
   ErrandRunnerIcon,
+  BuildOwnIcon,
   OtherServiceIcon,
   ShoppingIcon,
   GroceryIcon,
@@ -87,6 +88,15 @@ export const REQUEST_SERVICES: ServiceItem[] = [
   { id: 'tailoring_alterations', name: 'Tailoring & Alterations', category: 'tailoring', IconComponent: TailoringIcon, descriptionPrompt: 'List each garment and what needs doing (e.g. 2 trousers – shorten by 3 cm)', notepad: true },
   { id: 'other', name: 'Other', category: 'general', IconComponent: OtherServiceIcon },
 ];
+
+/**
+ * Shown first when a client chooses a service. It isn't a service providers offer: it opens a form
+ * for several of the services above, and each becomes its own request (lib/buildRequest.ts).
+ */
+export const BUILD_YOUR_OWN: ServiceItem = { id: 'build_your_own', name: 'Build Your Own Requests', category: 'general', IconComponent: BuildOwnIcon };
+
+/** What clients choose from. */
+export const CLIENT_CHOICES: ServiceItem[] = [BUILD_YOUR_OWN, ...REQUEST_SERVICES];
 
 /**
  * Services no longer offered. Kept only so requests and provider verifications saved

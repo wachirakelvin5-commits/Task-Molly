@@ -415,6 +415,19 @@ export function ErrandRunnerIcon({ className = '', size = 56 }: IconProps) {
   );
 }
 
+// Build Your Own Requests (building blocks, with one still to add)
+export function BuildOwnIcon({ className = '', size = 56 }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg" className={className} stroke="#18181B" strokeWidth="2.4" strokeLinejoin="round" strokeLinecap="round">
+      <rect x="17" y="18" width="21" height="21" rx="5" fill="#BBF7D0" />
+      <rect x="17" y="43" width="21" height="21" rx="5" fill="#FDE68A" />
+      <rect x="42" y="43" width="21" height="21" rx="5" fill="#BFDBFE" />
+      <rect x="42" y="18" width="21" height="21" rx="5" stroke="#F59E0B" strokeDasharray="4 4" />
+      <path d="M52.5 23.5V33.5M47.5 28.5H57.5" stroke="#F59E0B" />
+    </svg>
+  );
+}
+
 // 27. Other (Sparkles / customizable magic task)
 export function OtherServiceIcon({ className = '', size = 56 }: IconProps) {
   return (

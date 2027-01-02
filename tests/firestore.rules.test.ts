@@ -30,6 +30,7 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore';
+import { MAX_SERVICES } from '../src/lib/buildRequest';
 import { buildRandomComment, buildRandomPost, generateRandomId } from '../src/lib/randomPosts';
 import { buildConciergeRequest } from '../src/lib/conciergeRequest';
 import { REQUEST_SERVICES, getCatalogServiceCategory } from '../src/data/serviceCatalog';
@@ -195,6 +196,21 @@ describe("the client's phone number and exact address", () => {
       clientPhone: '0712 345 678', location: 'Apt 4B, Kilimani, Nairobi', neighborhood: 'Kilimani', specificAddress: 'Kilimani', unitOrApartment: 'Apt 4B',
     }));
     await assertSucceeds(post('alice', publicFields as any, contact!));
+  });
+
+  test('"Build Your Own Requests" posts the most services it allows in one save, or none of them', async () => {
+    const postMany = (last: Record<string, any> = {}) => {
+      const fs = db('alice');
+      const batch = writeBatch(fs);
+      for (let i = 0; i < MAX_SERVICES; i++) {
+        batch.set(doc(fs, `serviceRequests/many${i}`), newRequest('alice', i === MAX_SERVICES - 1 ? last : {}));
+        batch.set(doc(fs, `serviceRequests/many${i}/private/contact`), CONTACT_DATA);
+      }
+      return batch.commit();
+    };
+    await assertFails(postMany({ clientId: 'bob' }));
+    await env.withSecurityRulesDisabled(async (ctx) => assert.equal((await getDoc(doc(ctx.firestore(), 'serviceRequests/many0'))).exists(), false));
+    await assertSucceeds(postMany());
   });
 
   test('a GPS point is accepted in the private record, in the exact shape only', async () => {

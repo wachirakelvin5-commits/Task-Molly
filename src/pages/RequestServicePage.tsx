@@ -17,7 +17,8 @@ import TimePicker from '../components/TimePicker';
 import type { Handover } from '../lib/tailoring';
 import { toast } from 'sonner';
 import { savePendingRequest } from '../lib/pendingRequestService';
-import { ALL_SERVICES_CATALOG, REQUEST_SERVICES, ServiceItem } from '../data/serviceCatalog';
+import { ALL_SERVICES_CATALOG, BUILD_YOUR_OWN, CLIENT_CHOICES, ServiceItem } from '../data/serviceCatalog';
+import TaskRequestModal from '../components/TaskRequestModal';
 import LocationPicker, { LocationSelection } from '../components/LocationPicker';
 import { useGoBack } from '../lib/useGoBack';
 
@@ -66,6 +67,8 @@ export default function RequestServicePage({ initialServiceId, isModal = false, 
   const [handover, setHandover] = useState<Handover>('drop_off');
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // "Build Your Own Requests" has its own steps, in the request pop-up.
+  const [building, setBuilding] = useState(false);
 
   // Autofill user info if authenticated
   useEffect(() => {
@@ -88,12 +91,16 @@ export default function RequestServicePage({ initialServiceId, isModal = false, 
   }, [searchParams]);
 
   // Filtered services
-  const filteredServices = REQUEST_SERVICES.filter(service => {
+  const filteredServices = CLIENT_CHOICES.filter(service => {
     if (!searchQuery.trim()) return true;
     return service.name.toLowerCase().includes(searchQuery.toLowerCase());
   });
 
   const handleSelectService = (service: ServiceItem) => {
+    if (service.id === BUILD_YOUR_OWN.id) {
+      setBuilding(true);
+      return;
+    }
     setSelectedService(service);
     setStep('client-info');
     if (!isModal) {
@@ -182,6 +189,7 @@ export default function RequestServicePage({ initialServiceId, isModal = false, 
 
   return (
     <div className={`min-h-screen bg-primary-bg ${isModal ? 'p-2 sm:p-4' : 'pt-24 pb-16 px-4 sm:px-6'}`}>
+      {building && <TaskRequestModal initialService={BUILD_YOUR_OWN.id} onClose={() => setBuilding(false)} />}
       <div className="max-w-4xl mx-auto space-y-6">
         
         {/* Top Navigation Bar */}

@@ -123,6 +123,15 @@ export default function LandingPage({ setHideNavbar }: LandingPageProps) {
               Nitakupanga!
             </span>
           </h1>
+          {/* What task-molly does. No room for it on a phone held sideways. */}
+          <p
+            className="mx-auto mt-3 px-6 max-w-lg text-[15px] md:text-base leading-snug text-rich-black [@media(max-height:500px)]:hidden"
+            style={{ textShadow: '0 0 8px #fff, 0 0 4px #fff, 0 0 2px #fff' }}
+          >
+            <strong className="font-semibold">Busy? Hand over your to-do list.</strong>
+            <br />
+            Checked pros clean, cook, fix, shop and run errands for you.
+          </p>
         </motion.div>
 
         {/* Concierge Section - Centered in the page */}
@@ -130,7 +139,7 @@ export default function LandingPage({ setHideNavbar }: LandingPageProps) {
           initial={{ opacity: 0, scale: 0.95 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ duration: 0.8, delay: 0.2 }}
-          className="relative z-10 text-center max-w-4xl w-full"
+          className="relative z-10 text-center max-w-4xl w-full [@media(min-height:501px)_and_(max-height:720px)]:mt-28"
         >
           {/* Task Request Search Bar with Blurred Placeholder and Cursor */}
           <div className="relative max-w-2xl mx-auto group">
