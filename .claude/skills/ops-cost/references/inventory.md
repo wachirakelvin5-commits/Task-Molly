@@ -28,7 +28,7 @@ ALERT_AT_PERCENT:   50, 90, 100
 | reCAPTCHA (bot check for Firebase App Check), project `task-molly`, key "Task Molly web" (key ID TBD) | Gives real browsers an App Check pass so Firestore can refuse scripts (set up 2026-11-29; enforcement after a few days of monitoring) | Essentials: **10,000 checks / month free**, no billing | KES 0 | console.cloud.google.com → Security → reCAPTCHA (project `task-molly`); Firebase console → App Check | taskmolly254@gmail.com | — | manual |
 | Claude subscription (claude.ai) | Claude Code: the assistant that makes code changes, opens pull requests and reviews costs/security | Plan TBD | TBD | claude.ai → Settings → Billing (shows plan, next renewal date and amount) | TBD | **Monthly, on the 7th** (seen in Billing, 2026-12-10) | manual |
 | Google Sheets web app | Receives "unlisted service" requests | Free | KES 0 | — | TBD | — | repo |
-| Photon (komoot), Unsplash, picsum, Google Fonts | Address lookup, images, font | Free (fair use) | KES 0 | — | — | — | repo |
+| Photon (komoot), Unsplash, picsum, YouTube, Google Fonts | Address lookup, images, Open Forum video, font | Free (fair use) | KES 0 | — | — | — | repo |
 
 ## Cloud Run: is it used?
 

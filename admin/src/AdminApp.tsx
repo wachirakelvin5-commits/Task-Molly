@@ -8,6 +8,7 @@ import NotificationBell from './NotificationBell';
 import SignInPage from './SignInPage';
 import { isAllowedAdmin } from './access';
 import { useTaskNumbering } from './useTaskNumbering';
+import { deleteOldForumPosts } from '../../src/lib/forumCleanup';
 
 // The dashboard screens are shared with the main repo (src/pages) but only bundled here.
 const AdminDashboard = lazy(() => import('../../src/pages/AdminDashboard'));
@@ -17,10 +18,19 @@ const AdminVerifications = lazy(() => import('../../src/pages/AdminVerifications
 const AdminAccounts = lazy(() => import('../../src/pages/AdminAccounts'));
 const AdminCharges = lazy(() => import('../../src/pages/AdminCharges'));
 const AdminTaskCheck = lazy(() => import('../../src/pages/AdminTaskCheck'));
+const AdminForum = lazy(() => import('../../src/pages/AdminForum'));
 
 /** Hands out task numbers while an admin is signed in (renders nothing). */
 function TaskNumbering() {
   useTaskNumbering();
+  return null;
+}
+
+/** Each time the admin site opens, deletes Open Forum posts whose 7 hidden days are over (renders nothing). */
+function ForumCleanup() {
+  useEffect(() => {
+    deleteOldForumPosts().catch((err) => console.warn('Could not clear old Open Forum posts:', err));
+  }, []);
   return null;
 }
 
@@ -64,6 +74,7 @@ export default function AdminApp() {
       ) : (
         <BrowserRouter>
           <TaskNumbering />
+          <ForumCleanup />
           <div className="sticky top-0 z-40 bg-rich-black text-white">
             <div className="max-w-[1400px] mx-auto px-4 md:px-8 h-11 flex items-center justify-between gap-3 text-xs">
               <span className="flex items-center gap-2 font-semibold">
@@ -91,6 +102,7 @@ export default function AdminApp() {
               <Route path="/admin-accounts" element={<AdminAccounts />} />
               <Route path="/admin-charges" element={<AdminCharges />} />
               <Route path="/admin-task-check" element={<AdminTaskCheck />} />
+              <Route path="/admin-forum" element={<AdminForum />} />
               <Route path="*" element={<Navigate to="/admin-dashboard" replace />} />
             </Routes>
           </Suspense>

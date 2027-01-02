@@ -136,7 +136,13 @@ export default function PrivacyView() {
               <p className="text-sm text-rich-black/70 leading-relaxed">
                 A client's review can be seen by the provider it is about and our admins. It shows the service and the
                 date, not the client's name, though the provider may be able to tell who wrote it. Open Forum posts are
-                public and are saved without your name or account.
+                public and are saved without your name or account. Each post disappears, with its comments, 24 hours
+                after it was posted. After that only our admins can see it, so we can deal with reports, and we normally
+                delete it 7 days later.
+              </p>
+              <p className="text-sm text-rich-black/70 leading-relaxed">
+                Videos in the Open Forum come from YouTube. When one is shown or played, YouTube (Google) receives
+                technical details such as your IP address and device type.
               </p>
               <p className="text-sm text-rich-black/70 leading-relaxed">
                 Your account and job records are kept with Google (Firebase), and Sentry receives technical error

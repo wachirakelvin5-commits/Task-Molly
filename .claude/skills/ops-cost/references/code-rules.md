@@ -98,7 +98,7 @@ is the only signed-out write in `firestore.rules`; a rules test checks that ever
 collection still refuses signed-out writes. Keep it that way.
 
 What limits the damage: each write is held to an exact shape and size (1,000 characters a
-Random, 500 a comment), Randoms can't be edited or deleted, and counts move by one per write.
+Random, 500 a comment), Randoms can't be edited, only admins can delete them, and counts move by one per write.
 What it does **not** stop: a script posting or reacting thousands of times. On Spark that
 uses up the 20,000 writes/day, and then sign-ups, requests and job updates fail for everyone
 until the reset (≈ 10:00–11:00 Nairobi time).

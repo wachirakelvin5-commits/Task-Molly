@@ -3,19 +3,22 @@ import { MessageCircle, Send } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   collection, query, orderBy, limit, onSnapshot, getDocs, doc, setDoc, updateDoc,
-  writeBatch, increment, serverTimestamp,
+  writeBatch, increment, serverTimestamp, where, Timestamp,
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../firebase';
 import { toDate } from '../lib/requestModel';
 import { timeAgo } from '../../admin/src/timeAgo';
 import {
   generateRandomId, randomIdFor, randomLabel, buildRandomPost, buildRandomComment,
-  reactionChange, countOf, Reaction, RANDOM_MAX_LENGTH, COMMENT_MAX_LENGTH,
+  reactionChange, countOf, isExpired, Reaction, RANDOM_MAX_LENGTH, COMMENT_MAX_LENGTH, POST_LIFETIME_MS,
 } from '../lib/randomPosts';
+import ForumVideo from './ForumVideo';
 
 // The "Open Forum" tab (formerly "Random"): anonymous posts. Nothing about the person posting is stored or shown.
 // Open to everyone: no sign-in or sign-up needed to read, post, react or comment.
 // This is the only part of the app that works without an account.
+// The same chat shows on the website's card and in both dashboards (src/pages/BlogPage.tsx).
+// Each post disappears, with its comments, 24 hours after it was posted.
 
 interface RandomPost {
   id: string;
@@ -56,16 +59,33 @@ function saveReactions(r: Record<string, Reaction>) {
 export default function RandomFeed() {
   const [posts, setPosts] = useState<RandomPost[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
   const [draft, setDraft] = useState('');
   const [posting, setPosting] = useState(false);
   const [reactions, setReactions] = useState<Record<string, Reaction>>(loadReactions);
   const [openComments, setOpenComments] = useState<string | null>(null);
 
   useEffect(() => {
-    const q = query(collection(db, 'forum'), orderBy('timestamp', 'desc'), limit(FEED_LIMIT));
-    return onSnapshot(
-      q,
+    const t = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(t);
+  }, []);
+
+  useEffect(() => {
+    let stop = () => {};
+    let worked = false;
+    // The rules only hand out posts from the last day, so ask for exactly those.
+    const listen = () => onSnapshot(
+      query(
+        collection(db, 'forum'),
+        where('timestamp', '>', Timestamp.fromMillis(Date.now() - POST_LIFETIME_MS)),
+        orderBy('timestamp', 'desc'),
+        limit(FEED_LIMIT),
+      ),
       (snapshot) => {
+        worked = true;
+        setNow(Date.now());
+        setFailed(false);
         setPosts(
           snapshot.docs.map((d) => {
             const data = d.data();
@@ -83,11 +103,21 @@ export default function RandomFeed() {
         setLoading(false);
       },
       (error) => {
+        // Left open for hours, the "last day" it asked for has passed: ask again once with the time now.
+        if (worked) {
+          worked = false;
+          stop = listen();
+          return;
+        }
         setLoading(false);
+        setFailed(true);
         handleFirestoreError(error, OperationType.LIST, 'forum');
       },
     );
+    stop = listen();
+    return () => stop();
   }, []);
+  const shown = posts.filter((p) => !isExpired(p.timestamp, now));
 
   // Stay on the newest post as others arrive, unless the reader has scrolled up to older ones.
   const feedRef = useRef<HTMLDivElement>(null);
@@ -155,13 +185,19 @@ export default function RandomFeed() {
 
   return (
     <div className="flex flex-col h-full w-full bg-white overflow-hidden">
+      <ForumVideo />
+      <p className="shrink-0 text-center text-[11px] text-rich-black/55 px-3 pt-2.5 pb-1">Posts disappear 24 hours after they're posted</p>
+
       {/* Feed: oldest at the top, newest just above the text box */}
       <div ref={feedRef} onScroll={trackBottom} data-testid="forum-chat" className="flex-1 overflow-y-auto px-3 md:px-4 py-3 space-y-3 no-scrollbar min-h-0">
         {loading && <p className="text-center text-xs text-rich-black/40 py-10">Loading the Open Forum…</p>}
-        {!loading && posts.length === 0 && (
+        {failed && (
+          <p className="text-center text-xs text-rich-black/60 py-10">Could not load the Open Forum. Check that your phone's date and time are right, then open it again.</p>
+        )}
+        {!loading && !failed && shown.length === 0 && (
           <p className="text-center text-xs text-rich-black/40 py-10">No posts yet. Be the first to post.</p>
         )}
-        {[...posts].reverse().map((post) => (
+        {[...shown].reverse().map((post) => (
           <div key={post.id}>
             <RandomCard
               post={post}

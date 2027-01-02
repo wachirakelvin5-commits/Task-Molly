@@ -573,7 +573,13 @@ service cloud.firestore {
     // posting, reacting and commenting need no account. Everything else in this file still
     // requires sign-in. Writes here are held to the exact shapes below; see the ops-cost
     // skill for the daily-write risk this carries on the Spark plan.
+    // A Random is shown for 24 hours. After that only admins can read it (the hidden copy), until the
+    // admin site deletes it 7 days later (src/lib/forumCleanup.ts). The rule allows one extra hour
+    // for phones whose clock is a little slow; the app itself hides each post at 24 hours.
     match /forum/{postId} {
+      function isLive(post) {
+        return post.timestamp > request.time - duration.value(25, 'h');
+      }
       function isValidRandom(d) {
         return d.keys().hasOnly(['randomId', 'content', 'likes', 'hates', 'commentCount', 'timestamp']) &&
           d.keys().hasAll(['randomId', 'content', 'likes', 'hates', 'commentCount', 'timestamp']) &&
@@ -587,26 +593,46 @@ service cloud.firestore {
         return incoming().get(field, 0) is int && incoming().get(field, 0) >= 0 &&
           incoming().get(field, 0) - existing().get(field, 0) in steps;
       }
-      allow read: if true;
+      allow read: if isAdmin() || isLive(resource.data);
       allow create: if isValidRandom(incoming());
+      allow delete: if isAdmin();
       // Likes and hates move by one (switching from like to hate moves both);
       // the comment count only goes up by one, alongside a new comment. Nothing else changes.
       allow update: if
+        isLive(existing()) &&
         incoming().diff(existing()).affectedKeys().hasOnly(['likes', 'hates', 'commentCount']) &&
         countStep('likes', [-1, 0, 1]) &&
         countStep('hates', [-1, 0, 1]) &&
         countStep('commentCount', [0, 1]);
+      // An admin removing a comment takes one off the count.
+      allow update: if isAdmin() &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['commentCount']) &&
+        countStep('commentCount', [-1]);
 
       // Comments on a Random: just the text and the server time, nothing about the person.
       match /comments/{commentId} {
-        allow read: if true;
+        function parentPost() { return get(/databases/$(database)/documents/forum/$(postId)).data; }
+        allow read: if isAdmin() || isLive(parentPost());
+        allow delete: if isAdmin();
         allow create: if
-          exists(/databases/$(database)/documents/forum/$(postId)) &&
+          isLive(parentPost()) &&
           incoming().keys().hasOnly(['content', 'timestamp']) &&
           incoming().keys().hasAll(['content', 'timestamp']) &&
           incoming().content is string && incoming().content.size() > 0 && incoming().content.size() <= 500 &&
           incoming().timestamp == request.time;
       }
+    }
+
+    // Task Molly's pinned video in the Open Forum (src/lib/forumVideo.ts): a YouTube ID and a title.
+    // Anyone can see it; only admins can post it. One record, replaced by the next video.
+    match /forumVideo/current {
+      allow read: if true;
+      allow create, update: if isAdmin() &&
+        incoming().keys().hasOnly(['youtubeId', 'title', 'postedAt']) &&
+        incoming().keys().hasAll(['youtubeId', 'title', 'postedAt']) &&
+        incoming().youtubeId is string && incoming().youtubeId.matches('^[A-Za-z0-9_-]{11}$') &&
+        incoming().title is string && incoming().title.size() > 0 && incoming().title.size() <= 100 &&
+        incoming().postedAt == request.time;
     }
 
     // Complaints: exactly what src/components/ComplaintModal.tsx sends, filed by the reporter.

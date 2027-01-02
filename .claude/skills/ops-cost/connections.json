@@ -162,13 +162,16 @@
     },
     {
       "id": "free-content",
-      "name": "Free content and lookups (Photon, Unsplash, picsum, Mixkit, Google Fonts)",
+      "name": "Free content and lookups (Photon, Unsplash, picsum, YouTube videos, Google Fonts)",
       "costs": "free (fair use)",
       "hosts": [
         "photon.komoot.io",
         "images.unsplash.com",
         "picsum.photos",
-        "assets.mixkit.co",
+        "www.youtube.com",
+        "www.youtube-nocookie.com",
+        "youtube-nocookie.com",
+        "i.ytimg.com",
         "fonts.googleapis.com",
         "fonts.gstatic.com"
       ]

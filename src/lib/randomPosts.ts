@@ -7,6 +7,23 @@ export const RANDOM_ID_LENGTH = 8;
 export const RANDOM_MAX_LENGTH = 1000;
 export const COMMENT_MAX_LENGTH = 500;
 
+const HOUR = 60 * 60 * 1000;
+/** Each post leaves the Open Forum, with its comments, 24 hours after it was posted. */
+export const POST_LIFETIME_MS = 24 * HOUR;
+/** Admins can still see it until it is this old; then the admin site deletes it (24 hours + 7 days). */
+export const KEEP_HIDDEN_MS = POST_LIFETIME_MS + 7 * 24 * HOUR;
+
+/** A post just sent has no server time yet, so no time means new. */
+export function isExpired(posted: Date | null, now: number = Date.now()): boolean {
+  return !!posted && now - posted.getTime() >= POST_LIFETIME_MS;
+}
+
+/** Whole days left before an admin's hidden copy is deleted (0 = due now). */
+export function daysUntilDeleted(posted: Date | null, now: number = Date.now()): number {
+  if (!posted) return Math.ceil(KEEP_HIDDEN_MS / (24 * HOUR));
+  return Math.max(0, Math.ceil((posted.getTime() + KEEP_HIDDEN_MS - now) / (24 * HOUR)));
+}
+
 const ID_CHARS = 'abcdefghijklmnopqrstuvwxyz0123456789';
 
 /** A fresh 8-character ID such as "xyd4954y". It is also the Firestore document id. */
