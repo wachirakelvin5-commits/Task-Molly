@@ -33,6 +33,37 @@ declare global {
 
 type AuthStep = 'method-selection' | 'phone-input' | 'otp-input' | 'email-input' | 'password-input' | 'registration-confirm' | 'profile-setup';
 
+/** Two big buttons side by side, the chosen one in black and gold; in the app, with a question above. */
+function ChoiceRow<T extends string>({ question, options, chosen, onChoose }: {
+  question?: string;
+  options: [value: T, label: string][];
+  chosen: T | null;
+  onChoose: (value: T) => void;
+}) {
+  return (
+    <div role="group" aria-label={question}>
+      {question && <p className="mb-2 text-sm md:text-base font-semibold text-rich-black">{question}</p>}
+      <div className="grid grid-cols-2 gap-1 p-1.5 bg-primary-bg border border-warm-gray rounded-2xl">
+        {options.map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            onClick={() => onChoose(value)}
+            aria-pressed={chosen === value}
+            className={`min-h-[3.25rem] px-2 py-2.5 rounded-xl text-base md:text-lg leading-tight font-black tracking-tight transition-all cursor-pointer ${
+              chosen === value ? 'bg-rich-black text-accent-gold shadow-lg'
+                : chosen === null ? 'bg-white text-rich-black border border-warm-gray hover:border-accent-gold'
+                  : 'text-rich-black/60 hover:text-rich-black'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function AuthPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -51,8 +82,15 @@ export default function AuthPage() {
   const navigate = useNavigate();
   const location = useLocation();
   // The installed app opens here, not on the landing page, so nobody has tapped Client or Provider yet.
+  // So the app asks, one question after the other on this same page, and nothing is chosen for them:
+  // client or provider, then sign in or sign up, then the rest.
   const inApp = isInstalledApp();
-  const chooseRole = inApp && !new URLSearchParams(location.search).get('role');
+  const params = new URLSearchParams(location.search);
+  const guided = inApp && !params.get('role') && !params.get('mode');
+  const [roleChosen, setRoleChosen] = useState(false);
+  const [modeChosen, setModeChosen] = useState(false);
+  const askMode = !guided || roleChosen;
+  const showRest = !guided || (roleChosen && modeChosen);
 
   useEffect(() => {
     const queryParams = new URLSearchParams(location.search);
@@ -68,8 +106,8 @@ export default function AuthPage() {
       setSelectedRole('client');
     }
 
-    // The app, and the landing page's Client and Provider buttons, open on Sign Up until someone has signed in on this phone.
-    const newHere = !modeParam && (!!roleParam || inApp) && !signedInBefore();
+    // The landing page's Client and Provider buttons open on Sign Up until someone has signed in on this phone.
+    const newHere = !modeParam && !!roleParam && !signedInBefore();
     if (modeParam === 'signup' || modeParam === 'register' || newHere) {
       setAuthMode('signup');
     } else {
@@ -443,7 +481,7 @@ export default function AuthPage() {
         </button>)}
 
         {/* Header */}
-        <div className="text-center mb-6 md:mb-10">
+        <div className={`text-center ${showRest ? 'mb-6 md:mb-10' : ''}`}>
           <motion.div 
             initial={{ scale: 0.5, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
@@ -451,44 +489,31 @@ export default function AuthPage() {
           >
             M
           </motion.div>
-          {/* Which side this is for: set by the Client or Provider button that brought them here, or chosen here in the app */}
-          {chooseRole ? (
-            <div role="group" aria-label="I am a" className="mb-4 flex items-center justify-center gap-3 min-[360px]:gap-5">
-              {([['client', 'Client', User], ['tasker', 'Service Provider', Store]] as const).map(([role, label, Icon]) => (
-                <button
-                  key={role}
-                  type="button"
-                  aria-pressed={selectedRole === role}
-                  onClick={() => setSelectedRole(role)}
-                  className={`inline-flex items-center gap-1.5 py-2 border-b-2 text-[11px] font-black uppercase tracking-wide min-[360px]:tracking-[0.12em] whitespace-nowrap transition-colors cursor-pointer ${
-                    selectedRole === role ? 'text-accent-gold border-accent-gold' : 'text-rich-black/45 border-transparent hover:text-rich-black'
-                  }`}
-                >
-                  <Icon size={14} />
-                  {label}
-                </button>
-              ))}
-            </div>
-          ) : (<p data-testid="auth-role" className="mb-5 inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-[0.2em] text-accent-gold">
-            {selectedRole === 'tasker' ? <Store size={14} /> : <User size={14} />}
-            {selectedRole === 'tasker' ? 'Service Provider' : 'Client'}
-          </p>)}
+          {/* Which side this is for: asked in the app; on the website, set by the Client or Provider button that brought them here */}
+          {guided ? (
+            <ChoiceRow
+              question="I am a"
+              options={[['client', 'Client'], ['tasker', 'Service Provider']]}
+              chosen={roleChosen ? selectedRole : null}
+              onChoose={(role) => { setSelectedRole(role); setRoleChosen(true); }}
+            />
+          ) : (
+            <p data-testid="auth-role" className="mb-5 inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-[0.2em] text-accent-gold">
+              {selectedRole === 'tasker' ? <Store size={14} /> : <User size={14} />}
+              {selectedRole === 'tasker' ? 'Service Provider' : 'Client'}
+            </p>
+          )}
 
-          <div className="grid grid-cols-2 gap-1 p-1.5 bg-primary-bg border border-warm-gray rounded-2xl">
-            {(['signin', 'signup'] as const).map((mode) => (
-              <button
-                key={mode}
-                type="button"
-                onClick={() => changeMode(mode)}
-                aria-pressed={authMode === mode}
-                className={`py-3.5 rounded-xl text-base md:text-lg font-black tracking-tight transition-all cursor-pointer ${
-                  authMode === mode ? 'bg-rich-black text-accent-gold shadow-lg' : 'text-rich-black/60 hover:text-rich-black'
-                }`}
-              >
-                {mode === 'signin' ? 'Sign In' : 'Sign Up'}
-              </button>
-            ))}
-          </div>
+          {askMode && (
+            <motion.div key={guided ? 'asked' : 'shown'} initial={guided ? { opacity: 0, y: -10 } : false} animate={{ opacity: 1, y: 0 }} className={guided ? 'mt-5' : ''}>
+              <ChoiceRow
+                question={guided ? 'I want to' : undefined}
+                options={[['signin', 'Sign In'], ['signup', 'Sign Up']]}
+                chosen={showRest ? authMode : null}
+                onChoose={(mode) => { changeMode(mode); setModeChosen(true); }}
+              />
+            </motion.div>
+          )}
         </div>
 
         {selectedRole === 'client' && window.location.search.includes('pending-task') && (
@@ -508,7 +533,7 @@ export default function AuthPage() {
           </motion.div>
         )}
 
-        <AnimatePresence mode="popLayout">
+        {showRest && (<AnimatePresence mode="popLayout">
           {step === 'method-selection' && (
             <motion.div 
               key="method-selection-step"
@@ -882,7 +907,7 @@ export default function AuthPage() {
               </div>
             </motion.div>
           )}
-        </AnimatePresence>
+        </AnimatePresence>)}
       </motion.div>
 
     </div>
