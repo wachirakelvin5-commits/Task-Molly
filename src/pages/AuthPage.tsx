@@ -520,7 +520,7 @@ export default function AuthPage() {
                           <Phone className="absolute left-4 top-1/2 -translate-y-1/2 text-rich-black/30" size={18} />
                           <input
                             type="tel"
-                            placeholder="Phone number, e.g. 0712 345 678"
+                            placeholder="Phone number"
                             aria-label="Phone number"
                             autoComplete="tel"
                             value={phoneNumber}

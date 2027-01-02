@@ -85,7 +85,7 @@ export default function AddPhonePrompt({ user, onSaved }: { user: UserProfile; o
             autoComplete="tel"
             autoFocus
             required
-            placeholder="0712 345 678"
+            placeholder="Phone number"
             aria-label="Phone number"
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
