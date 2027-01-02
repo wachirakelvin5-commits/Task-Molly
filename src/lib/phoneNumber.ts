@@ -12,4 +12,4 @@ export function tidyPhone(input: string | null | undefined): string | null {
   return /^[1-9]\d{7,14}$/.test(digits) ? `+${digits}` : null;
 }
 
-export const PHONE_HELP = 'Please enter a full phone number, e.g. 0712 345 678';
+export const PHONE_HELP = 'Please enter a 10-digit phone number, or one starting with +254';

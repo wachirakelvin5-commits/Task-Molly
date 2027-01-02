@@ -446,49 +446,26 @@ export default function AuthPage() {
           >
             M
           </motion.div>
-          <h2 className="text-3xl md:text-4xl font-light mb-3 tracking-tight">Task <span className="text-accent-gold">Molly</span></h2>
-          
-          {/* Clickable Sign In / Sign Up toggle and Role Switcher */}
-          <div className="flex flex-wrap items-center justify-center gap-2 text-sm md:text-base font-medium">
-            <div className="inline-flex items-center p-1 bg-primary-bg border border-warm-gray/70 rounded-full shadow-2xs">
+          {/* Which side this is for: set by the Client or Provider button that brought them here */}
+          <p data-testid="auth-role" className="mb-5 inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-[0.2em] text-accent-gold">
+            {selectedRole === 'tasker' ? <Store size={14} /> : <User size={14} />}
+            {selectedRole === 'tasker' ? 'Service Provider' : 'Client'}
+          </p>
+
+          <div className="grid grid-cols-2 gap-1 p-1.5 bg-primary-bg border border-warm-gray rounded-2xl">
+            {(['signin', 'signup'] as const).map((mode) => (
               <button
+                key={mode}
                 type="button"
-                onClick={() => changeMode('signin')}
-                className={`px-4 py-1.5 rounded-full text-xs md:text-sm font-bold transition-all cursor-pointer ${
-                  authMode === 'signin'
-                    ? 'bg-rich-black text-white shadow-sm'
-                    : 'text-rich-black/50 hover:text-rich-black'
+                onClick={() => changeMode(mode)}
+                aria-pressed={authMode === mode}
+                className={`py-3.5 rounded-xl text-base md:text-lg font-black tracking-tight transition-all cursor-pointer ${
+                  authMode === mode ? 'bg-rich-black text-accent-gold shadow-lg' : 'text-rich-black/60 hover:text-rich-black'
                 }`}
               >
-                Sign In
+                {mode === 'signin' ? 'Sign In' : 'Sign Up'}
               </button>
-              <span className="text-rich-black/20 font-bold px-1">/</span>
-              <button
-                type="button"
-                onClick={() => changeMode('signup')}
-                className={`px-4 py-1.5 rounded-full text-xs md:text-sm font-bold transition-all cursor-pointer ${
-                  authMode === 'signup'
-                    ? 'bg-accent-gold text-white shadow-sm'
-                    : 'text-rich-black/50 hover:text-rich-black'
-                }`}
-              >
-                Sign Up
-              </button>
-            </div>
-            <span className="text-rich-black/40 text-xs md:text-sm">as</span>
-            <button
-              type="button"
-              onClick={() => setSelectedRole(prev => prev === 'tasker' ? 'client' : 'tasker')}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-warm-gray/30 border border-warm-gray/70 rounded-full text-xs md:text-sm font-bold text-rich-black transition-all cursor-pointer group shadow-2xs"
-              title="Click to switch between Client and Service Provider"
-            >
-              <span className={selectedRole === 'tasker' ? 'text-accent-gold' : 'text-rich-black'}>
-                {selectedRole === 'tasker' ? 'Service Provider' : 'Client'}
-              </span>
-              <span className="text-[10px] text-rich-black/40 group-hover:text-accent-gold font-semibold underline underline-offset-2">
-                switch
-              </span>
-            </button>
+            ))}
           </div>
         </div>
 
@@ -521,19 +498,7 @@ export default function AuthPage() {
               <div className="grid grid-cols-1 gap-4">
                 {/* Same options for clients and service providers: Google, Email, Apple */}
                 <>
-                    <div className="text-center pb-2">
-                      <p className="text-xs text-rich-black/50 font-medium">
-                        {selectedRole === 'tasker'
-                          ? (authMode === 'signin'
-                            ? 'Sign in to access your Service Provider workspace'
-                            : 'Add your brand name and phone number, then choose how to continue')
-                          : (authMode === 'signin'
-                            ? 'Select your preferred sign-in method to continue to your dashboard'
-                            : 'Add your phone number, then choose how to continue')}
-                      </p>
-                    </div>
-
-                    {/* New accounts: these come first, and the buttons below wake up once the number is complete */}
+                    {/* New accounts: these come first. Tapping Continue without them says what is missing */}
                     {authMode === 'signup' && (
                       <div className="space-y-3 pb-2">
                         {selectedRole === 'tasker' && (
@@ -555,7 +520,7 @@ export default function AuthPage() {
                           <Phone className="absolute left-4 top-1/2 -translate-y-1/2 text-rich-black/30" size={18} />
                           <input
                             type="tel"
-                            placeholder="Phone number, e.g. 0712 345 678"
+                            placeholder="Phone number"
                             aria-label="Phone number"
                             autoComplete="tel"
                             value={phoneNumber}
@@ -621,10 +586,6 @@ export default function AuthPage() {
                 >
                   <ChevronLeft size={14} /> Back to options
                 </button>
-
-                <div className="text-[11px] font-bold uppercase tracking-wider text-accent-gold px-2.5 py-1 rounded-md bg-accent-gold/10">
-                  {authMode === 'signup' ? 'New Registration' : 'Account Sign In'}
-                </div>
               </div>
 
               <form onSubmit={handleEmailSubmit} className="space-y-4">
@@ -679,12 +640,12 @@ export default function AuthPage() {
                     <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
                   ) : authMode === 'signup' ? (
                     <>
-                      <span>Sign Up as {selectedRole === 'tasker' ? 'Service Provider' : 'Client'}</span>
+                      <span>Sign Up</span>
                       <CheckCircle2 size={16} className="text-accent-gold" />
                     </>
                   ) : (
                     <>
-                      <span>Sign In as {selectedRole === 'tasker' ? 'Service Provider' : 'Client'}</span>
+                      <span>Sign In</span>
                       <ArrowRight size={16} className="text-accent-gold" />
                     </>
                   )}
@@ -900,10 +861,6 @@ export default function AuthPage() {
             </motion.div>
           )}
         </AnimatePresence>
-
-        <p className="mt-10 text-[10px] text-center text-rich-black/20 uppercase tracking-[0.2em]">
-          Secure Authentication System
-        </p>
       </motion.div>
 
     </div>

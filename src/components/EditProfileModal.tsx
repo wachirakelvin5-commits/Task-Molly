@@ -191,7 +191,7 @@ export default function EditProfileModal({ isOpen, onClose, user }: EditProfileM
                   type="tel"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
-                  placeholder="e.g. 0712 345 678"
+                  placeholder="Phone number"
                   className="w-full pl-11 pr-4 py-3 bg-primary-bg/40 border border-warm-gray rounded-xl text-sm focus:outline-none focus:border-accent-gold transition-all font-medium text-rich-black"
                 />
               </div>
