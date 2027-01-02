@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  buildRandomComment, buildRandomPost, generateRandomId, isRandomId, randomIdFor, randomLabel, reactionChange,
+  daysUntilDeleted, isExpired, buildRandomComment, buildRandomPost, generateRandomId, isRandomId, randomIdFor, randomLabel, reactionChange,
 } from '../src/lib/randomPosts';
+import { readForumVideo, youtubeIdFrom } from '../src/lib/forumVideo';
 
 test('random IDs are 8 lowercase letters/digits and different each time', () => {
   const ids = new Set(Array.from({ length: 2000 }, () => generateRandomId()));
@@ -31,4 +32,33 @@ test('reactionChange: like, hate, switch and take back', () => {
   assert.deepEqual(reactionChange('like', 'hate'), { next: 'hate', likes: -1, hates: 1 });
   assert.deepEqual(reactionChange('hate', 'like'), { next: 'like', likes: 1, hates: -1 });
   assert.deepEqual(reactionChange(null, 'hate'), { next: 'hate', likes: 0, hates: 1 });
+});
+
+test('each post disappears exactly 24 hours after its own posting time', () => {
+  const posted = new Date('2027-01-04T12:15:00Z');
+  const at = (iso: string) => new Date(iso).getTime();
+  assert.equal(isExpired(posted, at('2027-01-05T12:14:59Z')), false);
+  assert.equal(isExpired(posted, at('2027-01-05T12:15:00Z')), true);
+  assert.equal(isExpired(null), false); // just sent, no server time yet
+});
+
+test('the hidden copy is due for deletion 7 days after the post disappears', () => {
+  const posted = new Date('2027-01-04T12:00:00Z');
+  const at = (iso: string) => new Date(iso).getTime();
+  assert.equal(daysUntilDeleted(posted, at('2027-01-05T12:00:00Z')), 7);
+  assert.equal(daysUntilDeleted(posted, at('2027-01-12T11:00:00Z')), 1);
+  assert.equal(daysUntilDeleted(posted, at('2027-01-12T12:00:00Z')), 0);
+});
+
+test('YouTube links: the usual kinds work, anything else is refused', () => {
+  const id = 'dQw4w9WgXcQ';
+  for (const link of [
+    `https://www.youtube.com/watch?v=${id}`, `https://m.youtube.com/watch?app=desktop&v=${id}&t=5s`, `https://youtu.be/${id}?si=abc`,
+    `https://youtube.com/shorts/${id}?feature=share`, `https://www.youtube.com/live/${id}`, `  youtu.be/${id} `,
+  ]) assert.equal(youtubeIdFrom(link), id, link);
+  for (const link of ['', 'hello', 'https://www.youtube.com/@taskmolly', 'https://youtu.be/short', `https://youtube.com.evil.com/watch?v=${id}`, `https://vimeo.com/${id}`]) {
+    assert.equal(youtubeIdFrom(link), null, link);
+  }
+  assert.equal(readForumVideo({ youtubeId: 'x"><script', title: 'a' }), null);
+  assert.equal(readForumVideo(undefined), null);
 });

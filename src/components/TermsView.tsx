@@ -29,7 +29,7 @@ export default function TermsView() {
           Terms of <span className="text-accent-gold font-medium">Service</span>
         </h1>
         <p className="text-sm text-rich-black/60 max-w-xl leading-relaxed">
-          Last Updated: 1 January 2027. Please read these terms carefully before using the Task-Molly platform.
+          Last Updated: 2 January 2027. Please read these terms carefully before using the Task-Molly platform.
         </p>
       </section>
 
@@ -226,7 +226,7 @@ export default function TermsView() {
                 },
                 {
                   title: 'Open Forum',
-                  text: "Posts and comments in the Open Forum are public and show no name. Do not post anything unlawful, abusive or false, or anyone's personal details. Posts are the views of the people who write them, not ours or professional advice, and we may remove any of them.",
+                  text: "Posts and comments in the Open Forum are public and show no name. Each post disappears, with its comments, 24 hours after it was posted; we keep a hidden copy for a short time, as our Privacy Policy explains. Do not post anything unlawful, abusive or false, or anyone's personal details. Posts are the views of the people who write them, not ours or professional advice, and we may remove any of them.",
                 },
                 {
                   title: 'Messages',

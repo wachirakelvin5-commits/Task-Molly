@@ -200,7 +200,7 @@ export default function AdminAnalytics() {
           {/* Community: live from the forum */}
           <Card>
             <div className="flex flex-wrap items-start justify-between gap-3">
-              <Title icon={MessageSquare} title="Community" subtitle="Open Forum posts in this period" />
+              <Title icon={MessageSquare} title="Community" subtitle="Open Forum posts in this period. Posts are deleted about a week after they disappear, so older ones aren't counted." />
               <select
                 value={range}
                 onChange={(e) => setRange(e.target.value as RangeKey)}

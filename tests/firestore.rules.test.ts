@@ -21,6 +21,7 @@ import {
   getDoc,
   getDocs,
   increment,
+  limit,
   orderBy,
   query,
   serverTimestamp,
@@ -32,6 +33,7 @@ import {
 } from 'firebase/firestore';
 import { MAX_SERVICES } from '../src/lib/buildRequest';
 import { buildRandomComment, buildRandomPost, generateRandomId } from '../src/lib/randomPosts';
+import { buildForumVideo } from '../src/lib/forumVideo';
 import { buildConciergeRequest } from '../src/lib/conciergeRequest';
 import { REQUEST_SERVICES, getCatalogServiceCategory } from '../src/data/serviceCatalog';
 import { SERVICE_CATEGORIES, getServiceCategory } from '../src/lib/requestModel';
@@ -1104,8 +1106,61 @@ describe('randoms (forum)', () => {
     await env.withSecurityRulesDisabled(async (ctx) => {
       await setDoc(doc(ctx.firestore(), 'forum/abcd1234'), buildRandomPost('abcd1234', 'Hello', Timestamp.now()));
       // A post from before Randoms (old shape, no hates or comment count).
-      await setDoc(doc(ctx.firestore(), OLD), { userId: 'alice', content: 'Hello', likes: 3 });
+      await setDoc(doc(ctx.firestore(), OLD), { userId: 'alice', content: 'Hello', likes: 3, timestamp: Timestamp.now() });
+      const hoursAgo = (h: number) => Timestamp.fromMillis(Date.now() - h * 3600_000);
+      await setDoc(doc(ctx.firestore(), 'forum/day23old'), buildRandomPost('day23old', 'Nearly done', hoursAgo(23)));
+      await setDoc(doc(ctx.firestore(), 'forum/day26old'), buildRandomPost('day26old', 'Gone', hoursAgo(26)));
+      await setDoc(doc(ctx.firestore(), 'forum/day26old/comments/c1'), buildRandomComment('Gone too', hoursAgo(1)));
     });
+  });
+  const admin = () => env.authenticatedContext('admin1', { email: 'wachirakelvin5@gmail.com', email_verified: true }).firestore();
+  const since = (d: any, hours: number) =>
+    getDocs(query(collection(d, 'forum'), where('timestamp', '>', Timestamp.fromMillis(Date.now() - hours * 3600_000)), orderBy('timestamp', 'desc'), limit(50)));
+
+  test('a Random can be read for its day; after that only admins can read it or its comments', async () => {
+    for (const d of [db(), db('alice')]) {
+      await assertSucceeds(getDoc(doc(d, 'forum/day23old')));
+      await assertFails(getDoc(doc(d, 'forum/day26old')));
+      await assertFails(getDocs(collection(d, 'forum', 'day26old', 'comments')));
+      const snap = await assertSucceeds(since(d, 24));
+      if (snap.docs.some((x: any) => x.id === 'day26old')) throw new Error('an expired post was listed');
+      await assertFails(since(d, 48));
+      await assertFails(getDocs(collection(d, 'forum')));
+    }
+    await assertSucceeds(getDocs(collection(admin(), 'forum')));
+    await assertSucceeds(getDocs(collection(admin(), 'forum', 'day26old', 'comments')));
+  });
+
+  test('nobody can react to or comment on a Random after its day', async () => {
+    await assertFails(updateDoc(doc(db('eve'), 'forum/day26old'), { likes: increment(1) }));
+    await assertFails(comment('eve', 'day26old'));
+  });
+
+  test('only admins can remove a Random or a comment', async () => {
+    const C = 'forum/day26old/comments/c1';
+    for (const d of [db(), db('alice')]) {
+      await assertFails(deleteDoc(doc(d, C)));
+      await assertFails(deleteDoc(doc(d, 'forum/day26old')));
+    }
+    await assertSucceeds(comment('eve', 'abcd1234'));
+    await assertSucceeds(updateDoc(doc(admin(), 'forum/abcd1234'), { commentCount: increment(-1) }));
+    await assertFails(updateDoc(doc(admin(), 'forum/abcd1234'), { commentCount: increment(-1) })); // never below zero
+    await assertFails(updateDoc(doc(admin(), 'forum/abcd1234'), { content: 'edited' }));
+    await assertSucceeds(deleteDoc(doc(admin(), C)));
+    await assertSucceeds(deleteDoc(doc(admin(), 'forum/day26old')));
+  });
+
+  test('only admins can post the pinned video, in its exact shape, and anyone can see it', async () => {
+    const V = 'forumVideo/current';
+    const video = (over: Record<string, any> = {}) => ({ ...buildForumVideo('dQw4w9WgXcQ', 'Fixing a leak', serverTimestamp()), ...over });
+    await assertFails(setDoc(doc(db(), V), video()));
+    await assertFails(setDoc(doc(db('alice'), V), video()));
+    await assertFails(setDoc(doc(admin(), V), video({ youtubeId: 'https://x.com' })));
+    await assertFails(setDoc(doc(admin(), V), video({ title: '' })));
+    await assertFails(setDoc(doc(admin(), V), video({ extra: 1 })));
+    await assertSucceeds(setDoc(doc(admin(), V), video()));
+    await assertSucceeds(setDoc(doc(admin(), V), video({ title: 'Next week' })));
+    await assertSucceeds(getDoc(doc(db(), V)));
   });
 
   test('anyone can post a Random, with or without an account, and anyone can read it', async () => {

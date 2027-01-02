@@ -23,6 +23,7 @@ import {
   Wallet,
   Wrench,
   X,
+  MessageSquare,
 } from 'lucide-react';
 import {
   Bar,
@@ -526,6 +527,12 @@ export default function AdminDashboard() {
             className="px-5 py-3 bg-white border border-warm-gray rounded-xl text-xs font-semibold text-rich-black hover:border-rich-black/40 flex items-center gap-2"
           >
             <Layers size={14} className="text-accent-gold" /> Site analytics
+          </Link>
+          <Link
+            to="/admin-forum"
+            className="px-5 py-3 bg-white border border-warm-gray rounded-xl text-xs font-semibold text-rich-black hover:border-rich-black/40 flex items-center gap-2"
+          >
+            <MessageSquare size={14} className="text-accent-gold" /> Open Forum
           </Link>
           <Link
             to="/admin-verifications"
