@@ -1,5 +1,5 @@
 // Is task-molly running as the installed app (added to the home screen) or in a browser tab?
-// Installed app: signed-in people open straight to their dashboard.
+// Installed app: opens on the dashboard, or on sign in / sign up. It never shows the landing page.
 // Website in a browser: the main address always shows the first landing page.
 
 type MatchMedia = (query: string) => { matches: boolean };
@@ -21,8 +21,9 @@ export function isInstalledApp(
   }
 }
 
-/** Where "/" leads: the landing page on the website; the dashboard in the installed app when signed in. */
+/** Where "/" leads: null is the landing page (website only); the app goes to the dashboard, or to sign in. */
 export function homeRouteFor(user: { role?: string } | null, installed: boolean): string | null {
-  if (!user || !installed) return null; // show the landing page
+  if (!installed) return null;
+  if (!user) return '/auth';
   return user.role === 'tasker' ? '/provider-dashboard' : '/dashboard';
 }
