@@ -1,5 +1,5 @@
 // task-molly concierge (the /premium page): turns what the visitor wrote into a request.
-// Signed in: saved straight away (Tasks → New Tasks). Signed out: kept in the browser and
+// Signed in: saved straight away (Tasks & Requests → Tasks). Signed out: kept in the browser and
 // saved to their account after they sign up / sign in (see pendingRequestService), so
 // signed-out visitors never write to the database.
 import type { ServiceCategory } from './requestModel';

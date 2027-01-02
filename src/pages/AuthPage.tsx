@@ -133,10 +133,6 @@ export default function AuthPage() {
           createdAt: new Date().toISOString(),
         };
 
-        if (role === 'tasker') {
-          userData.walletBalance = 4500;
-        }
-
         await setDoc(userDocRef, userData).catch(err => {
           handleFirestoreError(err, 'CREATE_USER', `users/${user.uid}`);
         });

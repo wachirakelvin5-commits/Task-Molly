@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { UserProfile } from '../types';
-import { ArrowLeft, Plus, Download, Inbox, Activity, Receipt } from 'lucide-react';
+import { ArrowLeft, Plus, Download, Inbox, Receipt } from 'lucide-react';
 import { auth, db, handleFirestoreError, OperationType } from '../firebase';
 import { useNavigate } from 'react-router-dom';
 import ComplaintModal from '../components/ComplaintModal';
@@ -37,17 +37,16 @@ import { isPastSchedule } from '../lib/clockTime';
 import { isTailoring } from '../lib/tailoring';
 import { useNow } from '../hooks/useNow';
 
-type TaskTab = 'new' | 'ongoing' | 'history';
+type TaskTab = 'tasks' | 'history';
 
 const TAB_STATUSES: Record<TaskTab, string[]> = {
-  new: ['pending', 'accepted'],
-  ongoing: ['assigned', 'in-progress', 'awaiting-confirmation'],
+  // Waiting for a pro or under way: the ribbon on each card says which.
+  tasks: ['pending', 'accepted', 'assigned', 'in-progress', 'awaiting-confirmation'],
   history: ['completed', 'cancelled'],
 };
 
 const EMPTY_MESSAGES: Record<TaskTab, string> = {
-  new: 'No new tasks. Requests you post appear here until a provider accepts.',
-  ongoing: 'No ongoing tasks. Jobs move here as soon as a provider accepts.',
+  tasks: 'No tasks yet. Requests you post appear here until the job is completed.',
   history: 'No completed or cancelled tasks yet.',
 };
 
@@ -60,13 +59,13 @@ export default function ClientTasks({ user }: ClientTasksProps) {
   const [requests, setRequests] = useState<any[]>([]);
   usePhoneOnJobs(user, requests);
   const [loading, setLoading] = useState(true);
-  const [taskViewTab, setTaskViewTab] = useState<TaskTab>('new');
+  const [taskViewTab, setTaskViewTab] = useState<TaskTab>('tasks');
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [complaintJob, setComplaintJob] = useState<any>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [isSyncing, setIsSyncing] = useState(false);
   const [now] = useNow();
-  // Jobs a provider has taken that the client has already seen in Ongoing; new ones show the red dot.
+  // Jobs a provider has taken that the client has already seen on Tasks; new ones show the red dot.
   const seenKey = `seen_accepted_${user.uid}`;
   const [seenAccepted, setSeenAccepted] = useState<string[]>(() => {
     try { return JSON.parse(localStorage.getItem(seenKey) || '[]'); } catch { return []; }
@@ -121,7 +120,7 @@ export default function ClientTasks({ user }: ClientTasksProps) {
   }, [user.uid]);
 
   useEffect(() => {
-    if (taskViewTab !== 'ongoing') return;
+    if (taskViewTab !== 'tasks') return;
     const current = requests.filter((r) => r.status === 'assigned').map(acceptKey);
     if (current.every((key) => seenAccepted.includes(key))) return;
     setSeenAccepted(current);
@@ -180,9 +179,9 @@ export default function ClientTasks({ user }: ClientTasksProps) {
     runAction(request.id, () => cancelRequest(request.id), 'Request cancelled');
   };
 
-  // A job marked complete holds the client on Ongoing until they confirm it (ChargeGate does the other screens).
+  // A job marked complete holds the client on Tasks until they confirm it (ChargeGate does the other screens).
   const held = requests.some(r => isHeld(r, 'client', now));
-  useEffect(() => { if (held) setTaskViewTab('ongoing'); }, [held]);
+  useEffect(() => { if (held) setTaskViewTab('tasks'); }, [held]);
   const stopIfHeld = () => {
     if (held) toast.error(HELD_MESSAGE.client, { id: 'held' });
     return held;
@@ -224,10 +223,10 @@ export default function ClientTasks({ user }: ClientTasksProps) {
     }
   };
 
-  // Back: History → Ongoing; from Ongoing or New Tasks, the client's dashboard.
+  // Back: History → Tasks; from Tasks, the client's dashboard.
   const handleBack = () => {
     if (stopIfHeld()) return;
-    if (taskViewTab === 'history') setTaskViewTab('ongoing');
+    if (taskViewTab === 'history') setTaskViewTab('tasks');
     else navigate('/dashboard');
   };
 
@@ -264,11 +263,11 @@ export default function ClientTasks({ user }: ClientTasksProps) {
           </RequestCard>
         );
       }
-      // Accepted in an older version of the app, before jobs went straight to Ongoing.
+      // Accepted in an older version of the app.
       case 'accepted':
         return (
           <RequestCard fill layout="new" key={request.id} request={request} side="client">
-            <CardButton variant="primary" disabled={busy} onClick={() => runAction(request.id, () => confirmProvider(request.id), `${pro} confirmed – moved to Ongoing`)}>
+            <CardButton variant="primary" disabled={busy} onClick={() => runAction(request.id, () => confirmProvider(request.id), `${pro} confirmed`)}>
               Confirm {pro}
             </CardButton>
             <CardButton disabled={busy} onClick={() => runAction(request.id, () => rejectProvider(request.id, request.providerId), 'Request reopened for other pros')}>
@@ -276,7 +275,7 @@ export default function ClientTasks({ user }: ClientTasksProps) {
             </CardButton>
           </RequestCard>
         );
-      // Ongoing: the same card as New tasks, with each button on its own row above "Message provider".
+      // Under way: the same card as a waiting request, with each button on its own row above "Message provider".
       case 'assigned':
         // Once its day has passed it can only be finished, not cancelled or passed on.
         if (isOverdue(request, now)) return <RequestCard fill layout="new" key={request.id} request={request} side="client">{jobIsDone}</RequestCard>;
@@ -324,8 +323,7 @@ export default function ClientTasks({ user }: ClientTasksProps) {
   }
 
   const tabs: { id: TaskTab; label: string; icon: typeof Inbox }[] = [
-    { id: 'new', label: 'New Tasks', icon: Inbox },
-    { id: 'ongoing', label: 'Ongoing', icon: Activity },
+    { id: 'tasks', label: 'Tasks', icon: Inbox },
     { id: 'history', label: 'History', icon: Receipt },
   ];
   const needsAction = (r: any) => r.status === 'accepted' || (r.status === 'assigned' && !seenAccepted.includes(acceptKey(r))) || (r.status === 'awaiting-confirmation' && !r.issueReportedAt);
@@ -434,7 +432,7 @@ export default function ClientTasks({ user }: ClientTasksProps) {
         isOpen={showCreateModal}
         onClose={() => {
           setShowCreateModal(false);
-          setTaskViewTab('new');
+          setTaskViewTab('tasks');
         }}
         userId={user.uid}
         userName={user.displayName || 'Client'}
