@@ -20,6 +20,7 @@ import { UserRole, UserProfile } from '../types';
 import { Phone, Store, Mail, ArrowRight, CheckCircle2, User, ChevronLeft, Lock, UserPlus, Sparkles, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { signedInBefore } from '../lib/signedInBefore';
+import { isInstalledApp } from '../lib/appMode';
 import { PHONE_HELP, tidyPhone } from '../lib/phoneNumber';
 import { finalizePendingRequest as syncPendingRequestService } from '../lib/pendingRequestService';
 import { nameFromEmail } from '../lib/authNames';
@@ -49,6 +50,9 @@ export default function AuthPage() {
   const [tempUser, setTempUser] = useState<any>(null);
   const navigate = useNavigate();
   const location = useLocation();
+  // The installed app opens here, not on the landing page, so nobody has tapped Client or Provider yet.
+  const inApp = isInstalledApp();
+  const chooseRole = inApp && !new URLSearchParams(location.search).get('role');
 
   useEffect(() => {
     const queryParams = new URLSearchParams(location.search);
@@ -64,8 +68,8 @@ export default function AuthPage() {
       setSelectedRole('client');
     }
 
-    // The landing page's Client and Provider buttons open on Sign Up until someone has signed in on this phone.
-    const newHere = !modeParam && !!roleParam && !signedInBefore();
+    // The app, and the landing page's Client and Provider buttons, open on Sign Up until someone has signed in on this phone.
+    const newHere = !modeParam && (!!roleParam || inApp) && !signedInBefore();
     if (modeParam === 'signup' || modeParam === 'register' || newHere) {
       setAuthMode('signup');
     } else {
@@ -427,7 +431,8 @@ export default function AuthPage() {
         }}
         className="w-full max-w-xl bg-white/80 backdrop-blur-2xl p-8 md:p-14 rounded-[3rem] border border-warm-gray/50 shadow-[0_40px_80px_-15px_rgba(0,0,0,0.1)] relative overflow-hidden flex flex-col"
       >
-        <button
+        {/* Back to the landing page, which the app doesn't have */}
+        {!inApp && (<button
           type="button"
           onClick={() => navigate('/')}
           aria-label="Close"
@@ -435,7 +440,7 @@ export default function AuthPage() {
           className="absolute top-5 right-5 md:top-7 md:right-7 z-10 w-10 h-10 flex items-center justify-center rounded-full text-rich-black/40 hover:text-rich-black hover:bg-rich-black/5 transition-colors"
         >
           <X size={20} />
-        </button>
+        </button>)}
 
         {/* Header */}
         <div className="text-center mb-6 md:mb-10">
@@ -446,11 +451,28 @@ export default function AuthPage() {
           >
             M
           </motion.div>
-          {/* Which side this is for: set by the Client or Provider button that brought them here */}
-          <p data-testid="auth-role" className="mb-5 inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-[0.2em] text-accent-gold">
+          {/* Which side this is for: set by the Client or Provider button that brought them here, or chosen here in the app */}
+          {chooseRole ? (
+            <div role="group" aria-label="I am a" className="mb-4 flex items-center justify-center gap-3 min-[360px]:gap-5">
+              {([['client', 'Client', User], ['tasker', 'Service Provider', Store]] as const).map(([role, label, Icon]) => (
+                <button
+                  key={role}
+                  type="button"
+                  aria-pressed={selectedRole === role}
+                  onClick={() => setSelectedRole(role)}
+                  className={`inline-flex items-center gap-1.5 py-2 border-b-2 text-[11px] font-black uppercase tracking-wide min-[360px]:tracking-[0.12em] whitespace-nowrap transition-colors cursor-pointer ${
+                    selectedRole === role ? 'text-accent-gold border-accent-gold' : 'text-rich-black/45 border-transparent hover:text-rich-black'
+                  }`}
+                >
+                  <Icon size={14} />
+                  {label}
+                </button>
+              ))}
+            </div>
+          ) : (<p data-testid="auth-role" className="mb-5 inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-[0.2em] text-accent-gold">
             {selectedRole === 'tasker' ? <Store size={14} /> : <User size={14} />}
             {selectedRole === 'tasker' ? 'Service Provider' : 'Client'}
-          </p>
+          </p>)}
 
           <div className="grid grid-cols-2 gap-1 p-1.5 bg-primary-bg border border-warm-gray rounded-2xl">
             {(['signin', 'signup'] as const).map((mode) => (

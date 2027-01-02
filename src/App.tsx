@@ -136,7 +136,7 @@ export default function App() {
             </div>
           }>
             <Routes>
-              {/* Website: always the first landing page. Installed app: signed-in people go to their dashboard. */}
+              {/* Website: always the first landing page. Installed app: the dashboard, or sign in / sign up. */}
               <Route
                 path="/"
                 element={(() => {

@@ -14,9 +14,9 @@ test('detects the installed app, not a browser tab', () => {
   assert.equal(isInstalledApp(undefined), false);
 });
 
-test('website always shows the landing page; the app opens the dashboard when signed in', () => {
+test('website always shows the landing page; the app opens the dashboard, or sign in, and never the landing page', () => {
   assert.equal(homeRouteFor(null, false), null);
-  assert.equal(homeRouteFor(null, true), null);
+  assert.equal(homeRouteFor(null, true), '/auth');
   assert.equal(homeRouteFor({ role: 'client' }, false), null);
   assert.equal(homeRouteFor({ role: 'client' }, true), '/dashboard');
   assert.equal(homeRouteFor({ role: 'tasker' }, true), '/provider-dashboard');
