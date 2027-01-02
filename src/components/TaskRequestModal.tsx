@@ -3,15 +3,17 @@ import { motion, AnimatePresence } from 'motion/react';
 import { X, ArrowLeft, Search, Send, ArrowRight, Check } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { auth } from '../firebase';
-import { buildRequestPayload, localIsoDate, submitServiceRequest } from '../lib/requestForm';
+import { buildRequestPayload, localIsoDate, submitServiceRequest, submitServiceRequests } from '../lib/requestForm';
 import { requestToForm } from '../lib/editRequest';
 import type { RequestContact } from '../lib/requestContact';
 import HandoverPicker from './HandoverPicker';
 import TimePicker from './TimePicker';
 import type { Handover } from '../lib/tailoring';
 import { toast } from 'sonner';
-import { savePendingRequest } from '../lib/pendingRequestService';
-import { REQUEST_SERVICES, ServiceItem, findService } from '../data/serviceCatalog';
+import { savePendingRequest, savePendingRequests } from '../lib/pendingRequestService';
+import { BUILD_YOUR_OWN, CLIENT_CHOICES, REQUEST_SERVICES, ServiceItem, findService } from '../data/serviceCatalog';
+import { MAX_SERVICES, missingDetails, servicesLabel, toggleService } from '../lib/buildRequest';
+import { PickServices, ServiceDetails, ServiceTimes } from './BuildRequestSteps';
 import LocationPicker, { LocationSelection } from './LocationPicker';
 import { journeyFor } from '../data/serviceJourneys';
 import {
@@ -40,10 +42,13 @@ interface TaskRequestModalProps {
 }
 
 // The request journey: choose a service → make it yours (tailored services) →
-// how long (premium only) → your details.
-type Step = 'selection' | 'tailor' | 'duration' | 'client-info';
+// how long (premium only) → your details. "Build Your Own Requests" instead picks several services
+// and says what is needed for each.
+type Step = 'selection' | 'pick' | 'details' | 'tailor' | 'duration' | 'client-info';
 const STEP_LABELS: Record<Step, string> = {
   selection: 'Choose service',
+  pick: 'Your services',
+  details: 'What you need',
   tailor: 'Make it yours',
   duration: 'How long',
   'client-info': 'Your details',
@@ -51,6 +56,7 @@ const STEP_LABELS: Record<Step, string> = {
 
 function stepsFor(serviceId: string | undefined, premium: boolean): Step[] {
   const steps: Step[] = ['selection'];
+  if (serviceId === BUILD_YOUR_OWN.id) steps.push('pick', 'details');
   if (journeyFor(serviceId)) steps.push('tailor');
   if (premium) steps.push('duration');
   steps.push('client-info');
@@ -72,7 +78,7 @@ export default function TaskRequestModal({
   const premium = premiumRequest || !!saved?.premiumMonths;
 
   // Find initial service if provided
-  const initialMatch = saved ? saved.service : initialService
+  const initialMatch = saved ? saved.service : initialService === BUILD_YOUR_OWN.id ? BUILD_YOUR_OWN : initialService
     ? findService(initialService)
       || REQUEST_SERVICES.find(s => s.name.toLowerCase().includes(initialService.toLowerCase()))
       || null
@@ -106,6 +112,16 @@ export default function TaskRequestModal({
   // Tailoring only: how the garments get to and from the tailor.
   const [handover, setHandover] = useState<Handover>(saved?.handover ?? 'drop_off');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // "Build Your Own Requests": the services picked, what each needs, and any with its own time.
+  const isBuild = selectedService?.id === BUILD_YOUR_OWN.id;
+  const [picked, setPicked] = useState<ServiceItem[]>([]);
+  const [details, setDetails] = useState<Record<string, string>>({});
+  const [times, setTimes] = useState<Record<string, string>>({});
+  const togglePicked = (service: ServiceItem) => {
+    const next = toggleService(picked, service);
+    if (next === picked) toast.error(`You can add up to ${MAX_SERVICES} services at a time`);
+    setPicked(next);
+  };
 
   // Autofill client info if logged in
   useEffect(() => {
@@ -126,7 +142,8 @@ export default function TaskRequestModal({
   const goNext = () => setStep(steps[Math.min(stepIndex + 1, steps.length - 1)]);
   const goBack = () => setStep(steps[Math.max(stepIndex - 1, 0)]);
 
-  const filteredServices = REQUEST_SERVICES.filter(service => {
+  // An open request is one service, so it can't be changed into several.
+  const filteredServices = (editing ? REQUEST_SERVICES : CLIENT_CHOICES).filter(service => {
     if (!searchQuery.trim()) return true;
     return service.name.toLowerCase().includes(searchQuery.toLowerCase());
   });
@@ -159,7 +176,14 @@ export default function TaskRequestModal({
       return;
     }
 
-    if (!taskDescription.trim() && !descriptionOptional) {
+    const missing = isBuild ? missingDetails(picked, details) : null;
+    if (missing) {
+      toast.error(missing);
+      setStep(picked.length ? 'details' : 'pick');
+      return;
+    }
+
+    if (!isBuild && !taskDescription.trim() && !descriptionOptional) {
       toast.error(isNotepad ? 'Please type your list' : selectedService.listRequired ? 'Please list your errands' : `Please fill in: ${descriptionPrompt}`);
       return;
     }
@@ -185,6 +209,44 @@ export default function TaskRequestModal({
     }
 
     setIsSubmitting(true);
+
+    if (isBuild) {
+      const payloads = picked.map((service) => ({
+        ...buildRequestPayload({
+          service,
+          customTitle: '',
+          clientName,
+          clientPhone: auth.currentUser?.phoneNumber || undefined,
+          location: locationData,
+          unitOrApartment,
+          description: composeDescription({
+            serviceId: service.id,
+            description: details[service.id],
+            premiumMonths: premium ? premiumMonths : null,
+            startLabel: premium ? startLabel(scheduledDate) : undefined,
+          }),
+          scheduledDate,
+          scheduledTimeSlot: times[service.id] || time,
+          handover,
+        }),
+        ...journeyFields(service.id, {}, premium ? premiumMonths : null),
+      }));
+      try {
+        if (await submitServiceRequests(payloads, { location: locationData, unit: unitOrApartment }) === 'needs-login') {
+          toast.success('Task details saved! Please log in to connect with matching verified pros.');
+          leaveTo('/auth?redirect=pending-task');
+          return;
+        }
+        toast.success(payloads.length === 1 ? 'Your request is posted! Matching pros will see it shortly.' : `Your ${payloads.length} requests are posted! Matching pros will see them shortly.`);
+      } catch (error) {
+        // Kept in the browser; the Tasks page retries posting them.
+        console.error('Error creating requests:', error);
+        savePendingRequests(payloads);
+        toast.error("We couldn't post your requests just now. We'll retry from your Tasks page.");
+      }
+      leaveTo('/tasks');
+      return;
+    }
 
     const requestPayload = {
       ...buildRequestPayload({
@@ -383,6 +445,34 @@ export default function TaskRequestModal({
               </motion.div>
             )}
 
+            {/* BUILD YOUR OWN REQUESTS: pick several services, then say what each one needs */}
+            {(step === 'pick' || step === 'details') && (
+              <motion.div key={`step-${step}`} initial={{ opacity: 0, x: 15 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -15 }}>
+                {step === 'pick' ? (
+                  <PickServices picked={picked} onToggle={togglePicked} onNext={() => (picked.length ? goNext() : toast.error('Please tap the services you need'))} />
+                ) : (
+                  <ServiceDetails
+                    picked={picked}
+                    details={details}
+                    onDetail={(id, text) => setDetails((d) => ({ ...d, [id]: text }))}
+                    onRemove={(service) => {
+                      togglePicked(service);
+                      if (picked.length === 1) setStep('pick');
+                    }}
+                    onAdd={() => setStep('pick')}
+                    handover={handover}
+                    onHandover={setHandover}
+                    onNext={() => {
+                      const missing = missingDetails(picked, details);
+                      if (missing) toast.error(missing);
+                      else goNext();
+                    }}
+                    boxClass={BOX}
+                  />
+                )}
+              </motion.div>
+            )}
+
             {/* MAKE IT YOURS: tailored choices for this service */}
             {step === 'tailor' && selectedService && journey && (
               <motion.div
@@ -520,13 +610,14 @@ export default function TaskRequestModal({
                     <div className="w-12 h-12 rounded-xl bg-accent-gold/10 flex items-center justify-center shrink-0 border border-accent-gold/30">
                       <selectedService.IconComponent size={44} />
                     </div>
-                    <div>
+                    <div className="text-left">
                       <span className="text-[9px] uppercase tracking-wider font-extrabold text-accent-gold block">
-                        Selected Task
+                        {isBuild ? 'Your request' : 'Selected Task'}
                       </span>
                       <h3 className="text-sm sm:text-base font-black text-rich-black">
-                        {selectedService.name}
+                        {isBuild ? servicesLabel(picked.length) : selectedService.name}
                       </h3>
+                      {isBuild && <p className="text-left text-[11px] text-rich-black/55 mt-0.5">{picked.map((s) => s.name).join(' · ')}</p>}
                       {(premium || hasChoices) && (
                         <p className="text-[11px] text-rich-black/55 mt-0.5">
                           {premium && <>Premium · {premiumLabel(premiumMonths)} from {startLabel(scheduledDate)}</>}
@@ -543,10 +634,10 @@ export default function TaskRequestModal({
 
                   <button
                     type="button"
-                    onClick={handleBackToSelection}
+                    onClick={isBuild ? () => setStep('pick') : handleBackToSelection}
                     className="text-xs font-bold text-accent-gold hover:underline shrink-0 px-2.5 py-1 rounded-lg bg-accent-gold/10"
                   >
-                    Change Task
+                    {isBuild ? 'Edit' : 'Change Task'}
                   </button>
                 </div>
 
@@ -567,7 +658,7 @@ export default function TaskRequestModal({
                   )}
 
                   {/* 1. Task description (or the list, for shopping and errands) */}
-                  <textarea
+                  {!isBuild && (<textarea
                     rows={isNotepad ? 9 : descriptionOptional ? 3 : 6}
                     required={!descriptionOptional}
                     value={taskDescription}
@@ -583,7 +674,7 @@ export default function TaskRequestModal({
                       backgroundAttachment: 'local',
                       backgroundPosition: '0 7px',
                     } : undefined}
-                  />
+                  />)}
 
                   {selectedService?.category === 'tailoring' && (
                     <HandoverPicker value={handover} onChange={setHandover} />
@@ -631,6 +722,10 @@ export default function TaskRequestModal({
                       className={`${BOX} !py-2 sm:!py-3 flex flex-col items-start sm:flex-row sm:items-center gap-0 sm:gap-2 text-left`}
                     />
                   </div>
+
+                  {isBuild && (
+                    <ServiceTimes picked={picked} time={time} times={times} onTime={(id, t) => setTimes((all) => ({ ...all, [id]: t }))} />
+                  )}
 
                   {/* Submit */}
                   <div className="pt-2">

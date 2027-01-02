@@ -2,8 +2,8 @@ import { auth } from '../firebase';
 import { getCatalogServiceCategory, ServiceItem } from '../data/serviceCatalog';
 import type { LocationSelection } from '../components/LocationPicker';
 import { saveAddress, type SavedAddress } from './savedAddress';
-import { savePendingRequest } from './pendingRequestService';
-import { createServiceRequest } from './serviceRequests';
+import { savePendingRequest, savePendingRequests } from './pendingRequestService';
+import { createServiceRequest, createServiceRequests } from './serviceRequests';
 import { TAILORING_CATEGORY, type Handover } from './tailoring';
 
 /** What the request page and request popup collect. */
@@ -88,5 +88,20 @@ export async function submitServiceRequest(
     return 'needs-login';
   }
   await createServiceRequest(user.uid, payload, replaces, missedJob);
+  return 'created';
+}
+
+/** Posts several requests from one form: all of them, or none. */
+export async function submitServiceRequests(
+  payloads: ReturnType<typeof buildRequestPayload>[],
+  address: SavedAddress
+): Promise<'created' | 'needs-login'> {
+  const user = auth.currentUser;
+  saveAddress(address.location, address.unit);
+  if (!user) {
+    savePendingRequests(payloads);
+    return 'needs-login';
+  }
+  await createServiceRequests(user.uid, payloads);
   return 'created';
 }

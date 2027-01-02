@@ -43,8 +43,75 @@ export async function createServiceRequest(
   replaces?: { id: string; taskNumber?: unknown; rejectedProviderIds?: unknown },
   missedJob?: Record<string, any>
 ): Promise<string> {
-  // The number on their profile, which every account has (AddPhonePrompt.tsx); the forms don't ask for one.
-  const phone = await getDoc(doc(db, 'users', clientId)).then((d) => String(d.data()?.phone || ''), () => '');
+  const { contact, record: base } = prepareRequest(clientId, request, await profilePhone(clientId));
+  const record = {
+    ...base,
+    // An edited request keeps its number, and isn't offered again to pros the client turned down.
+    ...(typeof replaces?.taskNumber === 'number' ? { taskNumber: replaces.taskNumber } : {}),
+    ...(Array.isArray(replaces?.rejectedProviderIds) ? { rejectedProviderIds: replaces.rejectedProviderIds } : {}),
+    ...(missedJob ? { rejectedProviderIds: [...new Set([...(missedJob.rejectedProviderIds || []), missedJob.providerId])] } : {}),
+  };
+  const save = async (privateDetails: RequestContact | null) => {
+    const batch = writeBatch(db);
+    const ref = doc(collection(db, 'serviceRequests'));
+    batch.set(ref, record);
+    if (privateDetails) batch.set(doc(db, 'serviceRequests', ref.id, ...CONTACT_PATH), privateDetails);
+    if (replaces) batch.delete(doc(db, 'serviceRequests', replaces.id));
+    if (missedJob) {
+      batch.update(doc(db, 'serviceRequests', missedJob.id), CANCELLED());
+      batch.set(doc(collection(db, 'complaints')), { ...noShowComplaint(missedJob, clientId), timestamp: serverTimestamp() });
+    }
+    await batch.commit();
+    return ref.id;
+  };
+  return withoutGpsIfRefused(!!contact?.gps, (drop) => save(drop ? withoutGps(contact) : contact));
+}
+
+/**
+ * Creates several pending requests from one form ("Build Your Own Requests"), in one save: all of
+ * them are posted or none is, so trying again never posts one twice. Returns the new ids.
+ */
+export async function createServiceRequests(clientId: string, requests: NewServiceRequest[]): Promise<string[]> {
+  const phone = await profilePhone(clientId);
+  const prepared = requests.map((request) => prepareRequest(clientId, request, phone));
+  return withoutGpsIfRefused(prepared.some((p) => p.contact?.gps), async (drop) => {
+    const batch = writeBatch(db);
+    const ids = prepared.map(({ contact, record }) => {
+      const ref = doc(collection(db, 'serviceRequests'));
+      batch.set(ref, record);
+      const details = drop ? withoutGps(contact) : contact;
+      if (details) batch.set(doc(db, 'serviceRequests', ref.id, ...CONTACT_PATH), details);
+      return ref.id;
+    });
+    await batch.commit();
+    return ids;
+  });
+}
+
+// The rules are published separately from the site. If the live ones don't take a GPS point yet,
+// post without it: the typed address still says where to go.
+async function withoutGpsIfRefused<T>(hasGps: boolean, save: (dropGps: boolean) => Promise<T>): Promise<T> {
+  try {
+    return await save(false);
+  } catch (err) {
+    if (!hasGps || (err as { code?: string })?.code !== 'permission-denied') throw err;
+    return save(true);
+  }
+}
+
+function withoutGps(contact: RequestContact | null): RequestContact | null {
+  if (!contact) return null;
+  const { gps: _gps, ...rest } = contact;
+  return rest;
+}
+
+/** The number on their profile, which every account has (AddPhonePrompt.tsx); the forms don't ask for one. */
+function profilePhone(clientId: string): Promise<string> {
+  return getDoc(doc(db, 'users', clientId)).then((d) => String(d.data()?.phone || ''), () => '');
+}
+
+/** The public request and the private contact record, as they are saved. */
+function prepareRequest(clientId: string, request: NewServiceRequest, phone: string) {
   const { contact, publicFields } = splitContact(phone ? { ...request, clientPhone: phone } : request);
   // Job prices are between the client and the provider: drop any that an older saved form still carries.
   const { budget: _b, clientPrice: _c, providerPrice: _p, location, description, ...rest } = publicFields;
@@ -79,33 +146,8 @@ export async function createServiceRequest(
     createdAt: serverTimestamp(),
     postedAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
-    // An edited request keeps its number, and isn't offered again to pros the client turned down.
-    ...(typeof replaces?.taskNumber === 'number' ? { taskNumber: replaces.taskNumber } : {}),
-    ...(Array.isArray(replaces?.rejectedProviderIds) ? { rejectedProviderIds: replaces.rejectedProviderIds } : {}),
-    ...(missedJob ? { rejectedProviderIds: [...new Set([...(missedJob.rejectedProviderIds || []), missedJob.providerId])] } : {}),
   };
-  const save = async (privateDetails: RequestContact | null) => {
-    const batch = writeBatch(db);
-    const ref = doc(collection(db, 'serviceRequests'));
-    batch.set(ref, record);
-    if (privateDetails) batch.set(doc(db, 'serviceRequests', ref.id, ...CONTACT_PATH), privateDetails);
-    if (replaces) batch.delete(doc(db, 'serviceRequests', replaces.id));
-    if (missedJob) {
-      batch.update(doc(db, 'serviceRequests', missedJob.id), CANCELLED());
-      batch.set(doc(collection(db, 'complaints')), { ...noShowComplaint(missedJob, clientId), timestamp: serverTimestamp() });
-    }
-    await batch.commit();
-    return ref.id;
-  };
-  try {
-    return await save(contact);
-  } catch (err) {
-    // The rules are published separately from the site. If the live ones don't take a GPS point yet,
-    // post the request without it: the typed address still says where to go.
-    if (!contact?.gps || (err as { code?: string })?.code !== 'permission-denied') throw err;
-    const { gps: _gps, ...rest } = contact;
-    return save(rest);
-  }
+  return { contact, record };
 }
 
 const CANCELLED = () => ({ status: 'cancelled', cancelledAt: serverTimestamp(), providerPhone: deleteField(), updatedAt: serverTimestamp() });
