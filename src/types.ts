@@ -8,6 +8,9 @@ export interface ServiceVerificationDoc {
   uploadedAt: string;
 }
 
+/** Keep in step with providerVerifications in firestore.rules. */
+export type CredentialType = 'business_permit' | 'academic_cert' | 'professional_license' | 'trade_cert' | 'taskmolly_training';
+
 export interface ServiceVerification {
   serviceId: string;
   serviceName: string;
@@ -21,8 +24,9 @@ export interface ServiceVerification {
     idNumber: string;
   }) | null;
   credential: (ServiceVerificationDoc & {
-    credentialType: 'business_permit' | 'academic_cert' | 'professional_license' | 'trade_cert';
+    credentialType: CredentialType;
     documentNumber?: string;
+    /** No longer asked for; older submissions may have it. */
     issuingAuthority?: string;
   }) | null;
   rejectionReason?: string;
