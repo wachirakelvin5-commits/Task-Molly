@@ -219,7 +219,7 @@ export default function TaskRequestModal({
         const address = { location: locationData, unit: unitOrApartment };
         if (editing.noShow) {
           await submitServiceRequest(requestPayload, address, undefined, editing.request);
-          toast.success('Reported. Your request is back with other pros – see New Tasks.');
+          toast.success('Reported. Your request is back with other pros.');
         } else {
           await submitServiceRequest(requestPayload, address, { id, taskNumber, rejectedProviderIds });
           toast.success('Changes saved. Pros can see your updated request.');
