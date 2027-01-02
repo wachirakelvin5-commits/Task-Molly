@@ -17,7 +17,7 @@ import {
   Clock
 } from 'lucide-react';
 import { ServiceItem, getCatalogServiceCategory } from '../data/serviceCatalog';
-import { ServiceVerification, ServiceVerificationDoc, UserProfile } from '../types';
+import { CredentialType, ServiceVerification, ServiceVerificationDoc, UserProfile } from '../types';
 import { compressImageFile } from '../lib/compressImage';
 import { saveServiceVerification, deactivateService } from '../lib/verificationService';
 import { uploadProblem } from '../lib/verificationLimits';
@@ -108,14 +108,11 @@ export default function ServiceActivationModal({
   );
 
   // Category 3: Business license / Permit / Academic certification
-  const [credentialType, setCredentialType] = useState<'business_permit' | 'academic_cert' | 'professional_license' | 'trade_cert'>(
+  const [credentialType, setCredentialType] = useState<CredentialType>(
     currentVerification?.credential?.credentialType || 'business_permit'
   );
   const [docNumber, setDocNumber] = useState(
     currentVerification?.credential?.documentNumber || ''
-  );
-  const [issuingAuthority, setIssuingAuthority] = useState(
-    currentVerification?.credential?.issuingAuthority || ''
   );
   const [credentialDoc, setCredentialDoc] = useState<ServiceVerificationDoc | null>(
     currentVerification?.credential ? {
@@ -153,7 +150,6 @@ export default function ServiceActivationModal({
       setIdNumber(currentVerification.idDocument?.idNumber || existingIdentitySource?.idDocument?.idNumber || '');
       setCredentialType(currentVerification.credential?.credentialType || 'business_permit');
       setDocNumber(currentVerification.credential?.documentNumber || '');
-      setIssuingAuthority(currentVerification.credential?.issuingAuthority || '');
       setCredentialDoc(currentVerification.credential ? {
         name: currentVerification.credential.name,
         type: currentVerification.credential.type,
@@ -183,7 +179,6 @@ export default function ServiceActivationModal({
       }
       setCredentialType('business_permit');
       setDocNumber('');
-      setIssuingAuthority('');
       setCredentialDoc(null);
       setViewMode('form');
     }
@@ -368,8 +363,7 @@ export default function ServiceActivationModal({
         credential: credentialDoc ? {
           ...credentialDoc,
           credentialType,
-          documentNumber: docNumber.trim(),
-          issuingAuthority: issuingAuthority.trim() || undefined
+          documentNumber: docNumber.trim()
         } : null
       };
 
@@ -926,35 +920,21 @@ export default function ServiceActivationModal({
                       <option value="academic_cert">Academic / Vocational Certificate (TVET, NITA, KNEC, College/Univ)</option>
                       <option value="professional_license">Professional Regulatory License (EPRA, NCA, Public Health, etc.)</option>
                       <option value="trade_cert">Apprenticeship / Specialized Trade Accreditation</option>
+                      <option value="taskmolly_training">taskmolly concierge training</option>
                     </select>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-[10px] font-bold uppercase tracking-wider text-rich-black/60 mb-1">
-                        Permit / Certificate Number *
-                      </label>
-                      <input
-                        type="text"
-                        value={docNumber}
-                        onChange={(e) => setDocNumber(e.target.value)}
-                        placeholder="e.g. SBP/NBI/2025/1049"
-                        className="w-full px-3 py-2 bg-primary-bg border border-warm-gray rounded-xl text-xs font-semibold text-rich-black placeholder:text-rich-black/30 focus:outline-none focus:border-accent-gold"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-[10px] font-bold uppercase tracking-wider text-rich-black/60 mb-1">
-                        Issuing Authority / Institution
-                      </label>
-                      <input
-                        type="text"
-                        value={issuingAuthority}
-                        onChange={(e) => setIssuingAuthority(e.target.value)}
-                        placeholder="e.g. Nairobi City County / NITA"
-                        className="w-full px-3 py-2 bg-primary-bg border border-warm-gray rounded-xl text-xs font-semibold text-rich-black placeholder:text-rich-black/30 focus:outline-none focus:border-accent-gold"
-                      />
-                    </div>
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase tracking-wider text-rich-black/60 mb-1">
+                      Permit / Certificate Number *
+                    </label>
+                    <input
+                      type="text"
+                      value={docNumber}
+                      onChange={(e) => setDocNumber(e.target.value)}
+                      placeholder="e.g. SBP/NBI/2025/1049"
+                      className="w-full px-3 py-2 bg-primary-bg border border-warm-gray rounded-xl text-xs font-semibold text-rich-black placeholder:text-rich-black/30 focus:outline-none focus:border-accent-gold"
+                    />
                   </div>
 
                   {/* Credential File Upload / Preview */}

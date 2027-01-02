@@ -370,7 +370,7 @@ export default function AdminVerifications() {
 
                   <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1 text-xs text-rich-black/70">
                     <div><dt className="inline font-semibold">ID: </dt><dd className="inline">{files.idDocument?.idType?.replace('_', ' ') || '—'} {files.idDocument?.idNumber || ''}</dd></div>
-                    <div><dt className="inline font-semibold">Credential: </dt><dd className="inline">{files.credential?.credentialType?.replace('_', ' ') || '—'} {files.credential?.documentNumber || ''}</dd></div>
+                    <div><dt className="inline font-semibold">Credential: </dt><dd className="inline">{files.credential?.credentialType === 'taskmolly_training' ? 'taskmolly concierge training' : files.credential?.credentialType?.replace('_', ' ') || '—'} {files.credential?.documentNumber || ''}</dd></div>
                     {files.credential?.issuingAuthority && (
                       <div><dt className="inline font-semibold">Issued by: </dt><dd className="inline">{files.credential.issuingAuthority}</dd></div>
                     )}

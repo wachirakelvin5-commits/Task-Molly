@@ -123,7 +123,7 @@ service cloud.firestore {
           optionalText(u, 'uploadedAt', 40) && u.get('size', 0) is number &&
           (!('idType' in u) || u.idType in ['national_id', 'passport', 'alien_card']) &&
           optionalText(u, 'idNumber', 40) &&
-          (!('credentialType' in u) || u.credentialType in ['business_permit', 'academic_cert', 'professional_license', 'trade_cert']) &&
+          (!('credentialType' in u) || u.credentialType in ['business_permit', 'academic_cert', 'professional_license', 'trade_cert', 'taskmolly_training']) &&
           optionalText(u, 'documentNumber', 100) && optionalText(u, 'issuingAuthority', 200);
       }
       function isValidFile(d, field, maxChars, allowPdf) {

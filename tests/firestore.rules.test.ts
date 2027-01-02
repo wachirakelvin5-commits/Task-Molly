@@ -929,6 +929,11 @@ describe('providers cannot verify themselves', () => {
       credential: file('data:image/png;base64,' + b64(390000),
         { credentialType: 'trade_cert', documentNumber: 'NITA-1', issuingAuthority: 'NITA' }),
     }));
+    // Every kind in the form's list, without an issuing authority; nothing outside the list.
+    for (const credentialType of ['business_permit', 'academic_cert', 'professional_license', 'trade_cert', 'taskmolly_training']) {
+      await assertSucceeds(put({ credential: file('data:image/png;base64,AAAA', { credentialType, documentNumber: 'X-1' }) }));
+    }
+    await assertFails(put({ credential: file('data:image/png;base64,AAAA', { credentialType: 'other', documentNumber: 'X-1' }) }));
     // Other file types, or a selfie that's a PDF.
     await assertFails(put({ idDocument: file('data:application/x-msdownload;base64,' + b64(100)) }));
     await assertFails(put({ credential: file('data:text/html;base64,' + b64(100)) }));
