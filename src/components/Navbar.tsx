@@ -31,13 +31,13 @@ export default function Navbar({ user }: NavbarProps) {
       </div>
 
       <div className="flex justify-center">
-        <Link to="/" className="flex items-baseline group" aria-label="task-molly home">
+        <Link to="/" className="flex items-baseline gap-1 whitespace-nowrap group" aria-label="taskmolly concierge home">
           <span className={`text-rich-black font-semibold tracking-tight transition-all ${
-            isPhone ? 'text-xl' : 'text-2xl'
-          }`}>task-</span>
+            isPhone ? 'text-[15px] min-[360px]:text-lg' : 'text-2xl'
+          }`}>taskmolly</span>
           <span className={`text-accent-gold font-light tracking-tight transition-all ${
-            isPhone ? 'text-xl' : 'text-2xl'
-          }`}>molly</span>
+            isPhone ? 'text-[15px] min-[360px]:text-lg' : 'text-2xl'
+          }`}>concierge</span>
         </Link>
       </div>
 
